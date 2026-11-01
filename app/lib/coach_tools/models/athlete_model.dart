@@ -11,6 +11,7 @@ class CoachAthlete {
     this.foodAllergies = '',
     this.clientUserId,
     this.isActivated = false,
+    this.autoCreated = false,
     this.createdAt,
   });
 
@@ -25,6 +26,9 @@ class CoachAthlete {
   final String foodAllergies;
   final int? clientUserId;
   final bool isActivated;
+
+  /// پروفایلی که سرور هنگامِ ساختِ برنامه برای یک نامِ تازه ساخته است.
+  final bool autoCreated;
   final DateTime? createdAt;
 
   String get displayName => name.trim().isEmpty ? 'ورزشکار بدون نام' : name;
@@ -42,10 +46,14 @@ class CoachAthlete {
       foodAllergies: _asText(json['food_allergies']),
       clientUserId: _asInt(json['client_user']),
       isActivated: json['is_used'] == true,
+      autoCreated: json['auto_created'] == true,
       createdAt: _asDate(json['created_at']),
     );
   }
 }
+
+/// وضعیتِ اعتبارِ یک برنامه — همان عددی که سرور حساب کرده.
+enum ProgramValidity { active, expired, none }
 
 class AthleteProgramSummary {
   const AthleteProgramSummary({
@@ -55,6 +63,11 @@ class AthleteProgramSummary {
     required this.programDays,
     this.createdAt,
     this.exerciseHistory = '',
+    this.validityDays,
+    this.serverExpiresAt,
+    this.remainingDays,
+    this.validity = ProgramValidity.none,
+    this.source = '',
   });
 
   final int id;
@@ -63,6 +76,13 @@ class AthleteProgramSummary {
   final int programDays;
   final DateTime? createdAt;
   final String exerciseHistory;
+
+  /// اعتباری که مربی هنگامِ ساخت انتخاب کرده (روز).
+  final int? validityDays;
+  final DateTime? serverExpiresAt;
+  final int? remainingDays;
+  final ProgramValidity validity;
+  final String source;
 
   String get typeLabel {
     switch (programType) {
@@ -77,16 +97,26 @@ class AthleteProgramSummary {
 
   String get dateLabel => formatCoachDate(createdAt);
 
+  /// «۱۲ روز مانده» / «تمام شده» / «بدون اعتبار».
+  String get validityLabel {
+    switch (validity) {
+      case ProgramValidity.active:
+        return '${remainingDays ?? 0} روز مانده';
+      case ProgramValidity.expired:
+        return 'اعتبار تمام شده';
+      case ProgramValidity.none:
+        return 'بدون تاریخ اعتبار';
+    }
+  }
+
   bool get hasWorkout => programType == 'workout' || programType == 'both';
   bool get hasMeal => programType == 'meal' || programType == 'both';
 
-  DateTime? get expiresAt {
-    final created = createdAt;
-    if (created == null || programDays <= 0) return null;
-    return created.add(Duration(days: programDays));
-  }
+  /// تاریخِ پایان: از سرور؛ برنامه‌ای که اعتبار ندارد پایان ندارد.
+  DateTime? get expiresAt => serverExpiresAt;
 
   factory AthleteProgramSummary.fromJson(Map<String, dynamic> json) {
+    final status = _asText(json['validity_status']);
     return AthleteProgramSummary(
       id: _asInt(json['id']) ?? 0,
       name: _asText(json['name'], fallback: 'برنامه بدون نام'),
@@ -94,6 +124,15 @@ class AthleteProgramSummary {
       programDays: _asInt(json['program_days']) ?? 0,
       createdAt: _asDate(json['created_at']),
       exerciseHistory: _asText(json['exercise_history']),
+      validityDays: _asInt(json['validity_days']),
+      serverExpiresAt: _asDate(json['expires_at']),
+      remainingDays: _asInt(json['remaining_days']),
+      validity: status == 'active'
+          ? ProgramValidity.active
+          : status == 'expired'
+          ? ProgramValidity.expired
+          : ProgramValidity.none,
+      source: _asText(json['source']),
     );
   }
 }
@@ -138,6 +177,10 @@ class AthleteWithPrograms {
   DateTime? get lastProgramDate =>
       programs.isEmpty ? null : programs.first.createdAt;
 
+  /// وضعیتِ آخرین برنامه — همان که روی کارتِ ورزشکار نشان داده می‌شود.
+  AthleteProgramSummary? get latestProgram =>
+      programs.isEmpty ? null : programs.first;
+
   AthleteWithPrograms copyWith({
     CoachAthlete? athlete,
     List<AthleteProgramSummary>? programs,
@@ -150,6 +193,52 @@ class AthleteWithPrograms {
       programs: programs ?? this.programs,
       programsLoading: programsLoading ?? this.programsLoading,
       programsError: clearError ? null : programsError ?? this.programsError,
+    );
+  }
+
+  factory AthleteWithPrograms.fromJson(Map<String, dynamic> json) {
+    final rawPrograms = json['programs'];
+    return AthleteWithPrograms(
+      athlete: CoachAthlete.fromJson(json),
+      programs: rawPrograms is List
+          ? rawPrograms
+                .whereType<Map>()
+                .map(
+                  (item) => AthleteProgramSummary.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList()
+          : const [],
+    );
+  }
+}
+
+/// یک ردیفِ صفِ «برنامه‌های تمام‌شده» در داشبورد.
+class RenewalItem {
+  const RenewalItem({
+    required this.athlete,
+    required this.program,
+    required this.expiresAt,
+  });
+
+  final CoachAthlete athlete;
+  final AthleteProgramSummary program;
+  final DateTime expiresAt;
+
+  static RenewalItem? fromJson(Map<String, dynamic> json) {
+    final rawAthlete = json['athlete'];
+    final rawProgram = json['program'];
+    if (rawAthlete is! Map || rawProgram is! Map) return null;
+    final program = AthleteProgramSummary.fromJson(
+      Map<String, dynamic>.from(rawProgram),
+    );
+    final expires = _asDate(json['expired_at']) ?? program.expiresAt;
+    if (expires == null) return null;
+    return RenewalItem(
+      athlete: CoachAthlete.fromJson(Map<String, dynamic>.from(rawAthlete)),
+      program: program,
+      expiresAt: expires,
     );
   }
 }

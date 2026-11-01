@@ -86,9 +86,7 @@ void main() {
       ),
       OptionalPlanEditor(
         title: 'مکمل',
-        prompt: '',
         items: draft.supplements,
-        onPromptChanged: (_) {},
         onChanged: () {},
       ),
     ];

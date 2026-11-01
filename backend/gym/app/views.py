@@ -106,7 +106,7 @@ def _client_programs_filter(coach, gym_client):
     مستقیمی با GymClient ندارد. مشتری‌ای که هنوز کدش را فعال نکرده فقط
     حالت دوم را دارد.
     """
-    condition = Q(pk__in=[])  # شرط همیشه-غلط به‌عنوان نقطه شروع
+    condition = Q(gym_client=gym_client)  # نسخهٔ ۲: برنامه‌های وصل‌شده به همین پروفایل
     if gym_client.client_user_id:
         condition |= Q(user_id=gym_client.client_user_id)
     if gym_client.name:
@@ -648,6 +648,8 @@ class GenerateProgramView(APIView):
 
         # ایجاد رکورد برنامه
         program_data = serializer.validated_data.copy()
+        # نسخهٔ ۲: پروفایلِ ورزشکار (شناسه یا نام) — برنامهٔ مربی به سوابقش اضافه می‌شود
+        requested_client_id = program_data.pop('gym_client', None)
 
         # کاربرِ شخصی یک‌بار پروفایلش را پر کرده؛ هر چه در فرم نیامده از آن
         # برداشته می‌شود تا هر بار قد و وزن و آسیب‌ها دوباره پرسیده نشود.
@@ -663,9 +665,25 @@ class GenerateProgramView(APIView):
         if program_type != 'both':
             pdf_type = program_type
 
+        profile_client, profile_created = None, False
+        if request.user.is_coach:
+            try:
+                from .coach_profiles import get_or_create_profile
+                profile_client = (GymClient.objects.filter(
+                    pk=requested_client_id, gym_owner=request.user).first()
+                    if requested_client_id else None)
+                if profile_client is None:
+                    profile_client, profile_created = get_or_create_profile(
+                        request.user, program_data.get('name'), program_data)
+            except Exception:
+                # پروفایل نباید ساختِ برنامه را بشکند
+                logger.warning('اتصالِ برنامه به پروفایلِ ورزشکار نشد', exc_info=True)
+                profile_client = None
+
         client = ClientProgram.objects.create(
             user=request.user,
             tokens_consumed=required_tokens,
+            gym_client=profile_client,
             **program_data  # شامل program_type و exercise_history
         )
 
@@ -688,6 +706,10 @@ class GenerateProgramView(APIView):
                 f"Error generating program for user {request.user.phone_number}"
             )
             client.delete()
+            if profile_created and profile_client is not None:
+                # پروفایلی که فقط برای همین برنامهٔ ناموفق ساخته شد نماند
+                if not ClientProgram.objects.filter(gym_client=profile_client).exists():
+                    profile_client.delete()
             request.user.add_tokens(required_tokens)
             LedgerEntry.record(
                 LedgerEntry.TYPE_TOKEN_REFUND,
@@ -840,6 +862,9 @@ class EditProgramView(APIView):
             client.tokens_consumed += required_tokens
             client.generated_workout = new_workout
             client.generated_meal_plan = new_meal
+            if client.source == ClientProgram.SOURCE_MANUAL and isinstance(client.manual_plan, dict):
+                # از این به بعد متنِ ویرایش‌شده مرجعِ PDF است، نه ساختارِ دستیِ قبلی
+                client.manual_plan = dict(client.manual_plan, text_authoritative=True)
             ai_cost = client.record_ai_usage(
                 usage.model_name, usage.input_tokens, usage.output_tokens,
                 config=usage.provider_config,

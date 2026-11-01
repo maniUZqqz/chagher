@@ -153,7 +153,7 @@ class _AthletesPageState extends State<AthletesPage> {
       return CoachEmptyState(
         title: _query.isEmpty ? 'ورزشکاری ثبت نشده است' : 'نتیجه‌ای پیدا نشد',
         message: _query.isEmpty
-            ? 'ورزشکارها پس از ایجاد کد دسترسی یا ثبت در باشگاه اینجا ظاهر می‌شوند.'
+            ? 'هر ورزشکاری که برایش برنامه بنویسید، خودکار این‌جا پروفایل می‌گیرد.'
             : 'نام دیگری را جست‌وجو کنید.',
         icon: _query.isEmpty
             ? Icons.people_outline_rounded
@@ -186,6 +186,35 @@ class _AthleteCard extends StatelessWidget {
 
   final AthleteWithPrograms item;
   final VoidCallback onTap;
+
+  /// وضعیتِ اعتبارِ آخرین برنامه؛ ورزشکارِ بی‌برنامه همان وضعیتِ حسابش را دارد.
+  Widget _statusLine(AthleteWithPrograms item) {
+    final latest = item.latestProgram;
+    final String text;
+    final Color color;
+    if (latest == null) {
+      text = item.athlete.isActivated ? 'حساب فعال' : 'هنوز برنامه‌ای ندارد';
+      color = item.athlete.isActivated ? okFgColor : textMutedColor;
+    } else {
+      switch (latest.validity) {
+        case ProgramValidity.active:
+          text = 'برنامهٔ فعال • ${latest.validityLabel}';
+          color = okFgColor;
+        case ProgramValidity.expired:
+          text = 'اعتبارِ آخرین برنامه تمام شده';
+          color = warnFgColor;
+        case ProgramValidity.none:
+          text = 'آخرین برنامه بدون تاریخ اعتبار';
+          color = textMutedColor;
+      }
+    }
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w700),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,18 +273,7 @@ class _AthleteCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    Text(
-                      item.athlete.isActivated
-                          ? 'حساب فعال'
-                          : 'در انتظار فعال‌سازی',
-                      style: TextStyle(
-                        color: item.athlete.isActivated
-                            ? okFgColor
-                            : warnFgColor,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                    _statusLine(item),
                   ],
                 ),
               ),
@@ -619,10 +637,24 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           Text(
-                            '${program.typeLabel} • ${program.dateLabel}',
+                            '${program.typeLabel} • ${program.dateLabel}'
+                            '${program.validityDays != null ? ' • اعتبار ${program.validityDays} روز' : ''}',
                             style: const TextStyle(
                               color: textMutedColor,
                               fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            program.validityLabel,
+                            style: TextStyle(
+                              color: switch (program.validity) {
+                                ProgramValidity.active => okFgColor,
+                                ProgramValidity.expired => warnFgColor,
+                                ProgramValidity.none => textFaintColor,
+                              },
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],

@@ -1,30 +1,24 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// آزمونِ پایه‌ای: پیش‌نویسِ تازهٔ برنامهٔ دستی همان شکلی است که صفحهٔ «ساخت
+// برنامه دستی» انتظار دارد (یک جلسه، هفت روزِ تغذیه، اعتبارِ پیش‌فرض ۳۰ روز).
+// (آزمونِ «شمارنده»ی قالبِ خامِ فلاتر که با این اپ ربطی نداشت حذف شد.)
 
-import 'package:flutter/material.dart';
+import 'package:chegher_1/coach_tools/models/manual_program_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:chegher_1/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('fresh manual program draft', () {
+    final draft = ManualProgramDraft.fresh();
+    expect(draft.sessions, hasLength(1));
+    expect(draft.mealDays.map((day) => day.dayNumber).toList(), [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+    ]);
+    expect(draft.validityDays, 30);
+    expect(draft.nutritionAiMode, isFalse);
   });
 }

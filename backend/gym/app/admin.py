@@ -16,7 +16,7 @@ from .models import (
     AIUsageLog, UnitEconomicsReport, ExerciseLibrary,
     EquipmentScan, EquipmentScanPhoto, EquipmentScanItem, AthleteProfile,
     EquipmentCatalog, FormCheckSession, FormCheckFrame, AIJob,
-    ExerciseAlias, UnmatchedExercise, PricingRule
+    ExerciseAlias, UnmatchedExercise, PricingRule, CoachTemplate
 )
 
 
@@ -168,7 +168,8 @@ class ClientProgramAdmin(admin.ModelAdmin):
     """مدیریت برنامه‌های مشتریان"""
     list_display = [
         'name', 'user', 'source', 'program_type', 'program_days', 'tokens_consumed',
-        'ai_cost_display', 'ai_tokens_display', 'has_workout', 'has_meal_plan', 'created_at'
+        'validity_display', 'ai_cost_display', 'ai_tokens_display', 'has_workout',
+        'has_meal_plan', 'created_at'
     ]
     list_filter = ['source', 'program_type', 'program_days', 'gender', 'ai_model_name', 'created_at']
     search_fields = ['name', 'user__phone_number', 'user__gym_name']
@@ -203,7 +204,8 @@ class ClientProgramAdmin(admin.ModelAdmin):
             'fields': ('injuries', 'food_allergies', 'body_issues', 'chronic_diseases', 'extra_notes')
         }),
         ('تنظیمات برنامه', {
-            'fields': ('program_type', 'program_days', 'training_place'),
+            'fields': ('program_type', 'program_days', 'training_place',
+                       'gym_client', 'validity_days', 'renewal_dismissed_at'),
             'description': 'نوع برنامه هزینه توکن را تعیین می‌کند: ورزشی و غذایی ۵۰ توکن، فقط ورزشی یا فقط غذایی ۲۵ توکن (ویرایش هم ۲۵ توکن).'
         }),
         ('🏋️ برنامه ورزشی', {
@@ -226,6 +228,15 @@ class ClientProgramAdmin(admin.ModelAdmin):
             'fields': ('created_at', 'updated_at')
         }),
     )
+
+    @admin.display(description='اعتبار')
+    def validity_display(self, obj):
+        state, left = obj.validity_state()
+        if state == obj.VALIDITY_NONE:
+            return '—'
+        if state == obj.VALIDITY_EXPIRED:
+            return '✗ تمام شده'
+        return '%d روز مانده' % left
 
     @admin.display(boolean=True, description='برنامه ورزشی')
     def has_workout(self, obj):
@@ -1068,8 +1079,8 @@ class GymClientAdmin(admin.ModelAdmin):
             self.message_user(request, 'هیچ توکن رزروشده‌ای برای بازگرداندن نبود.')
 
     """مدیریت مشتریان باشگاه"""
-    list_display = ['name', 'access_code', 'access_code_status', 'gym_owner_name', 'gym_owner_phone', 'pending_tokens', 'is_used', 'client_user', 'created_at']
-    list_filter = ['is_used', 'gender', 'created_at']
+    list_display = ['name', 'access_code', 'access_code_status', 'gym_owner_name', 'gym_owner_phone', 'pending_tokens', 'is_used', 'auto_created', 'client_user', 'created_at']
+    list_filter = ['is_used', 'auto_created', 'gender', 'created_at']
     search_fields = ['name', 'access_code', 'gym_owner__phone_number', 'gym_owner__gym_name']
     autocomplete_fields = ['gym_owner', 'client_user']
     readonly_fields = ['access_code', 'created_at', 'updated_at']
@@ -1091,7 +1102,10 @@ class GymClientAdmin(admin.ModelAdmin):
             'description': 'انقضای کد خالی = کد دائمی. کد منقضی‌شده نه فعال می‌شود و نه ورود مجدد می‌دهد.'
         }),
         ('اطلاعات مشتری', {
-            'fields': ('name', 'age', 'gender', 'height', 'weight', 'goal')
+            'fields': ('name', 'age', 'gender', 'height', 'weight', 'goal', 'auto_created'),
+            'description': '«ساخته‌شده از نامِ برنامه» یعنی سامانه وقتی مربی برای این نام '
+                           'برنامه نوشت، پروفایل را خودش ساخت (کدِ دسترسی‌اش تا وقتی '
+                           'مربی اعتبار ندهد کار نمی‌کند).'
         }),
         ('اطلاعات پزشکی', {
             'fields': ('injuries', 'food_allergies')
@@ -1403,6 +1417,38 @@ def _price_cross_check(obj):
         '{:,.0f}'.format(rate), mark_safe(''.join(rows)), mark_safe(verdict))
 
 
+def _pricing_summary(obj):
+    """یک نگاه: هوش مصنوعی رایگان است؟ برنامهٔ دستی چند تا رایگان و بعد چند توکن؟"""
+    rows = []
+    free_ai = int(obj.ai_free_programs or 0)
+    rows.append('برنامهٔ هوش مصنوعی: %s' % (
+        '<b style="color:#15803d">هرگز رایگان نیست</b> (همیشه توکن کم می‌شود)'
+        if free_ai == 0 else
+        '<b style="color:#b02a2a">%d برنامهٔ اولِ هر مربی رایگان است</b>' % free_ai))
+    if obj.manual_billing_mode == obj.MANUAL_BILL_FREE:
+        rows.append('برنامهٔ دستی: همیشه رایگان')
+    elif obj.manual_billing_mode == obj.MANUAL_BILL_TOKENS:
+        scope = ('هر حسابِ مربی' if obj.manual_free_scope == obj.MANUAL_FREE_PER_ACCOUNT
+                 else 'هر ورزشکار')
+        rows.append('برنامهٔ دستی: %d برنامهٔ اولِ %s رایگان، بعد هر برنامه <b>%d توکن</b>'
+                    % (obj.manual_program_free_quota, scope, obj.manual_program_token_cost))
+    else:
+        rows.append('برنامهٔ دستی: دورهٔ آزمایشیِ %d روزه، بعد اشتراکِ سالانه'
+                    % obj.manual_trial_days)
+    rows.append('درخواستِ سریع از هوش مصنوعی (تغذیهٔ برنامهٔ دستی): %d توکن'
+                % obj.manual_ai_prompt_token_cost)
+    rows.append('محاسبهٔ هوشمند (کالری و درشت‌مغذی‌ها): %s' % (
+        '%d توکن' % obj.manual_smart_calc_token_cost if obj.manual_smart_calc_token_cost
+        else 'رایگان'))
+    try:
+        if PricingRule.objects.filter(is_active=True).exists():
+            rows.append('⚠ «قاعده‌های قیمت» فعال هستند و بر همهٔ این عددها مقدم‌اند.')
+    except Exception:
+        pass
+    return format_html('<div style="line-height:2">{}</div>',
+                       mark_safe('<br>'.join(rows)))
+
+
 class _PlatformSettingsPriceMixin:
     """⚠ عمداً **بیرون و بالای** دکوراتور. اگر بینِ @admin.register و کلاسِ
     ادمین بنشیند، دکوراتور همین میکسین را می‌گیرد و جنگو می‌گوید
@@ -1419,7 +1465,22 @@ class PlatformSettingsAdmin(_PlatformSettingsPriceMixin, admin.ModelAdmin):
     list_display = ['name', 'pending_token_expiry_days', 'access_code_length',
                     'manual_program_free_quota', 'manual_program_token_cost', 'is_active', 'updated_at']
     list_filter = ['is_active']
-    readonly_fields = ['created_at', 'updated_at', 'price_cross_check']
+    readonly_fields = ['created_at', 'updated_at', 'price_cross_check', 'pricing_summary']
+
+    @admin.display(description='خلاصهٔ قیمت (همان که الان اعمال می‌شود)')
+    def pricing_summary(self, obj):
+        return _pricing_summary(obj)
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        # نامِ قدیمیِ ستون «برای هر ورزشکار» است ولی حالا با «سهمِ رایگان شمرده شود» تعیین
+        # می‌شود؛ فقط برچسبِ فرم عوض می‌شود (بی‌مهاجرت).
+        if field is not None and db_field.name == 'manual_program_free_quota':
+            field.label = 'تعدادِ برنامهٔ دستیِ رایگان'
+            field.help_text = ('چند برنامهٔ دستیِ اول رایگان است؛ «برای هر حساب» یا «برای هر '
+                               'ورزشکار» را فیلدِ «سهمِ رایگانِ برنامهٔ دستی شمرده شود» تعیین '
+                               'می‌کند. ۰ یعنی از همان اولی پولی.')
+        return field
 
     fieldsets = (
         ('عمومی', {'fields': ('name', 'is_active')}),
@@ -1484,8 +1545,9 @@ class PlatformSettingsAdmin(_PlatformSettingsPriceMixin, admin.ModelAdmin):
                            'اشتراکِ هر مربی را در صفحهٔ «کاربران» می‌شود دستی تمدید کرد.'
         }),
         ('برنامهٔ دستیِ مربی (بدونِ هوش مصنوعی)', {
-            'fields': ('manual_billing_mode', 'manual_program_free_quota',
-                       'manual_program_token_cost'),
+            'fields': ('manual_billing_mode', 'manual_free_scope', 'manual_program_free_quota',
+                       'manual_program_token_cost', 'manual_ai_prompt_token_cost',
+                       'manual_smart_calc_token_cost', 'pricing_summary'),
             'description': '⚠ اول «چطور حساب شود» را انتخاب کن، وگرنه دو عددِ '
                            'زیرش بی‌اثر می‌مانند:<br>'
                            '· <b>با توکن</b> — تا «سهمِ رایگان» مجانی، بعدش '
@@ -1494,7 +1556,11 @@ class PlatformSettingsAdmin(_PlatformSettingsPriceMixin, admin.ModelAdmin):
                            '· <b>دورهٔ آزمایشی، بعد اشتراک</b> — رفتارِ قبلی: تا '
                            'پایانِ دورهٔ آزمایشی رایگان، بعدش «اشتراکِ سالانه '
                            'لازم است».<br>'
-                           '· <b>همیشه رایگان</b> — هیچ‌وقت توکن کم نمی‌شود.'
+                           '· <b>همیشه رایگان</b> — هیچ‌وقت توکن کم نمی‌شود.<br>'
+                           '<b>تنظیمِ فعلیِ مالک (۱۴۰۵/۰۸/۱۰):</b> «با توکن» + «برای هر حسابِ '
+                           'مربی» + سهمِ رایگانِ ۱ + هزینهٔ ۲۵ ⇒ اولین برنامهٔ دستیِ هر مربی '
+                           'رایگان، از دومی به بعد ۲۵ توکن از حسابش. «درخواستِ سریع از هوش '
+                           'مصنوعی» و «محاسبهٔ هوشمند» جدا از این حساب می‌شوند.'
         }),
         ('تاریخ‌ها', {'fields': ('created_at', 'updated_at')}),
     )
@@ -2393,6 +2459,124 @@ class UnmatchedExerciseAdmin(BrandStampMixin, admin.ModelAdmin):
     def act_reopen(self, request, queryset):
         n = queryset.update(status=UnmatchedExercise.STATUS_NEW)
         self.message_user(request, '%d ردیف باز شد.' % n)
+
+
+# ============================================================================
+# تمپلیت‌های برنامهٔ دستی (نسخهٔ ۲، ۱۴۰۵/۰۸/۱۰)
+# مدیر تمپلیتِ عمومی می‌سازد (مربی خالی) و همهٔ مربی‌ها در اپ می‌بینندش. محتوا با
+# چهار جعبهٔ متنیِ ساده نوشته می‌شود، نه JSON.
+# ============================================================================
+from django import forms as _forms  # noqa: E402
+
+
+class CoachTemplateAdminForm(_forms.ModelForm):
+    workout_text = _forms.CharField(
+        label='حرکت‌ها', required=False,
+        widget=_forms.Textarea(attrs={'rows': 12, 'dir': 'rtl', 'style': 'width:95%'}),
+        help_text='هر خط یک حرکت: «نام | ست | تکرار | استراحت (ثانیه) | یادداشت». '
+                  'جلسهٔ تازه با «جلسه: عنوان». خطی که با «+» شروع شود با حرکتِ بالایی '
+                  'سوپرست می‌شود. نامِ دقیقِ کتابخانه خودش لینکِ آموزش می‌گیرد.')
+    nutrition_text = _forms.CharField(
+        label='برنامهٔ غذایی', required=False,
+        widget=_forms.Textarea(attrs={'rows': 8, 'dir': 'rtl', 'style': 'width:95%'}),
+        help_text='«روز 1» در یک خط، بعد هر وعده «عنوان: مواد و مقدار». بی «روز» = روز ۱.')
+    supplements_text = _forms.CharField(
+        label='مکمل‌ها', required=False,
+        widget=_forms.Textarea(attrs={'rows': 3, 'dir': 'rtl', 'style': 'width:95%'}),
+        help_text='هر خط «نام: مقدار و زمانِ مصرف».')
+    medications_text = _forms.CharField(
+        label='داروها', required=False,
+        widget=_forms.Textarea(attrs={'rows': 3, 'dir': 'rtl', 'style': 'width:95%'}),
+        help_text='هر خط «نام: مقدار و زمانِ مصرف».')
+
+    class Meta:
+        model = CoachTemplate
+        fields = ['title', 'category', 'apply_mode', 'owner', 'summary', 'is_active',
+                  'sort_order']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from . import coach_templates as _ct
+        content = (self.instance.content or {}) if self.instance and self.instance.pk else {}
+        self.fields['workout_text'].initial = _ct.render_workout_text(content.get('sessions'))
+        self.fields['nutrition_text'].initial = _ct.render_meal_text(content.get('meal_days'))
+        self.fields['supplements_text'].initial = _ct.render_items_text(content.get('supplements'))
+        self.fields['medications_text'].initial = _ct.render_items_text(content.get('medications'))
+
+    def clean(self):
+        data = super().clean()
+        from . import coach_templates as _ct
+        raw = {
+            'sessions': _ct.parse_workout_text(data.get('workout_text')),
+            'meal_days': _ct.parse_meal_text(data.get('nutrition_text')),
+            'supplements': _ct.parse_items_text(data.get('supplements_text')),
+            'medications': _ct.parse_items_text(data.get('medications_text')),
+        }
+        try:
+            self._content = _ct.clean_content(raw)
+        except ValueError as exc:
+            raise _forms.ValidationError(str(exc))
+        data['category'] = ' / '.join(_ct.split_category(data.get('category')))
+        return data
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.content = self._content
+        if commit:
+            obj.save()
+        return obj
+
+
+@admin.register(CoachTemplate)
+class CoachTemplateAdmin(admin.ModelAdmin):
+    form = CoachTemplateAdminForm
+    list_display = ['title', 'category', 'apply_mode', 'owner_label', 'sessions_count',
+                    'has_nutrition', 'is_active', 'sort_order', 'updated_at']
+    list_filter = ['apply_mode', 'is_active', ('owner', admin.EmptyFieldListFilter)]
+    search_fields = ['title', 'category', 'owner__phone_number', 'owner__gym_name']
+    list_editable = ['is_active', 'sort_order']
+    autocomplete_fields = ['owner']
+    actions = ['make_global_copy']
+    fieldsets = (
+        (None, {
+            'fields': ('title', 'category', 'apply_mode', 'owner', 'is_active', 'sort_order',
+                       'summary'),
+            'description': 'مربیِ خالی = <b>تمپلیتِ عمومی</b> که همهٔ مربی‌ها در کشوی '
+                           '«تمپلیت‌ها»ی برنامهٔ دستی می‌بینند (فقط مدیر ویرایش/حذفش می‌کند).<br>'
+                           '<b>جایگزینی</b>: کلِ برنامهٔ در حالِ ساخت عوض می‌شود (مثلاً «چربی‌سوزی»). '
+                           '<b>ابتدای جلسه</b>: حرکت‌ها اولِ هر جلسه (مثلاً «گرم کردن»). '
+                           '<b>انتهای جلسه</b>: آخرِ هر جلسه (مثلاً «سرد کردن»).<br>'
+                           'زیرمجموعه: دستهٔ «گرم کردن» و سه تمپلیت «مبتدی»، «متوسط»، «حرفه‌ای».'
+        }),
+        ('محتوا', {
+            'fields': ('workout_text', 'nutrition_text', 'supplements_text', 'medications_text'),
+        }),
+    )
+
+    @admin.display(description='مالک')
+    def owner_label(self, obj):
+        if obj.owner_id is None:
+            return format_html('<b style="color:#126F85">{}</b>', 'عمومی (همهٔ مربی‌ها)')
+        return obj.owner.gym_name or obj.owner.phone_number
+
+    @admin.display(description='جلسه')
+    def sessions_count(self, obj):
+        return len((obj.content or {}).get('sessions') or [])
+
+    @admin.display(boolean=True, description='تغذیه')
+    def has_nutrition(self, obj):
+        return bool((obj.content or {}).get('meal_days'))
+
+    @admin.action(description='یک نسخهٔ «عمومی» از این تمپلیت(ها) بساز (برای همهٔ مربی‌ها)')
+    def make_global_copy(self, request, queryset):
+        made = 0
+        for template in queryset:
+            CoachTemplate.objects.create(
+                owner=None, title=template.title, category=template.category,
+                apply_mode=template.apply_mode, summary=template.summary,
+                content=template.content, is_active=True, sort_order=template.sort_order)
+            made += 1
+        self.message_user(request, '%d تمپلیتِ عمومی ساخته شد.' % made)
 
 
 # ── چیدمانِ صفحهٔ اولِ ادمین ──

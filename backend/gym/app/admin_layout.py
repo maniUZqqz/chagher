@@ -32,7 +32,7 @@ GROUPS = [
       'programsharecode']),
 
     ('🏋 برنامه‌ها',
-     ['clientprogram', 'aijob']),
+     ['clientprogram', 'coachtemplate', 'aijob']),
 
     ('📚 کتابخانهٔ حرکت و دستگاه',
      ['exerciselibrary', 'unmatchedexercise', 'exercisealias',

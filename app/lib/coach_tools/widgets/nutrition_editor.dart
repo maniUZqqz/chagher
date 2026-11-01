@@ -16,6 +16,7 @@ class NutritionEditor extends StatefulWidget {
     this.mode = NutritionEditorMode.manual,
     this.onModeChanged,
     this.showModeSelector = true,
+    this.aiPromptCost,
   });
 
   final List<MealDayDraft> days;
@@ -25,6 +26,9 @@ class NutritionEditor extends StatefulWidget {
   final NutritionEditorMode mode;
   final ValueChanged<NutritionEditorMode>? onModeChanged;
   final bool showModeSelector;
+
+  /// هزینهٔ «درخواستِ سریع» (از سرور)؛ نال یعنی هنوز معلوم نیست.
+  final int? aiPromptCost;
 
   @override
   State<NutritionEditor> createState() => _NutritionEditorState();
@@ -64,22 +68,71 @@ class _NutritionEditorState extends State<NutritionEditor> {
   }
 
   Widget _buildAiEditor() {
-    return TextFormField(
-      key: const ValueKey('nutrition-ai-prompt'),
-      initialValue: widget.prompt,
-      onChanged: widget.onPromptChanged,
-      minLines: 4,
-      maxLines: 7,
-      decoration: coachInputDecoration(
-        labelText: 'برنامه غذایی موردنظر را بنویسید',
-      ),
-      validator: (value) {
-        if (widget.mode == NutritionEditorMode.ai &&
-            (value == null || value.trim().isEmpty)) {
-          return 'درخواست برنامه غذایی را بنویسید.';
-        }
-        return null;
-      },
+    final writtenDays = widget.days.where((day) => day.hasContent).length;
+    final calculateAll =
+        widget.days.isNotEmpty &&
+        widget.days.every((day) => day.calculateNutrition);
+    final cost = widget.aiPromptCost;
+    return Column(
+      key: const ValueKey('nutrition-ai'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          key: const ValueKey('nutrition-ai-prompt'),
+          initialValue: widget.prompt,
+          onChanged: widget.onPromptChanged,
+          minLines: 4,
+          maxLines: 7,
+          decoration: coachInputDecoration(
+            labelText: 'برنامه غذایی موردنظر را بنویسید',
+            hintText: 'مثلاً: برای ناهار جایگزین بده، روزهای تمرین کربوهیدرات بیشتر باشد',
+          ),
+          validator: (value) {
+            if (widget.mode == NutritionEditorMode.ai &&
+                (value == null || value.trim().isEmpty)) {
+              return 'درخواست برنامه غذایی را بنویسید.';
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterChip(
+              selected: calculateAll,
+              showCheckmark: false,
+              avatar: const Icon(Icons.auto_awesome_outlined, size: 17),
+              label: const Text('محاسبه هوشمند'),
+              onSelected: (value) {
+                setState(() {
+                  for (final day in widget.days) {
+                    day.calculateNutrition = value;
+                  }
+                });
+                widget.onChanged();
+              },
+            ),
+            if (cost != null && cost > 0)
+              Text(
+                '$cost توکن',
+                style: const TextStyle(color: textMutedColor, fontSize: 12),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          writtenDays == 0
+              ? 'نتیجه یک برنامه غذایی ۷ روزه است و فقط همین بخش را تغییر می‌دهد؛ '
+                    'تمرین، مکمل و دارو دست نمی‌خورند.'
+              : '$writtenDays روزی که در حالت «دستی» نوشته‌اید هم همراه درخواست '
+                    'فرستاده می‌شود. نتیجه همیشه ۷ روز است و فقط برنامه غذایی را '
+                    'تغییر می‌دهد.',
+          style: const TextStyle(color: textMutedColor, fontSize: 12, height: 1.6),
+        ),
+      ],
     );
   }
 
@@ -132,16 +185,28 @@ class _NutritionEditorState extends State<NutritionEditor> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const Spacer(),
-                  FilterChip(
-                    selected: day.calculateNutrition,
-                    showCheckmark: false,
-                    avatar: const Icon(Icons.auto_awesome_outlined, size: 17),
-                    label: const Text('محاسبه هوشمند'),
-                    onSelected: (value) {
-                      setState(() => day.calculateNutrition = value);
-                      widget.onChanged();
-                    },
+                  const SizedBox(width: 8),
+                  // روی گوشیِ خیلی باریک کمی کوچک می‌شود، نه این‌که بیرون بزند
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: FilterChip(
+                          selected: day.calculateNutrition,
+                          showCheckmark: false,
+                          avatar: const Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 17,
+                          ),
+                          label: const Text('محاسبه هوشمند'),
+                          onSelected: (value) {
+                            setState(() => day.calculateNutrition = value);
+                            widget.onChanged();
+                          },
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -256,11 +321,18 @@ class _ModeButton extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: selected ? primeColor : textMutedColor),
               const SizedBox(width: 7),
-              Text(
-                label,
-                style: TextStyle(
-                  color: selected ? textPrimaryColor : textMutedColor,
-                  fontWeight: FontWeight.w800,
+              // روی گوشیِ باریک (۳۲۰) «با هوش مصنوعی» جا نمی‌شد و ردیف بیرون می‌زد
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: selected ? textPrimaryColor : textMutedColor,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ],

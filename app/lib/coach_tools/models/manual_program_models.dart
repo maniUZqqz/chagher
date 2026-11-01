@@ -59,15 +59,20 @@ class ProgramExerciseDraft {
     );
   }
 
-  Map<String, dynamic> toServerJson({String? supersetLabel}) {
+  /// شکلِ حرکت برای سرور. سوپرست با شمارهٔ گروه و «تعداد دور» فرستاده
+  /// می‌شود تا PDF آن را به سبکِ «حرکت اول × حرکت دوم   ست - تکرار تکرار» بکشد.
+  Map<String, dynamic> toServerJson({int? supersetNumber, String? supersetRounds}) {
     return {
       if (exerciseId?.trim().isNotEmpty == true) 'exercise_id': exerciseId,
       'name': name.trim(),
       if (sets.trim().isNotEmpty) 'sets': sets.trim(),
       if (reps.trim().isNotEmpty) 'reps': reps.trim(),
       if (rest.trim().isNotEmpty) 'rest': rest.trim(),
-      if (supersetLabel != null && supersetLabel.isNotEmpty)
-        'note': supersetLabel,
+      if (duration.trim().isNotEmpty) 'duration': duration.trim(),
+      if (note.trim().isNotEmpty) 'note': note.trim(),
+      if (supersetNumber != null) 'superset': supersetNumber,
+      if (supersetNumber != null && (supersetRounds?.trim().isNotEmpty ?? false))
+        'superset_rounds': supersetRounds!.trim(),
     };
   }
 }
@@ -177,18 +182,14 @@ class TrainingSessionDraft {
     }
     final usableExercises = exercises.where((exercise) => exercise.hasContent);
     return {
-      'title': title.trim().isEmpty ? 'جلسه $fallbackNumber' : title.trim(),
+      'title': title.trim(),
+      if (note.trim().isNotEmpty) 'note': note.trim(),
       'exercises': usableExercises.map((exercise) {
         final superset = supersetFor(exercise.supersetId);
-        String? label;
-        if (superset != null) {
-          final number = supersetNumbers[superset.id] ?? 1;
-          final rounds = superset.rounds.trim();
-          label = rounds.isEmpty
-              ? 'سوپرست $number'
-              : 'سوپرست $number، $rounds دور';
-        }
-        return exercise.toServerJson(supersetLabel: label);
+        return exercise.toServerJson(
+          supersetNumber: superset == null ? null : supersetNumbers[superset.id],
+          supersetRounds: superset?.rounds,
+        );
       }).toList(),
     };
   }
@@ -215,6 +216,22 @@ class MealDayDraft {
   bool enabled;
   bool calculateNutrition;
   final List<MealDraft> meals;
+
+  bool get hasContent => meals.any(
+    (meal) => meal.title.trim().isNotEmpty || meal.content.trim().isNotEmpty,
+  );
+
+  Map<String, dynamic> toServerJson() => {
+    'day': dayNumber,
+    'calculate_nutrition': calculateNutrition,
+    'meals': meals
+        .where(
+          (meal) =>
+              meal.title.trim().isNotEmpty || meal.content.trim().isNotEmpty,
+        )
+        .map((meal) => {'title': meal.title.trim(), 'content': meal.content.trim()})
+        .toList(),
+  };
 }
 
 class OptionalPlanItemDraft {
@@ -269,50 +286,54 @@ class ManualProgramDraft {
     }
   }
 
-  Map<String, dynamic> toServerPayload() {
-    final mealSections = <Map<String, dynamic>>[];
-    if (nutritionEnabled) {
-      for (final day in mealDays) {
-        for (final meal in day.meals) {
-          if (meal.title.trim().isEmpty && meal.content.trim().isEmpty) {
-            continue;
-          }
-          final title = meal.title.trim().isEmpty ? 'وعده' : meal.title.trim();
-          mealSections.add({
-            'title': 'روز ${day.dayNumber} — $title',
-            'content': meal.content.trim(),
-          });
-        }
-      }
-    }
+  bool get hasNutrition => mealDays.any((day) => day.hasContent);
 
-    final supplementPayload = supplements
+  /// همهٔ برنامه برای `POST /programs/manual/`.
+  ///
+  /// * تغذیه روز به روز (`meal_days`) با تیکِ «محاسبه هوشمند» هر روز؛
+  /// * «درخواستِ سریع» (`nutrition_prompt`) فقط روی برنامهٔ غذایی اثر دارد؛
+  /// * مکمل و دارو هر کدام کادرِ جدای خودشان را در PDF می‌گیرند؛
+  /// * اعتبار (روز) پایه‌ی صفِ «برنامه‌های تمام‌شده» در داشبورد است.
+  Map<String, dynamic> toServerPayload() {
+    final usableSessions = workoutEnabled
+        ? sessions.where((session) => session.hasContent)
+        : const Iterable<TrainingSessionDraft>.empty();
+
+    List<Map<String, String>> items(List<OptionalPlanItemDraft> source) => source
         .where(
           (item) =>
               item.title.trim().isNotEmpty || item.content.trim().isNotEmpty,
         )
         .map(
-          (item) => {
-            'title': item.title.trim(),
-            'content': item.content.trim(),
-          },
+          (item) => {'title': item.title.trim(), 'content': item.content.trim()},
         )
         .toList();
 
-    final usableSessions = workoutEnabled
-        ? sessions.where((session) => session.hasContent)
-        : const Iterable<TrainingSessionDraft>.empty();
+    final prompt = nutritionAiMode ? nutritionPrompt.trim() : '';
+    final mealPayload = mealDays
+        .where(
+          (day) =>
+              day.hasContent || (prompt.isNotEmpty && day.calculateNutrition),
+        )
+        .map((day) => day.toServerJson())
+        .toList();
+    final supplementPayload = items(supplements);
+    final medicationPayload = items(medications);
 
     return {
       'name': athleteName.trim(),
       if (athleteId != null) 'gym_client': athleteId,
+      'validity_days': validityDays,
       'days': usableSessions.indexed
           .map(
             (entry) => entry.$2.toServerJson(fallbackNumber: entry.$1 + 1),
           )
           .toList(),
-      if (mealSections.isNotEmpty) 'meal_sections': mealSections,
+      if (mealPayload.isNotEmpty) 'meal_days': mealPayload,
+      if (prompt.isNotEmpty) 'nutrition_prompt': prompt,
       if (supplementPayload.isNotEmpty) 'supplements': supplementPayload,
+      if (medicationPayload.isNotEmpty) 'medications': medicationPayload,
+      if (notes.trim().isNotEmpty) 'notes': notes.trim(),
     };
   }
 }
@@ -326,6 +347,8 @@ class ManualProgramQuota {
     this.blocked = false,
     this.blockedMessage = '',
     this.access = '',
+    this.aiPromptCost = 0,
+    this.smartCalcCost = 0,
   });
 
   final bool nextIsFree;
@@ -335,6 +358,12 @@ class ManualProgramQuota {
   final bool blocked;
   final String blockedMessage;
   final String access;
+
+  /// هزینهٔ «درخواستِ سریع از هوش مصنوعی» برای تغذیه (جدا از خودِ برنامه).
+  final int aiPromptCost;
+
+  /// هزینهٔ «محاسبه هوشمند» (۰ = رایگان).
+  final int smartCalcCost;
 
   factory ManualProgramQuota.fromJson(Map<String, dynamic> json) {
     int number(dynamic value) => int.tryParse(value?.toString() ?? '') ?? 0;
@@ -346,6 +375,8 @@ class ManualProgramQuota {
       blocked: json['blocked'] == true,
       blockedMessage: json['blocked_message']?.toString() ?? '',
       access: json['access']?.toString() ?? '',
+      aiPromptCost: number(json['ai_prompt_cost']),
+      smartCalcCost: number(json['smart_calc_cost']),
     );
   }
 }
@@ -358,6 +389,8 @@ class ManualProgramResult {
     required this.wasFree,
     required this.chargedTokens,
     this.message = '',
+    this.athleteId,
+    this.warnings = const [],
   });
 
   final int programId;
@@ -366,6 +399,10 @@ class ManualProgramResult {
   final bool wasFree;
   final int chargedTokens;
   final String message;
+
+  /// پروفایلی که برنامه به سوابقش اضافه شد (اگر تازه بود، سرور ساخته است).
+  final int? athleteId;
+  final List<String> warnings;
 
   factory ManualProgramResult.fromJson(Map<String, dynamic> json) {
     final rawProgram = json['program'];
@@ -380,6 +417,12 @@ class ManualProgramResult {
       chargedTokens:
           int.tryParse(json['charged_tokens']?.toString() ?? '') ?? 0,
       message: json['message']?.toString() ?? '',
+      athleteId: json['athlete'] is Map
+          ? int.tryParse((json['athlete'] as Map)['id']?.toString() ?? '')
+          : null,
+      warnings: json['warnings'] is List
+          ? (json['warnings'] as List).map((item) => item.toString()).toList()
+          : const [],
     );
   }
 }

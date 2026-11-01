@@ -887,7 +887,14 @@ class GymClientViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCoach]
 
     def get_queryset(self):
-        return GymClient.objects.filter(gym_owner=self.request.user)
+        qs = GymClient.objects.filter(gym_owner=self.request.user)
+        # نسخهٔ ۲: پروفایل‌هایی که سامانه از روی نامِ برنامه ساخته، در فهرستِ
+        # «کدهای دسترسی» نمی‌آیند (آن صفحه همان رفتارِ قبلی را دارد)؛ اپ برای
+        # همهٔ ورزشکارها ?scope=all می‌فرستد. جزئیات و ویرایش برای همه باز است.
+        if getattr(self, 'action', None) == 'list' and \
+                self.request.query_params.get('scope') != 'all':
+            qs = qs.filter(auto_created=False)
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(gym_owner=self.request.user)

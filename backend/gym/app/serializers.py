@@ -246,7 +246,24 @@ class MealSerializer(serializers.ModelSerializer):
 
 # ==================== Program Serializers ====================
 
-class ClientProgramSerializer(serializers.ModelSerializer):
+class _ValidityFieldsMixin(serializers.Serializer):
+    """اعتبارِ برنامه (نسخهٔ ۲): تاریخِ پایان، روزِ باقی‌مانده و وضعیت — از یک جا."""
+    expires_at = serializers.SerializerMethodField()
+    remaining_days = serializers.SerializerMethodField()
+    validity_status = serializers.SerializerMethodField()
+
+    def get_expires_at(self, obj):
+        end = obj.expires_at
+        return end.isoformat() if end else None
+
+    def get_remaining_days(self, obj):
+        return obj.validity_state()[1]
+
+    def get_validity_status(self, obj) -> str:
+        return obj.validity_state()[0]
+
+
+class ClientProgramSerializer(_ValidityFieldsMixin, serializers.ModelSerializer):
     """سریالایزر برنامه مشتری"""
     class Meta:
         model = ClientProgram
@@ -255,12 +272,14 @@ class ClientProgramSerializer(serializers.ModelSerializer):
             'injuries', 'food_allergies', 'body_issues', 'chronic_diseases',
             'extra_notes', 'exercise_history', 'program_days', 'program_type',
             'training_place', 'generated_workout', 'generated_meal_plan',
-            'tokens_consumed', 'source', 'gym_client', 'created_at', 'updated_at'
+            'tokens_consumed', 'source', 'gym_client', 'created_at', 'updated_at',
+            'validity_days', 'expires_at', 'remaining_days', 'validity_status',
         ]
         # source و gym_client را سرور تعیین می‌کند؛ اپ فقط می‌خواند تا بفهمد
         # این برنامه را هوش مصنوعی ساخته یا خودِ مربی نوشته است.
         read_only_fields = ['id', 'generated_workout', 'generated_meal_plan', 'tokens_consumed',
-                            'source', 'gym_client', 'created_at', 'updated_at']
+                            'source', 'gym_client', 'created_at', 'updated_at',
+                            'validity_days']
 
 
 
@@ -312,6 +331,13 @@ class GenerateProgramSerializer(serializers.Serializer):
         required=False,
         help_text='نوع PDF: both(هر دو), workout(ورزشی), meal(غذایی)'
     )
+    # نسخهٔ ۲: اعتبارِ برنامه (روز) و پروفایلِ ورزشکار — هر دو اختیاری
+    validity_days = serializers.IntegerField(
+        required=False, allow_null=True, min_value=1, max_value=3650,
+        help_text='اعتبارِ برنامه به روز؛ پایانش ورزشکار را به صفِ تمدیدِ داشبورد می‌برد.')
+    gym_client = serializers.IntegerField(
+        required=False, allow_null=True,
+        help_text='شناسهٔ پروفایلِ ورزشکار (همان /api/gym-clients/). خالی = از روی نام.')
 
 
 
@@ -330,13 +356,15 @@ class EditProgramSerializer(serializers.Serializer):
 
 
 
-class ProgramHistorySerializer(serializers.ModelSerializer):
+class ProgramHistorySerializer(_ValidityFieldsMixin, serializers.ModelSerializer):
     """سریالایزر تاریخچه برنامه‌ها"""
     user_phone = serializers.CharField(source='user.phone_number', read_only=True)
 
     class Meta:
         model = ClientProgram
-        fields = ['id', 'user_id', 'name', 'user_phone', 'exercise_history', 'created_at', 'program_days', 'program_type']
+        fields = ['id', 'user_id', 'name', 'user_phone', 'exercise_history', 'created_at',
+                  'program_days', 'program_type', 'source', 'gym_client',
+                  'validity_days', 'expires_at', 'remaining_days', 'validity_status']
         read_only_fields = fields
 
 
@@ -520,11 +548,12 @@ class GymClientSerializer(serializers.ModelSerializer):
             'access_code_remaining_seconds',
             'access_code_validity_days', 'access_code_validity_minutes',
             'is_used', 'client_user', 'name', 'age', 'gender', 'height', 'weight',
-            'goal', 'injuries', 'food_allergies', 'gym_brand', 'pending_tokens', 'client_token_balance', 'created_at'
+            'goal', 'injuries', 'food_allergies', 'gym_brand', 'pending_tokens', 'client_token_balance', 'created_at',
+            'auto_created',
         ]
         read_only_fields = [
             'id', 'gym_owner', 'access_code', 'access_code_expires_at',
-            'is_used', 'pending_tokens', 'created_at'
+            'is_used', 'pending_tokens', 'created_at', 'auto_created',
         ]
 
     def _apply_validity(self, instance, days, minutes):

@@ -1,10 +1,34 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 class ApiConfig {
   ApiConfig._();
 
-  static const String apiBaseUrl = String.fromEnvironment(
+  /// سرورِ اصلی (production). اپِ موبایل و دسکتاپ همیشه به همین وصل می‌شوند.
+  static const String productionApiBaseUrl = 'https://chagher.ir/api/';
+
+  /// اگر هنگام بیلد `--dart-define=API_BASE_URL=...` داده شود، همان برنده است.
+  static const String _compiledApiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://chagher.ir/api/',
+    defaultValue: '',
   );
+
+  /// آدرسِ پایهٔ API.
+  ///
+  /// نسخهٔ وب وقتی روی یکی از دامنه‌های چغر باز شده (مثلاً panel.chagher.ir)
+  /// API را از **همان دامنه** صدا می‌زند (هر دامنهٔ چغر `/api/` و `/media/`
+  /// را به همان سرور می‌رساند). این‌طوری عکسِ پروفایل و عکسِ حرکت‌ها
+  /// هم‌مبدأ می‌مانند و مرورگر به خاطرِ CORS جلویشان را نمی‌گیرد.
+  static String get apiBaseUrl {
+    if (_compiledApiBaseUrl.isNotEmpty) return _compiledApiBaseUrl;
+    if (kIsWeb) {
+      final page = Uri.base;
+      final host = page.host.toLowerCase();
+      if (host == 'chagher.ir' || host.endsWith('.chagher.ir')) {
+        return '${page.origin}/api/';
+      }
+    }
+    return productionApiBaseUrl;
+  }
 
   static const Duration requestTimeout = Duration(seconds: 15);
   static const Duration shortRequestTimeout = Duration(seconds: 10);
@@ -20,9 +44,10 @@ class ApiConfig {
       return Uri.parse(endpoint);
     }
 
-    final base = apiBaseUrl.endsWith('/')
-        ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
-        : apiBaseUrl;
+    final apiBase = apiBaseUrl;
+    final base = apiBase.endsWith('/')
+        ? apiBase.substring(0, apiBase.length - 1)
+        : apiBase;
     final path = endpoint.startsWith('/') ? endpoint : '/$endpoint';
 
     return Uri.parse('$base$path');
@@ -30,9 +55,9 @@ class ApiConfig {
 
   static String resolveMediaUrl(String path) {
     if (path.isEmpty) return path;
+    final apiUri = Uri.parse(apiBaseUrl);
     if (path.startsWith('http://') || path.startsWith('https://')) {
       final mediaUri = Uri.tryParse(path);
-      final apiUri = Uri.parse(apiBaseUrl);
       if (mediaUri != null &&
           mediaUri.scheme == 'http' &&
           apiUri.scheme == 'https' &&
@@ -42,9 +67,8 @@ class ApiConfig {
       return path;
     }
 
-    final uri = Uri.parse(apiBaseUrl);
     final origin =
-        '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+        '${apiUri.scheme}://${apiUri.host}${apiUri.hasPort ? ':${apiUri.port}' : ''}';
 
     return path.startsWith('/') ? '$origin$path' : '$origin/$path';
   }

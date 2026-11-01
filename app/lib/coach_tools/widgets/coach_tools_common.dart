@@ -149,13 +149,17 @@ class _CoachPageHeader extends StatelessWidget {
           Material(
             color: surfaceMutedColor,
             borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              onTap: onBack,
-              borderRadius: BorderRadius.circular(12),
-              child: const SizedBox(
-                width: 42,
-                height: 42,
-                child: Icon(Icons.arrow_forward_rounded, size: 22),
+            child: Tooltip(
+              // برچسب برای صفحه‌خوان و دکمهٔ «بازگشت» (پیش از این بی‌نام بود)
+              message: 'بازگشت',
+              child: InkWell(
+                onTap: onBack,
+                borderRadius: BorderRadius.circular(12),
+                child: const SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Icon(Icons.arrow_forward_rounded, size: 22),
+                ),
               ),
             ),
           ),

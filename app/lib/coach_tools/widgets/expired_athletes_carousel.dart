@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../colors.dart';
 import '../data/coach_tools_api.dart';
@@ -18,7 +17,6 @@ class ExpiredAthletesCarousel extends StatefulWidget {
 }
 
 class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
-  static const _dismissedProgramsKey = 'dismissed_expired_programs_v1';
   static const _autoScrollThreshold = 3;
 
   final CoachToolsApi _api = CoachToolsApi();
@@ -26,7 +24,6 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   Timer? _autoScrollTimer;
 
   List<_ExpiredAthlete> _athletes = const [];
-  Set<String> _dismissedPrograms = <String>{};
   bool _loading = true;
   bool _isPointerOverCard = false;
   int _currentPage = 0;
@@ -44,15 +41,22 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
     super.dispose();
   }
 
+  /// صف را سرور می‌سازد: ورزشکارهایی که اعتبارِ آخرین برنامه‌شان تمام شده و
+  /// مربی «فعلاً بی‌خیال» نزده. برنامهٔ تازه بسازد ⇒ خودش از صف بیرون می‌رود.
   Future<void> _load() async {
     try {
-      final preferences = await SharedPreferences.getInstance();
-      final dismissed = preferences.getStringList(_dismissedProgramsKey) ?? [];
-      final athletes = await _api.fetchAthletesWithPrograms();
-      final expired = _findExpiredAthletes(athletes, dismissed.toSet());
+      final renewals = await _api.fetchRenewals();
+      final expired = renewals
+          .map(
+            (item) => _ExpiredAthlete(
+              athlete: item.athlete,
+              program: item.program,
+              expiresAt: item.expiresAt,
+            ),
+          )
+          .toList();
       if (!mounted) return;
       setState(() {
-        _dismissedPrograms = dismissed.toSet();
         _athletes = expired;
         _loading = false;
       });
@@ -62,49 +66,6 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
       setState(() => _loading = false);
     }
   }
-
-  List<_ExpiredAthlete> _findExpiredAthletes(
-    List<AthleteWithPrograms> athletes,
-    Set<String> dismissedPrograms,
-  ) {
-    final now = DateTime.now();
-    final result = <_ExpiredAthlete>[];
-
-    for (final item in athletes) {
-      AthleteProgramSummary? latestProgram;
-      for (final program in item.programs) {
-        final createdAt = program.createdAt;
-        if (createdAt == null ||
-            (latestProgram?.createdAt != null &&
-                !createdAt.isAfter(latestProgram!.createdAt!))) {
-          continue;
-        }
-        latestProgram = program;
-      }
-
-      final expiresAt = latestProgram?.expiresAt;
-      if (latestProgram == null ||
-          expiresAt == null ||
-          !expiresAt.isBefore(now) ||
-          dismissedPrograms.contains(
-            _dismissedKey(item.athlete.id, latestProgram.id),
-          )) {
-        continue;
-      }
-      result.add(
-        _ExpiredAthlete(
-          athlete: item.athlete,
-          program: latestProgram,
-          expiresAt: expiresAt,
-        ),
-      );
-    }
-
-    result.sort((first, second) => first.expiresAt.compareTo(second.expiresAt));
-    return result;
-  }
-
-  String _dismissedKey(int athleteId, int programId) => '$athleteId:$programId';
 
   void _syncAutoScroll() {
     _autoScrollTimer?.cancel();
@@ -127,10 +88,8 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   }
 
   Future<void> _dismiss(_ExpiredAthlete item) async {
-    final key = _dismissedKey(item.athlete.id, item.program.id);
-    final updated = {..._dismissedPrograms, key};
+    final previous = _athletes;
     setState(() {
-      _dismissedPrograms = updated;
       _athletes = _athletes
           .where((entry) => entry.program.id != item.program.id)
           .toList();
@@ -145,8 +104,16 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
       }
     });
 
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setStringList(_dismissedProgramsKey, updated.toList());
+    try {
+      // روی سرور ثبت می‌شود تا در هر دستگاهی دیگر نیاید؛ پروفایل می‌ماند
+      await _api.dismissRenewal(item.program.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _athletes = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   @override

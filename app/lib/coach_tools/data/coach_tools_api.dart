@@ -83,47 +83,23 @@ class CoachToolsApi {
     return ManualProgramQuota.fromJson(_requireMap(response));
   }
 
+  /// ساختِ برنامهٔ دستی. «محاسبه هوشمند» و «درخواستِ سریع از هوش مصنوعی»
+  /// برای تغذیه هم در همین درخواست انجام می‌شوند، پس مهلتِ طولانی لازم است.
   Future<ManualProgramResult> createManualProgram(
     ManualProgramDraft draft,
   ) async {
     final response = await _apiService.post(
       endpoint: ServerEndpoints.manualPrograms,
       body: draft.toServerPayload(),
-    );
-    return ManualProgramResult.fromJson(_requireMap(response));
-  }
-
-  Future<ManualProgramResult> createAiNutritionProgram(
-    ManualProgramDraft draft, {
-    CoachAthlete? athlete,
-  }) async {
-    final response = await _apiService.post(
-      endpoint: ServerEndpoints.programsGenerate,
       timeout: ApiConfig.programGenerationTimeout,
-      body: {
-        'name': draft.athleteName.trim(),
-        if (draft.athleteId != null) 'gym_client': draft.athleteId,
-        'age': athlete?.age,
-        'gender': athlete?.gender,
-        'height': athlete?.height,
-        'weight': athlete?.weight,
-        'injuries': athlete?.injuries ?? '',
-        'food_allergies': athlete?.foodAllergies ?? '',
-        'exercise_history': '',
-        'extra_notes': draft.nutritionPrompt.trim(),
-        'program_days': draft.validityDays,
-        'program_type': 'meal',
-        'training_place': 'gym_equipment',
-        'generate_pdf': true,
-        'pdf_type': 'meal',
-      },
     );
     return ManualProgramResult.fromJson(_requireMap(response));
   }
 
+  /// همهٔ ورزشکارهای مربی (همراهِ پروفایل‌هایی که سرور از روی نام ساخته).
   Future<List<CoachAthlete>> fetchAthletes() async {
     final response = await _apiService.get(
-      endpoint: ServerEndpoints.gymClients,
+      endpoint: ServerEndpoints.gymClientsAll,
     );
     if (!response.success) throw _exception(response);
     final rawData = response.data;
@@ -158,26 +134,46 @@ class CoachToolsApi {
         .toList();
   }
 
+  /// پروفایل‌ها با همهٔ برنامه‌ها، تاریخ و وضعیتِ اعتبار — در یک درخواست.
   Future<List<AthleteWithPrograms>> fetchAthletesWithPrograms({
     int? limit,
   }) async {
-    final athletes = await fetchAthletes();
-    final selected = limit == null || athletes.length <= limit
-        ? athletes
-        : athletes.take(limit).toList();
-    return Future.wait(
-      selected.map((athlete) async {
-        try {
-          final programs = await fetchAthletePrograms(athlete.id);
-          return AthleteWithPrograms(athlete: athlete, programs: programs);
-        } catch (error) {
-          return AthleteWithPrograms(
-            athlete: athlete,
-            programsError: error.toString(),
-          );
-        }
-      }),
+    final response = await _apiService.get(
+      endpoint: ServerEndpoints.coachAthletes,
     );
+    final data = _requireMap(response);
+    final rawItems = data['results'];
+    if (rawItems is! List) return const [];
+    final items = rawItems
+        .whereType<Map>()
+        .map((item) => AthleteWithPrograms.fromJson(Map<String, dynamic>.from(item)))
+        .where((item) => item.athlete.id > 0)
+        .toList();
+    return limit == null || items.length <= limit ? items : items.take(limit).toList();
+  }
+
+  /// صفِ «برنامه‌های تمام‌شده» برای داشبورد (سرور حساب می‌کند).
+  Future<List<RenewalItem>> fetchRenewals() async {
+    final response = await _apiService.get(
+      endpoint: ServerEndpoints.coachRenewals,
+    );
+    final data = _requireMap(response);
+    final rawItems = data['results'];
+    if (rawItems is! List) return const [];
+    return rawItems
+        .whereType<Map>()
+        .map((item) => RenewalItem.fromJson(Map<String, dynamic>.from(item)))
+        .whereType<RenewalItem>()
+        .toList();
+  }
+
+  /// «فعلاً بی‌خیال»: ورزشکار از صف برداشته می‌شود؛ پروفایلش می‌ماند.
+  Future<void> dismissRenewal(int programId) async {
+    final response = await _apiService.post(
+      endpoint: ServerEndpoints.coachRenewalDismiss,
+      body: {'program_id': programId},
+    );
+    if (!response.success) throw _exception(response);
   }
 
   Future<CoachAthlete> updateAthlete(
@@ -215,12 +211,6 @@ class CoachToolsApi {
   }
 
   Future<TemplateCatalogResult> fetchTemplates() async {
-    if (ServerEndpoints.coachTemplates.trim().isEmpty) {
-      return const TemplateCatalogResult(
-        available: false,
-        message: 'سرویس تمپلیت هنوز به سرور متصل نشده است.',
-      );
-    }
     final response = await _apiService.get(
       endpoint: ServerEndpoints.coachTemplates,
     );
@@ -238,24 +228,36 @@ class CoachToolsApi {
     return TemplateCatalogResult(available: true, templates: templates);
   }
 
+  /// تمپلیتِ تازه ساخته می‌شود و تمپلیتِ موجود (با شناسه) ویرایش.
   Future<FeatureActionResult> saveTemplate(CoachTemplate template) async {
-    if (ServerEndpoints.coachTemplates.trim().isEmpty) {
-      return const FeatureActionResult(
-        available: false,
-        success: false,
-        message: 'فرم آماده است؛ ذخیره پس از اتصال سرویس تمپلیت فعال می‌شود.',
-      );
-    }
-    final response = await _apiService.post(
-      endpoint: ServerEndpoints.coachTemplates,
-      body: template.toApiPayload(),
-    );
+    final response = template.isNew
+        ? await _apiService.post(
+            endpoint: ServerEndpoints.coachTemplates,
+            body: template.toApiPayload(),
+          )
+        : await _apiService.put(
+            endpoint: ServerEndpoints.coachTemplate(template.id),
+            body: template.toApiPayload(),
+          );
     return FeatureActionResult(
       available: true,
       success: response.success,
       message: response.success
           ? 'تمپلیت ذخیره شد.'
           : response.error ?? 'ذخیره تمپلیت ناموفق بود.',
+    );
+  }
+
+  Future<FeatureActionResult> deleteTemplate(CoachTemplate template) async {
+    final response = await _apiService.delete(
+      endpoint: ServerEndpoints.coachTemplate(template.id),
+    );
+    return FeatureActionResult(
+      available: true,
+      success: response.success,
+      message: response.success
+          ? 'تمپلیت حذف شد.'
+          : response.error ?? 'حذف تمپلیت ناموفق بود.',
     );
   }
 

@@ -29,6 +29,9 @@ class ServerEndpoints {
   static const String clientProfile = '/client-profile/';
   static const String gymClients = '/gym-clients/';
 
+  /// همهٔ ورزشکارها، از جمله پروفایل‌هایی که سرور از روی نامِ برنامه ساخته.
+  static const String gymClientsAll = '/gym-clients/?scope=all';
+
   static String gymClient(int id) => '/gym-clients/$id/';
 
   static String gymClientAdjustTokens(int id) =>
@@ -78,7 +81,20 @@ class ServerEndpoints {
   static const String manualPrograms = '/programs/manual/';
   static const String manualProgramQuota = '/programs/manual/quota/';
 
-  static const String coachTemplates = '';
+  /// تمپلیت‌های برنامهٔ دستی: خودِ مربی + عمومی‌های مدیر.
+  static const String coachTemplates = '/coach-templates/';
+
+  static String coachTemplate(String id) => '/coach-templates/$id/';
+
+  /// پروفایلِ ورزشکارها، هر کدام با همهٔ برنامه‌ها و وضعیتِ اعتبار.
+  static const String coachAthletes = '/coach/athletes/';
+
+  /// صفِ «برنامه‌های تمام‌شده» (داشبورد) و «فعلاً بی‌خیال».
+  static const String coachRenewals = '/coach/renewals/';
+  static const String coachRenewalDismiss = '/coach/renewals/dismiss/';
+
+  /// محاسبهٔ هوشمند و درخواستِ سریعِ تغذیه داخلِ خودِ ساختِ برنامهٔ دستی انجام
+  /// می‌شوند (`/programs/manual/`)؛ مسیرِ جدا ندارند.
   static const String nutritionAnalysis = '';
   static const String sectionDraftGeneration = '';
 

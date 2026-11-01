@@ -202,3 +202,17 @@ urlpatterns += [
     path('ai-bridge/<int:job_id>/result/', _bridge.result, name='ai-bridge-result'),
     path('ai-bridge/<int:job_id>/fail/', _bridge.fail, name='ai-bridge-fail'),
 ]
+
+# ── ابزارهای مربی برای اپِ فلاتر — نسخهٔ ۲ (۱۴۰۵/۰۸/۱۰) ──
+# پروفایلِ ورزشکارها با سابقهٔ برنامه، صفِ تمدید (برنامه‌های تمام‌شده) و تمپلیت‌ها.
+from . import views_coach as _coach  # noqa: E402
+
+urlpatterns += [
+    path('coach/athletes/', _coach.CoachAthletesView.as_view(), name='coach-athletes'),
+    path('coach/renewals/dismiss/', _coach.CoachRenewalDismissView.as_view(),
+         name='coach-renewal-dismiss'),
+    path('coach/renewals/', _coach.CoachRenewalsView.as_view(), name='coach-renewals'),
+    path('coach-templates/<int:template_id>/', _coach.CoachTemplateDetailView.as_view(),
+         name='coach-template-detail'),
+    path('coach-templates/', _coach.CoachTemplateListView.as_view(), name='coach-templates'),
+]

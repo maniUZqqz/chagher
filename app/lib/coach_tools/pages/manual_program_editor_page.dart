@@ -181,15 +181,21 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _loadQuota();
   }
 
+  bool get _draftHasContent =>
+      _draft.sessions.any((session) => session.exercises.isNotEmpty) ||
+      _draft.hasNutrition ||
+      _draft.supplements.any((item) => item.title.trim().isNotEmpty) ||
+      _draft.medications.any((item) => item.title.trim().isNotEmpty);
+
   Future<void> _applyTemplate(CoachTemplate template) async {
-    if (template.applyMode == TemplateApplyMode.replace &&
-        _draft.sessions.any((session) => session.exercises.isNotEmpty)) {
+    if (template.applyMode == TemplateApplyMode.replace && _draftHasContent) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('جایگزینی برنامه'),
           content: const Text(
-            'این تمپلیت محتوای تمرینی فعلی را جایگزین می‌کند. ادامه می‌دهید؟',
+            'این تمپلیت کلِ برنامهٔ فعلی (تمرین، تغذیه، مکمل و دارو) را '
+            'جایگزین می‌کند. ادامه می‌دهید؟',
           ),
           actions: [
             TextButton(
@@ -207,39 +213,39 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     }
 
     setState(() {
+      if (template.applyMode == TemplateApplyMode.replace) {
+        _appliedTemplates.clear();
+      }
       template.applyTo(_draft);
-      _activeSection = _EditorSection.workout;
+      _activeSection = template.sessions.any((session) => session.hasContent)
+          ? _EditorSection.workout
+          : template.hasNutrition
+          ? _EditorSection.nutrition
+          : _activeSection;
       if (!_appliedTemplates.any((item) => item.id == template.id)) {
         _appliedTemplates.add(template);
       }
     });
+    // کشو بسته می‌شود تا مربی همان لحظه نتیجه را در برنامه ببیند
+    _scaffoldKey.currentState?.closeEndDrawer();
     _showMessage('تمپلیت «${template.title}» اعمال شد.', ok: true);
   }
 
   void _onSessionAdded(int sessionIndex) {
+    // تمپلیت‌های «ابتدا/انتهای جلسه» که قبلاً زده شده‌اند به جلسهٔ تازه هم می‌روند
     final target = _draft.sessions[sessionIndex];
     for (final template in _appliedTemplates) {
-      if (template.applyMode == TemplateApplyMode.replace ||
-          sessionIndex >= template.sessions.length) {
-        continue;
-      }
-      final additions = template.exercisesForSession(sessionIndex);
-      if (template.applyMode == TemplateApplyMode.prepend) {
-        target.exercises.insertAll(0, additions);
-      } else {
-        target.exercises.addAll(additions);
-      }
+      template.applyToSession(target, sessionIndex);
     }
     setState(() {});
   }
 
   String? _validateDraft() {
     if (_draft.athleteName.trim().isEmpty) return 'نام ورزشکار لازم است.';
-    if (_draft.nutritionAiMode) {
-      return _draft.nutritionPrompt.trim().isEmpty
-          ? 'درخواست برنامه غذایی را بنویسید.'
-          : null;
+    if (_draft.nutritionAiMode && _draft.nutritionPrompt.trim().isEmpty) {
+      return 'درخواست برنامه غذایی را بنویسید یا به حالت «دستی» برگردید.';
     }
+    if (_draft.nutritionAiMode) return null;
     final hasWorkout = _draft.sessions.any((session) => session.hasContent);
     final hasMeal = _draft.mealDays.expand((day) => day.meals).any(
       (meal) =>
@@ -253,10 +259,8 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
       (item) =>
           item.title.trim().isNotEmpty || item.content.trim().isNotEmpty,
     );
-    if (!hasWorkout && !hasMeal && !hasSupplement) {
-      return hasMedication
-          ? 'ذخیره دارو هنوز در سرور فعال نیست.'
-          : 'حداقل یک حرکت، وعده یا مکمل وارد کنید.';
+    if (!hasWorkout && !hasMeal && !hasSupplement && !hasMedication) {
+      return 'حداقل یک حرکت، وعده، مکمل یا دارو وارد کنید.';
     }
     return null;
   }
@@ -292,26 +296,19 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
       _submitError = null;
     });
     try {
-      CoachAthlete? athlete;
-      if (_draft.athleteId != null) {
-        for (final item in _athletes) {
-          if (item.id == _draft.athleteId) {
-            athlete = item;
-            break;
-          }
-        }
-      }
-      final result = _draft.nutritionAiMode
-          ? await _api.createAiNutritionProgram(_draft, athlete: athlete)
-          : await _api.createManualProgram(_draft);
+      final result = await _api.createManualProgram(_draft);
       if (!mounted) return;
       setState(() => _result = result);
       _showMessage(
-        result.wasFree
+        result.message.isNotEmpty
+            ? result.message
+            : result.wasFree
             ? 'برنامه با موفقیت ساخته شد.'
             : '${result.chargedTokens} توکن کسر شد و برنامه ساخته شد.',
-        ok: true,
+        ok: result.warnings.isEmpty,
       );
+      // نامِ تازه ⇒ سرور پروفایل ساخته؛ فهرستِ «انتخاب ورزشکار» تازه شود
+      _loadAthletes();
     } catch (error) {
       if (!mounted) return;
       setState(() => _submitError = error.toString());
@@ -498,9 +495,6 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
       _activeSection = section;
       if (section == _EditorSection.nutrition) {
         _draft.nutritionEnabled = true;
-      } else if (_draft.nutritionAiMode) {
-        _draft.nutritionAiMode = false;
-        _draft.workoutEnabled = true;
       }
     });
   }
@@ -527,14 +521,17 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
             mode: _draft.nutritionAiMode
                 ? NutritionEditorMode.ai
                 : NutritionEditorMode.manual,
+            aiPromptCost: _quota?.aiPromptCost,
             onModeChanged: (mode) {
+              // «با هوش مصنوعی» فقط برنامهٔ غذایی را می‌نویسد؛ بخشِ تمرین،
+              // مکمل و دارو همان‌طور که مربی نوشته می‌ماند.
               setState(() {
                 _draft.nutritionAiMode = mode == NutritionEditorMode.ai;
                 _draft.nutritionEnabled = true;
-                _draft.workoutEnabled = !_draft.nutritionAiMode;
               });
             },
-            onPromptChanged: (value) => _draft.nutritionPrompt = value,
+            onPromptChanged: (value) =>
+                setState(() => _draft.nutritionPrompt = value),
             onChanged: () => setState(() {}),
           ),
         );
@@ -641,7 +638,15 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
           ),
           if (_quota != null || _loadingQuota) ...[
             const SizedBox(height: 10),
-            _QuotaBanner(quota: _quota, loading: _loadingQuota),
+            _QuotaBanner(
+              quota: _quota,
+              loading: _loadingQuota,
+              extraCost:
+                  _draft.nutritionAiMode &&
+                      _draft.nutritionPrompt.trim().isNotEmpty
+                  ? (_quota?.aiPromptCost ?? 0)
+                  : 0,
+            ),
           ],
         ],
       ),
@@ -810,10 +815,17 @@ class _ProgramSection extends StatelessWidget {
 }
 
 class _QuotaBanner extends StatelessWidget {
-  const _QuotaBanner({required this.quota, required this.loading});
+  const _QuotaBanner({
+    required this.quota,
+    required this.loading,
+    this.extraCost = 0,
+  });
 
   final ManualProgramQuota? quota;
   final bool loading;
+
+  /// هزینهٔ «درخواستِ سریع از هوش مصنوعی» برای تغذیه، جدا از خودِ برنامه.
+  final int extraCost;
 
   @override
   Widget build(BuildContext context) {
@@ -855,7 +867,11 @@ class _QuotaBanner extends StatelessWidget {
                         ? 'ساخت برنامه برای این ورزشکار موقتاً مسدود است.'
                         : current.blockedMessage)
                   : free
-                  ? 'رایگان • ${current.freeRemaining} سهم باقی‌مانده'
+                  ? (extraCost > 0
+                        ? 'برنامه رایگان + $extraCost توکن درخواست غذایی • موجودی ${current.balance}'
+                        : 'رایگان • ${current.freeRemaining} سهم باقی‌مانده')
+                  : extraCost > 0
+                  ? '${current.nextCost} + $extraCost توکن • موجودی ${current.balance}'
                   : '${current.nextCost} توکن • موجودی ${current.balance}',
               style: TextStyle(
                 color: blocked

@@ -59,6 +59,59 @@ class _TemplatesPageState extends State<TemplatesPage> {
     );
   }
 
+  /// تمپلیتِ ذخیره‌شده برای ویرایش: هفت روزِ تغذیه و یک ردیفِ خالی همیشه باشد
+  /// تا همان فرمِ «ساخت تمپلیت» کامل نشان داده شود.
+  CoachTemplate _forEditing(CoachTemplate template) {
+    final byDay = {for (final day in template.mealDays) day.dayNumber: day};
+    final days = List.generate(
+      7,
+      (index) =>
+          byDay[index + 1] ??
+          MealDayDraft(dayNumber: index + 1),
+    );
+    template.mealDays
+      ..clear()
+      ..addAll(days);
+    if (template.sessions.isEmpty) template.sessions.add(TrainingSessionDraft());
+    if (template.supplements.isEmpty) {
+      template.supplements.add(OptionalPlanItemDraft());
+    }
+    if (template.medications.isEmpty) {
+      template.medications.add(OptionalPlanItemDraft());
+    }
+    return template;
+  }
+
+  Future<void> _deleteTemplate(CoachTemplate template) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف تمپلیت'),
+        content: Text('تمپلیت «${template.title}» حذف شود؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await _api.deleteTemplate(template);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.message),
+        backgroundColor: result.success ? okFgColor : dangerFgColor,
+      ),
+    );
+    if (result.success) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_editing != null) {
@@ -135,7 +188,9 @@ class _TemplatesPageState extends State<TemplatesPage> {
               child: _TemplateCatalogNode(
                 node: node,
                 onOpen: _showTemplateDetails,
-                onEdit: (template) => setState(() => _editing = template),
+                onEdit: (template) =>
+                    setState(() => _editing = _forEditing(template)),
+                onDelete: _deleteTemplate,
               ),
             ),
           )
@@ -235,11 +290,13 @@ class _TemplateCatalogNode extends StatelessWidget {
     required this.node,
     required this.onOpen,
     required this.onEdit,
+    required this.onDelete,
   });
 
   final _TemplateNode node;
   final ValueChanged<CoachTemplate> onOpen;
   final ValueChanged<CoachTemplate> onEdit;
+  final ValueChanged<CoachTemplate> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +317,7 @@ class _TemplateCatalogNode extends StatelessWidget {
                 node: child,
                 onOpen: onOpen,
                 onEdit: onEdit,
+                onDelete: onDelete,
               ),
             ),
           ),
@@ -283,14 +341,32 @@ class _TemplateCatalogNode extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 subtitle: Text(
-                  '${template.applyMode.label} • ${template.sessions.length} جلسه',
+                  [
+                    template.applyMode.label,
+                    '${template.sessions.length} جلسه',
+                    if (template.hasNutrition) 'تغذیه',
+                    if (template.serverOwned) 'سیستمی',
+                  ].join(' • '),
                 ),
-                trailing: template.serverOwned
+                trailing: !template.canEdit
                     ? const Icon(Icons.visibility_outlined)
-                    : IconButton(
-                        tooltip: 'ویرایش',
-                        onPressed: () => onEdit(template),
-                        icon: const Icon(Icons.edit_outlined),
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'ویرایش',
+                            onPressed: () => onEdit(template),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'حذف',
+                            onPressed: () => onDelete(template),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: dangerFgColor,
+                            ),
+                          ),
+                        ],
                       ),
               ),
             ),

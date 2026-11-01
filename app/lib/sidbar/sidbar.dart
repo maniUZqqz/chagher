@@ -756,6 +756,8 @@ class _ProfileAvatar extends StatelessWidget {
               _cacheBustedImageUrl(url, imageVersion),
               key: ValueKey('$url:$imageVersion'),
               fit: BoxFit.cover,
+              // اگر عکس از دامنهٔ دیگری بیاید (CORS)، مرورگر خودش با <img> نشانش می‌دهد
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (_, __, ___) => Center(child: fallback),
             ),
     );
@@ -1864,6 +1866,7 @@ class _AvatarSection extends StatelessWidget {
         width: 96,
         height: 96,
         fit: BoxFit.cover,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         errorBuilder: (context, error, stackTrace) =>
             Icon(Icons.person_outline, size: 80, color: textFaintColor),
       );

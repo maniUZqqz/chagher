@@ -8,6 +8,7 @@ from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
 import logging
+import re
 import secrets
 import uuid
 
@@ -537,6 +538,23 @@ class ClientProgram(models.Model):
                   'همین رکورد شمرده می‌شود، نه روی نامِ تایپ‌شده.'
     )
 
+    # ── اعتبارِ برنامه و صفِ تمدید (نسخهٔ ۲ — ۱۴۰۵/۰۸/۱۰) ──
+    # مربی برای هر برنامه یک اعتبار (روز) انتخاب می‌کند. وقتی تمام شد، ورزشکار
+    # در داشبوردِ مربی («برنامه‌های تمام‌شده») می‌آید تا برایش برنامهٔ تازه
+    # نوشته شود. برنامه‌های قدیمی اعتبار ندارند و هیچ‌وقت «تمام‌شده» حساب نمی‌شوند.
+    validity_days = models.PositiveIntegerField(
+        blank=True, null=True,
+        validators=[MinValueValidator(1), MaxValueValidator(3650)],
+        verbose_name='اعتبارِ برنامه (روز)',
+        help_text='خالی = بدونِ تاریخِ پایان (برنامه‌های پیش از نسخهٔ ۲).'
+    )
+    renewal_dismissed_at = models.DateTimeField(
+        blank=True, null=True,
+        verbose_name='از صفِ تمدید برداشته شد',
+        help_text='مربی این ورزشکار را از «برنامه‌های تمام‌شده» کنار گذاشته است. '
+                  'پروفایل و سابقه سرِ جایش می‌ماند.'
+    )
+
     # توکن مصرف شده برای این برنامه
     tokens_consumed = models.IntegerField(default=0, verbose_name='توکن مصرف شده')
 
@@ -570,6 +588,28 @@ class ClientProgram(models.Model):
 
     def __str__(self):
         return f"{self.name} - {self.user.phone_number} - {self.created_at.strftime('%Y-%m-%d')}"
+
+    # ── وضعیتِ اعتبار — یک جا، تا API و ادمین و PDF یک عدد بگویند ──
+    VALIDITY_ACTIVE = 'active'
+    VALIDITY_EXPIRED = 'expired'
+    VALIDITY_NONE = 'none'
+
+    @property
+    def expires_at(self):
+        if not self.validity_days or not self.created_at:
+            return None
+        return self.created_at + timedelta(days=int(self.validity_days))
+
+    def validity_state(self, now=None):
+        """(وضعیت، روزهای باقی‌مانده) — وضعیت: active / expired / none."""
+        end = self.expires_at
+        if end is None:
+            return self.VALIDITY_NONE, None
+        now = now or timezone.now()
+        if end <= now:
+            return self.VALIDITY_EXPIRED, 0
+        seconds = (end - now).total_seconds()
+        return self.VALIDITY_ACTIVE, int(-(-seconds // 86400))  # سقفِ روز
 
     def record_ai_usage(self, model_name, input_tokens, output_tokens, config=None):
         """مصرف و هزینه یک فراخوانی مدل را روی برنامه جمع می‌زند.
@@ -1760,6 +1800,15 @@ class GymClient(models.Model):
     injuries = models.TextField(blank=True, null=True, verbose_name='آسیب‌های بدنی')
     food_allergies = models.TextField(blank=True, null=True, verbose_name='حساسیت‌های غذایی')
 
+    # پروفایلی که خودِ سامانه از روی نامِ یک برنامه ساخته (نسخهٔ ۲): مربی برای
+    # نامِ تازه برنامه نوشت ⇒ پروفایل ساخته می‌شود؛ دفعهٔ بعد همان نام ⇒ همین
+    # پروفایل. کدِ دسترسیِ این‌ها تا وقتی مربی خودش اعتبار ندهد، کار نمی‌کند.
+    auto_created = models.BooleanField(
+        default=False, db_default=False, db_index=True,
+        verbose_name='ساخته‌شده از نامِ برنامه',
+        help_text='این پروفایل را سامانه هنگامِ ساختِ برنامه برای یک نامِ تازه ساخته است.'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -2462,6 +2511,34 @@ class PlatformSettings(models.Model):
         help_text='هزینهٔ هر برنامهٔ دستی وقتی سهمِ رایگانِ آن ورزشکار تمام شده باشد. '
                   'برنامهٔ هوش مصنوعی ۵۰ توکن است؛ این عدد معمولاً کمتر گذاشته می‌شود '
                   'چون هیچ مدلی اجرا نمی‌شود. مقدار ۰ یعنی برنامهٔ دستی همیشه رایگان.'
+    )
+
+    # ── نسخهٔ ۲ (۱۴۰۵/۰۸/۱۰): «یک برنامهٔ دستیِ رایگان برای هر مربی، بعد ۲۵ توکن» ──
+    MANUAL_FREE_PER_ACCOUNT = 'account'
+    MANUAL_FREE_PER_ATHLETE = 'athlete'
+    MANUAL_FREE_SCOPE_CHOICES = [
+        (MANUAL_FREE_PER_ACCOUNT, 'برای هر حسابِ مربی (کلِ برنامه‌های دستیِ او)'),
+        (MANUAL_FREE_PER_ATHLETE, 'برای هر ورزشکار جدا (رفتارِ قبلی)'),
+    ]
+    manual_free_scope = models.CharField(
+        max_length=10, choices=MANUAL_FREE_SCOPE_CHOICES,
+        default=MANUAL_FREE_PER_ATHLETE, db_default=MANUAL_FREE_PER_ATHLETE,
+        verbose_name='سهمِ رایگانِ برنامهٔ دستی شمرده شود',
+        help_text='«برای هر حساب» یعنی مثلاً با سهمِ ۱، فقط اولین برنامهٔ دستیِ هر مربی '
+                  'رایگان است و از دومی به بعد «هزینهٔ توکن» از حسابش کم می‌شود.'
+    )
+    manual_ai_prompt_token_cost = models.PositiveIntegerField(
+        default=25, db_default=25,
+        verbose_name='توکنِ «درخواستِ سریع از هوش مصنوعی» برای برنامهٔ غذاییِ دستی',
+        help_text='وقتی مربی در برنامهٔ دستی برای تغذیه از هوش مصنوعی کمک می‌گیرد، این '
+                  'مقدار جدا از هزینهٔ خودِ برنامه کم می‌شود (هوش مصنوعی هیچ‌وقت رایگان '
+                  'نیست). ۰ = رایگان.'
+    )
+    manual_smart_calc_token_cost = models.PositiveIntegerField(
+        default=0, db_default=0,
+        verbose_name='توکنِ «محاسبهٔ هوشمند» (کالری و درشت‌مغذی‌ها)',
+        help_text='هزینهٔ محاسبهٔ کالری، پروتئین، کربوهیدرات، چربی و فیبرِ هر روز '
+                  'در برنامهٔ غذاییِ دستی. ۰ = رایگان.'
     )
 
     is_active = models.BooleanField(default=True, verbose_name='فعال')
@@ -3224,3 +3301,74 @@ class UnmatchedExercise(models.Model):
 
     def __str__(self):
         return '%s (%d بار)' % (self.name, self.seen_count)
+
+
+class CoachTemplate(models.Model):
+    """تمپلیتِ برنامهٔ دستی — چیزی که مربی نخواهد هر بار از نو بنویسد.
+
+    سه نوع دارد:
+      · «جایگزینی»   — یک برنامهٔ کامل؛ با انتخابش، کلِ برنامه‌ای که مربی داشت
+                       می‌نوشت کنار می‌رود و همین جایش می‌نشیند (مثلاً «چربی‌سوزی»).
+      · «ابتدای جلسه» — حرکت‌هایش اولِ جلسه‌ها اضافه می‌شود (مثلاً «گرم کردن»).
+      · «انتهای جلسه» — حرکت‌هایش آخرِ جلسه‌ها اضافه می‌شود (مثلاً «سرد کردن»).
+
+    زیرمجموعه با «دسته» ساخته می‌شود: دستهٔ «گرم کردن» و سه تمپلیتِ «مبتدی»،
+    «متوسط»، «حرفه‌ای» ⇒ مربی اول «گرم کردن» را باز می‌کند و بعد یکی را می‌زند.
+    مسیرِ چندسطحی هم می‌شود: «گرم کردن / پایین‌تنه».
+
+    مالکِ خالی = تمپلیتِ عمومی که مدیر از جنگو ادمین ساخته و همهٔ مربی‌ها می‌بینند
+    (ولی فقط مدیر ویرایش/حذفش می‌کند).
+
+    `content` همان ساختارِ برنامهٔ دستی است:
+        {"sessions": [{"title", "note", "exercises": [{exercise_id, name, sets,
+                       reps, rest, duration, note, superset, superset_rounds}]}],
+         "meal_days": [{"day", "meals": [{"title", "content"}]}],
+         "supplements": [{"title", "content"}], "medications": [...]}
+    """
+    MODE_REPLACE = 'replace'
+    MODE_PREPEND = 'prepend'
+    MODE_APPEND = 'append'
+    MODE_CHOICES = [
+        (MODE_REPLACE, 'جایگزینی (کلِ برنامه)'),
+        (MODE_PREPEND, 'ابتدای جلسه'),
+        (MODE_APPEND, 'انتهای جلسه'),
+    ]
+
+    owner = models.ForeignKey(
+        CustomUser, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='coach_templates', verbose_name='مربی',
+        help_text='خالی = تمپلیتِ عمومی (ساختِ مدیر) که برای همهٔ مربی‌ها دیده می‌شود.'
+    )
+    title = models.CharField(max_length=120, verbose_name='عنوان')
+    category = models.CharField(
+        max_length=200, blank=True, default='', verbose_name='دسته (زیرمجموعه با /)',
+        help_text='مثلاً «گرم کردن» یا «گرم کردن / پایین‌تنه». تمپلیت‌های هم‌دسته در '
+                  'اپ زیرِ یک پوشه می‌آیند.'
+    )
+    apply_mode = models.CharField(
+        max_length=10, choices=MODE_CHOICES, default=MODE_REPLACE,
+        verbose_name='نوع'
+    )
+    summary = models.TextField(blank=True, default='', verbose_name='توضیحِ کوتاه')
+    content = models.JSONField(default=dict, blank=True, verbose_name='محتوا')
+    is_active = models.BooleanField(default=True, verbose_name='فعال')
+    sort_order = models.PositiveIntegerField(default=100, verbose_name='ترتیب')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'تمپلیتِ برنامهٔ دستی'
+        verbose_name_plural = 'تمپلیت‌های برنامهٔ دستی'
+        ordering = ['sort_order', 'category', 'title', 'id']
+
+    def __str__(self):
+        path = ' / '.join(self.category_path)
+        return '%s%s' % (('%s / ' % path) if path else '', self.title)
+
+    @property
+    def category_path(self):
+        return [p.strip() for p in re.split(r'[/،>]', self.category or '') if p.strip()]
+
+    @property
+    def is_global(self):
+        return self.owner_id is None
