@@ -49,7 +49,7 @@ def fake_model(payloads, seen=None):
     """call_model ساختگی: پاسخ‌ها را به ترتیب برمی‌گرداند و پیام‌ها را نگه می‌دارد."""
     queue = list(payloads)
 
-    def _call(messages, max_tokens, temperature=0.35):
+    def _call(messages, max_tokens, temperature=0.35, **kw):
         if seen is not None:
             seen.append(messages)
         text = queue.pop(0) if queue else '{}'
@@ -508,9 +508,10 @@ class NutritionPromptGuardTests(_Base):
         self.assertEqual([e['exercise_id'] for e in plan['days'][0]['exercises']], ['9101'])
         self.assertEqual(plan['supplements'], [{'title': 'کراتین', 'content': '۵ گرم'}])
         self.assertEqual(plan['medications'], [{'title': 'آهن', 'content': 'روزی یکی'}])
-        # دقیقاً ۷ روز با جدول‌های یکسان
-        self.assertEqual([d['day'] for d in plan['meal_days']], list(range(1, 8)))
+        # نسخهٔ ۲٫۱: فقط همان ۳ روزی که مربی نوشته (مدل ۷ روز برگرداند؛ روزِ اضافه دور ریخته شد)
+        self.assertEqual([d['day'] for d in plan['meal_days']], [1, 2, 3])
         self.assertTrue(all(len(d['meals']) == 2 for d in plan['meal_days']))
+        self.assertNotIn('روز 4', res.data['program']['generated_meal_plan'])
         # هیچ نشانی از هوش مصنوعی در متن
         meal = res.data['program']['generated_meal_plan']
         self.assertNotIn('هوش مصنوعی', meal)
@@ -522,17 +523,21 @@ class NutritionPromptGuardTests(_Base):
         # هزینه: برنامهٔ اول رایگان + ۲۵ توکنِ درخواست
         self.assertEqual(res.data['charged_tokens'], 25)
 
-    def test_short_answer_is_filled_to_seven_days(self):
+    def test_empty_table_takes_the_days_the_answer_has(self):
+        # مربی روزی ننوشته ⇒ تعدادِ روز را درخواست/پاسخ تعیین می‌کند (۲٫۱: دیگر به ۷ پر نمی‌شود)
         with mock.patch('ai_engine.ai_generator.call_model',
-                        fake_model([self._ai_days(n=3), self._ai_days(n=3)])):
-            res = self.create(meal_days=[], nutrition_prompt='یک رژیم ۲۰۰۰ کالری بنویس')
+                        fake_model([self._ai_days(n=3)])):
+            res = self.create(meal_days=[], nutrition_prompt='یک رژیم ۳ روزهٔ ۲۰۰۰ کالری بنویس')
         self.assertEqual(res.status_code, 201, res.data)
-        self.assertEqual(len(res.data['manual_plan']['meal_days']), 7)
+        self.assertEqual([d['day'] for d in res.data['manual_plan']['meal_days']], [1, 2, 3])
 
     def test_with_smart_calc_totals_come_from_the_same_answer(self):
         with mock.patch('ai_engine.ai_generator.call_model', fake_model([self._ai_days()])):
             res = self.create(meal_days=_meal_days(calc=True), nutrition_prompt='کم‌کربوهیدرات کن')
-        self.assertIn('جمع روز 7: کالری 2000', res.data['program']['generated_meal_plan'])
+        meal = res.data['program']['generated_meal_plan']
+        self.assertIn('جمع روز 3: کالری 2000', meal)
+        self.assertNotIn('جمع روز 4', meal)
+        self.assertEqual(sorted(res.data['manual_plan']['nutrition_totals']), ['1', '2', '3'])
 
     def test_model_failure_refunds_everything_and_creates_nothing(self):
         self.create()            # برنامهٔ رایگان مصرف شد
@@ -542,6 +547,258 @@ class NutritionPromptGuardTests(_Base):
         self.assertEqual(res.status_code, 502)
         self.assertEqual(self.balance(), 100)
         self.assertEqual(ClientProgram.objects.filter(user=self.coach).count(), 1)
+
+
+class ManualDaysStayTests(_Base):
+    """نسخهٔ ۲٫۱ (خواستهٔ مالک): در برنامهٔ دستی هیچ کمکِ هوش مصنوعی روز اضافه نمی‌کند."""
+
+    def _days(self, numbers, calc=False):
+        return [{'day': d, 'calculate_nutrition': calc, 'meals': [
+            {'title': 'صبحانه', 'content': 'نان سنگک ۶۰ گرم، پنیر ۳۰ گرم'}]} for d in numbers]
+
+    def _answer(self, numbers):
+        return {'days': [{'day': d, 'meals': [{'title': 'صبحانه', 'content': 'جو دوسر ۵۰ گرم'}],
+                          'totals': {'calories': 1500 + d, 'protein': 100, 'carbs': 150,
+                                     'fat': 50, 'fiber': 20}} for d in numbers]}
+
+    def test_two_written_days_stay_two_days_with_prompt(self):
+        seen = []
+        with mock.patch('ai_engine.ai_generator.call_model',
+                        fake_model([self._answer(range(1, 8))], seen)):
+            res = self.create(meal_days=self._days([1, 2], calc=True),
+                              nutrition_prompt='شام سبک‌تر')
+        self.assertEqual(res.status_code, 201, res.data)
+        plan = res.data['manual_plan']
+        self.assertEqual([d['day'] for d in plan['meal_days']], [1, 2])
+        self.assertEqual(sorted(plan['nutrition_totals']), ['1', '2'])
+        meal = res.data['program']['generated_meal_plan']
+        self.assertIn('جمع روز 2', meal)
+        self.assertNotIn('روز 3', meal)
+        prompt = seen[0][1]['content']
+        self.assertIn('همین 2 روزی است که مربی نوشته', prompt)
+        self.assertNotIn('۷ روز', prompt)
+
+    def test_day_the_model_skips_keeps_the_coach_text(self):
+        days = self._days([1, 3])
+        days[1]['meals'][0]['content'] = 'متنِ خودِ مربی برای روز سوم'
+        with mock.patch('ai_engine.ai_generator.call_model',
+                        fake_model([self._answer([1]), self._answer([1])])):
+            res = self.create(meal_days=days, nutrition_prompt='کم‌چرب کن')
+        self.assertEqual(res.status_code, 201, res.data)
+        plan_days = res.data['manual_plan']['meal_days']
+        self.assertEqual([d['day'] for d in plan_days], [1, 3])
+        self.assertEqual(plan_days[1]['meals'][0]['content'], 'متنِ خودِ مربی برای روز سوم')
+
+    def test_smart_calc_alone_never_adds_days(self):
+        with mock.patch('ai_engine.ai_generator.call_model',
+                        fake_model([{'days': [{'day': d, 'calories': 1800, 'protein': 120,
+                                               'carbs': 200, 'fat': 60, 'fiber': 25}
+                                              for d in range(1, 8)]}])):
+            res = self.create(meal_days=self._days([1, 2], calc=True))
+        self.assertEqual(res.status_code, 201, res.data)
+        plan = res.data['manual_plan']
+        self.assertEqual([d['day'] for d in plan['meal_days']], [1, 2])
+        self.assertEqual(sorted(plan['nutrition_totals']), ['1', '2'])
+        self.assertNotIn('روز 3', res.data['program']['generated_meal_plan'])
+
+    def test_global_smart_chip_with_prompt_counts_only_written_days(self):
+        # تیکِ «محاسبه هوشمند» در حالتِ هوش مصنوعی همهٔ ۷ روز را علامت می‌زند؛ روزهای خالی هم
+        # می‌آیند ولی فقط روزهای نوشته‌شده برمی‌گردند
+        days = self._days([1, 2], calc=True) + [
+            {'day': d, 'calculate_nutrition': True, 'meals': []} for d in range(3, 8)]
+        with mock.patch('ai_engine.ai_generator.call_model',
+                        fake_model([self._answer(range(1, 8))])):
+            res = self.create(meal_days=days, nutrition_prompt='جایگزین بده')
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual([d['day'] for d in res.data['manual_plan']['meal_days']], [1, 2])
+
+    def test_nutrition_helpers_ask_for_low_reasoning(self):
+        efforts = []
+
+        def fake(messages, max_tokens, temperature=0.35, **kw):
+            efforts.append(kw.get('reasoning_effort'))
+            return _FakeAIResponse(json.dumps(self._answer([1, 2]))), {'model_name': 'fake'}
+        with mock.patch('ai_engine.ai_generator.call_model', fake):
+            self.create(meal_days=self._days([1, 2], calc=True))
+            self.create(name='دومی', meal_days=self._days([1, 2], calc=True),
+                        nutrition_prompt='جایگزین')
+        self.assertEqual(efforts, ['low', 'low'])
+
+
+class AIProgramDefaultTests(TestCase):
+    """پیش‌فرضِ ۲٫۱: برنامهٔ کامل همان یک درخواستِ قبلی است (راهِ همزمان خاموش)."""
+
+    def test_both_is_still_one_call_without_reasoning_override(self):
+        from ai_engine import ai_generator as G
+        user = CustomUser.objects.create_user(phone_number='09120000303', password='x')
+        program = ClientProgram.objects.create(user=user, name='علی', program_type='both',
+                                               program_days=3)
+        calls = []
+
+        def fake(messages, max_tokens, temperature=0.35, **kw):
+            calls.append((max_tokens, kw))
+            return _FakeAIResponse('## برنامه ورزشی\nتست\n\n## برنامه غذایی\nروز'), \
+                {'name': 'f', 'model_name': 'f'}
+        with mock.patch('ai_engine.ai_generator.call_model', fake):
+            workout, meal, _usage = G.generate_program(program.id, 'both')
+        self.assertEqual(calls, [(10500, {})])
+        self.assertIn('تست', workout)
+        self.assertTrue(meal.startswith('## برنامه غذایی'))
+
+
+class AIProgramSpeedTests(TestCase):
+    """۲٫۱ (خاموش در پیش‌فرض): برنامهٔ «ورزشی و غذایی» از چند درخواستِ همزمان؛ برنامهٔ هوش
+    مصنوعی همان ۷ روزِ تغذیه را نگه می‌دارد."""
+
+    def setUp(self):
+        patcher = mock.patch.multiple('ai_engine.ai_generator', PARALLEL_BOTH=True,
+                                      PROGRAM_REASONING_EFFORT='low')
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.user = CustomUser.objects.create_user(phone_number='09120000202', password='x')
+        self.program = ClientProgram.objects.create(user=self.user, name='علی', program_type='both',
+                                                    program_days=3, age=30, height=180, weight=80)
+
+    WORKOUT_SPEC = 'یک بخش اصلی داشته باشد: `## برنامه ورزشی`'
+    MEAL_SPEC = 'یک بخش اصلی داشته باشد: `## برنامه غذایی`'
+
+    @staticmethod
+    def _days(numbers):
+        fa = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+        return '\n\n'.join(
+            '### روز %s\n\n**صبحانه:**\nنان ۶۰ گرم\n\n---------\n\nجمع روز %s: کالری ۲۰۰۰ | '
+            'پروتئین ۱۲۰g | کربوهیدرات ۲۰۰g | چربی ۶۰g | فیبر ۲۵g' % (
+                str(n).translate(fa), str(n).translate(fa)) for n in numbers)
+
+    def _fake(self, seen, threads=None, second_part_days=(5, 6, 7)):
+        import threading
+
+        def fake(messages, max_tokens, temperature=0.35, **kw):
+            if threads is not None:
+                threads.add(threading.current_thread().name)
+            prompt = messages[1]['content']
+            seen.append(prompt)
+            if 'وعده‌های همان روز را به دقیق‌ترین شکلِ ممکن حساب کن' in prompt:
+                # محاسبهٔ دوبارهٔ جمعِ هر روز
+                numbers = sorted({int(n) for n in re.findall(r'روز (\d+):', prompt)})
+                return _FakeAIResponse(json.dumps({'days': [
+                    {'day': n, 'calories': 2100 + n, 'protein': 150, 'carbs': 220, 'fat': 70,
+                     'fiber': 30} for n in numbers]})), {'name': 'fake', 'model_name': 'fake-model'}
+            if self.WORKOUT_SPEC in prompt:
+                text = '## برنامه ورزشی\n\nاستراتژی کلی: تست\n\n### جلسه ۱\n\n1. اسکوات — 3×10'
+            elif 'دقیقاً روزهای ۱ تا ۴ را بنویس' in prompt:
+                text = ('## برنامه غذایی\n\nاستراتژی: تست\n\n' + self._days(range(1, 5))
+                        + '\n\n### مکمل‌ها\nنباید بماند')
+            elif 'دقیقاً روزهای ۵ تا ۷ را بنویس' in prompt:
+                text = ('## برنامه غذایی\n\nاستراتژی: تکراری\n\n' + self._days(second_part_days)
+                        + '\n\n### مکمل‌ها\nویتامین D')
+            else:   # برنامهٔ غذاییِ یک‌جا (راهِ جایگزین)
+                text = '## برنامه غذایی\n\nاستراتژی: یک‌جا\n\n' + self._days(range(1, 8))
+            return _FakeAIResponse(text), {'name': 'fake', 'model_name': 'fake-model'}
+        return fake
+
+    def test_both_is_built_from_three_parallel_parts(self):
+        from ai_engine import ai_generator as G
+        seen, threads = [], set()
+        with mock.patch('ai_engine.ai_generator.call_model', self._fake(seen, threads)):
+            workout, meal, usage = G.generate_program(self.program.id, 'both')
+        # ورزشی + دو تکهٔ غذایی (همزمان) + جمعِ هر روز جدا (۷ درخواستِ کوچکِ همزمان)
+        self.assertEqual(len(seen), 10)
+        self.assertEqual(sum(1 for p in seen if 'روز ' in p and 'به دقیق‌ترین شکلِ ممکن' in p), 7)
+        self.assertTrue(any(name.startswith('ai-part') for name in threads), threads)
+        self.assertTrue(workout.startswith('## برنامه ورزشی'))
+        self.assertNotIn('برنامه غذایی', workout)
+        self.assertTrue(meal.startswith('## برنامه غذایی'))
+        self.assertEqual(G._day_numbers(meal), [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(meal.count('جمع روز'), 7)
+        # عددِ چاپی همان محاسبهٔ جداست، نه عددِ خودِ نویسنده
+        self.assertIn('جمع روز ۳: کالری ۲۱۰۳ | پروتئین ۱۵۰g', meal)
+        self.assertNotIn('کالری ۲۰۰۰', meal)
+        self.assertIn('استراتژی: تست', meal)
+        self.assertNotIn('استراتژی: تکراری', meal)
+        self.assertIn('ویتامین D', meal)
+        self.assertNotIn('نباید بماند', meal)
+        self.assertEqual((usage.input_tokens, usage.output_tokens), (10000, 20000))
+        first = [p for p in seen if 'دقیقاً روزهای ۱ تا ۴ را بنویس' in p][0]
+        second = [p for p in seen if 'دقیقاً روزهای ۵ تا ۷ را بنویس' in p][0]
+        # ۳ جلسه ⇒ روزهای ۱، ۳، ۵ روزِ تمرین؛ هر تکه فقط روزهای خودش
+        self.assertIn('در این بخش فقط روزهای ۱، ۳ وعده', first)
+        self.assertIn('در این بخش فقط روزهای ۵ وعده', second)
+        self.assertIn('بخش مکمل‌ها را ننویس', first)
+        self.assertIn('خط استراتژی ننویس', second)
+        self.assertNotIn('### وعده تمرین', first + second)
+
+    def test_mismatched_part_falls_back_to_one_meal_call(self):
+        from ai_engine import ai_generator as G
+        seen = []
+        with mock.patch('ai_engine.ai_generator.call_model',
+                        self._fake(seen, second_part_days=(1, 2, 3))):
+            workout, meal, usage = G.generate_program(self.program.id, 'both')
+        # ورزشی + ۲ تکه + ۷ جمعِ روز (۴ + ۳) + برنامهٔ غذاییِ یک‌جا + جمعِ همهٔ روزهایش
+        self.assertEqual(len(seen), 12)
+        self.assertIn('استراتژی: یک‌جا', meal)
+        self.assertEqual(G._day_numbers(meal), [1, 2, 3, 4, 5, 6, 7])
+        self.assertIn('جمع روز ۷: کالری ۲۱۰۷', meal)
+        self.assertEqual(usage.output_tokens, 24000)
+
+    def test_meal_only_program_is_one_call_plus_totals(self):
+        from ai_engine import ai_generator as G
+        seen = []
+        self.program.program_type = 'meal'
+        self.program.save()
+        with mock.patch('ai_engine.ai_generator.call_model', self._fake(seen)):
+            _w, meal, _u = G.generate_program(self.program.id, 'meal')
+        self.assertEqual(len(seen), 2)
+        self.assertIn('دقیقاً ۷ روز', seen[0])
+        self.assertIn('جمع روز ۷: کالری ۲۱۰۷', meal)
+
+    def test_day_totals_are_replaced_only_inside_each_day(self):
+        from ai_engine import ai_generator as G
+        text = ('## برنامه غذایی\n\nاستراتژی: x\n\n### روز ۱\n\n**صبحانه:**\nنان ۶۰ گرم\n\n'
+                '---------\n\nجمع روز ۱: کالری ۹۹۹ | پروتئین ۱g | کربوهیدرات ۱g | چربی ۱g | فیبر ۱g'
+                '\n\n### روز ۲\n\n**ناهار:**\nبرنج ۱۵۰ گرم\n\n---------\n\n### وعده تمرین\n\n'
+                '**قبل از تمرین:**\nموز ۱ عدد\n\n### مکمل‌ها\nکراتین')
+        days = G._meal_days_from_text(text)
+        self.assertEqual([d['day'] for d in days], [1, 2])
+        self.assertEqual(days[1]['meals'], [{'title': 'ناهار', 'content': 'برنج ۱۵۰ گرم'}])
+        new = G._replace_day_totals(text, {
+            '1': {'calories': 1200, 'protein': 50, 'carbs': 100, 'fat': 30, 'fiber': 10},
+            '2': {'calories': 800, 'protein': 40, 'carbs': 90, 'fat': 20, 'fiber': 8}})
+        self.assertIn('جمع روز ۱: کالری ۱۲۰۰ | پروتئین ۵۰g', new)
+        self.assertNotIn('۹۹۹', new)
+        # روز ۲ خطِ جمع نداشت ⇒ پیش از «وعده تمرین» اضافه شد
+        self.assertLess(new.index('جمع روز ۲'), new.index('### وعده تمرین'))
+        self.assertIn('کراتین', new)
+
+    def test_one_failing_half_fails_the_whole_program(self):
+        from ai_engine import ai_generator as G
+
+        def fake(messages, max_tokens, temperature=0.35, **kw):
+            if 'یک بخش اصلی داشته باشد: `## برنامه غذایی`' in messages[1]['content']:
+                raise RuntimeError('provider down')
+            return _FakeAIResponse('## برنامه ورزشی\nتست'), {'name': 'f', 'model_name': 'f'}
+        with mock.patch('ai_engine.ai_generator.call_model', fake):
+            with self.assertRaises(RuntimeError):
+                G.generate_program(self.program.id, 'both')
+
+    def test_rejected_reasoning_effort_is_dropped_and_retried(self):
+        from unittest.mock import MagicMock
+        from ai_engine.ai_generator import call_model
+        from app.models import APIConfig
+        APIConfig.objects.create(name='تستی', api_key='k', model_name='m', priority=1,
+                                 is_active=True)
+        client = MagicMock()
+        ok = _FakeAIResponse('سلام')
+        client.chat.completions.create.side_effect = [
+            Exception("Unsupported parameter: 'reasoning_effort' is not supported with this model."),
+            ok]
+        with mock.patch('ai_engine.ai_generator.build_client', return_value=client):
+            response, _ = call_model([{'role': 'user', 'content': 'x'}], 100,
+                                     reasoning_effort='low')
+        self.assertIs(response, ok)
+        first, second = client.chat.completions.create.call_args_list
+        self.assertEqual(first.kwargs['reasoning_effort'], 'low')
+        self.assertNotIn('reasoning_effort', second.kwargs)
 
 
 # ===========================================================================

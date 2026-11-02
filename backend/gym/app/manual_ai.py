@@ -7,8 +7,14 @@
 ۱) «محاسبهٔ هوشمند» — کالری، پروتئین، کربوهیدرات، چربی و فیبرِ هر روزِ برنامهٔ
    غذاییِ مربی را حساب می‌کند تا آخرِ جدولِ همان روز بنشیند (مثلِ «جمع روز»ِ
    برنامهٔ هوش مصنوعی).
-۲) «درخواستِ سریع» — برنامهٔ غذاییِ نوشته‌شدهٔ مربی + درخواستش ⇒ برنامهٔ غذاییِ
-   ۷روزه با استانداردهای خودمان.
+۲) «درخواستِ سریع» — برنامهٔ غذاییِ نوشته‌شدهٔ مربی + درخواستش ⇒ همان روزهایی که مربی
+   نوشته، اصلاح‌شده با استانداردهای خودمان (۲ روز ⇒ ۲ روز؛ نسخهٔ ۲٫۱ به خواستهٔ مالک:
+   «۷ روز فقط برای برنامهٔ کاملِ هوش مصنوعی است»). فقط اگر مربی هیچ روزی ننوشته باشد،
+   تعدادِ روز را درخواستش تعیین می‌کند و اگر نگفته باشد ۷ روز.
+
+سرعت (۲٫۱): زمانِ پاسخ تقریباً فقط تابعِ توکنِ خروجی است و بیشترِ آن «فکر کردنِ» مدل
+بود (محاسبه: ۱۰۲۴ از ۱۰۹۷ توکن؛ درخواستِ سریع: ۳۵۸۰ از ۵۲۷۲). با `reasoning_effort=low`
+عددهای کالری همان ماند (آزمودهٔ کنارِ هم) و زمان کم شد.
 
 ⚠ قفلِ «فقط تغذیه»: به مدل **هیچ‌چیز** جز برنامهٔ غذایی و مشخصاتِ لازمِ ورزشکار
    داده نمی‌شود (نه جلسه‌ها، نه مکمل، نه دارو) و از پاسخش **هیچ‌چیز** جز روزها و
@@ -27,6 +33,9 @@ logger = logging.getLogger(__name__)
 
 DAYS = 7
 MAX_MEAL_TEXT = 600
+# مقدارِ «فکر کردنِ» مدل برای این دو کارِ کوچک (خالی = پیش‌فرضِ مدل)
+CALC_REASONING_EFFORT = 'low'
+REVISE_REASONING_EFFORT = 'low'
 
 # جمله‌هایی که نشان می‌دهند متن را ماشین نوشته — هرگز نباید به PDF برسند
 _AI_MARKERS = re.compile(
@@ -121,10 +130,11 @@ def days_as_text(meal_days):
     return '\n'.join(out)
 
 
-def _call(messages, max_tokens):
+def _call(messages, max_tokens, effort=None):
     from ai_engine.ai_generator import AIUsage, call_model
+    extra = {'reasoning_effort': effort} if effort else {}
     try:
-        response, config = call_model(messages, max_tokens=max_tokens, temperature=0.3)
+        response, config = call_model(messages, max_tokens=max_tokens, temperature=0.3, **extra)
     except Exception as exc:
         raise NutritionAIError(str(exc)) from exc
     usage = AIUsage.from_response(response, config.get('model_name'), config)
@@ -169,7 +179,7 @@ def compute_day_totals(meal_days, athlete=None, only_days=None):
     text, usage = _call([
         {'role': 'system', 'content': _CALC_SYSTEM},
         {'role': 'user', 'content': prompt},
-    ], max_tokens=4000)
+    ], max_tokens=4000, effort=CALC_REASONING_EFFORT)
     data = _extract_json(text)
     wanted = {str(d.get('day')) for d in days}
     totals = {}
@@ -211,8 +221,7 @@ _REVISE_PROMPT = """مربی برای ورزشکارش برنامهٔ غذایی
 >>>
 
 ## قواعدِ الزامی
-* خروجی دقیقاً ۷ روز است (روز ۱ تا روز ۷)، هر روز با وعده‌های خودش.
-* اگر مربی برای روزی چیزی نوشته، ساختار و سلیقهٔ او را نگه دار و فقط آنچه درخواست خواسته را تغییر بده. روزهای خالی را با همان سبک کامل کن.
+{days_rule}
 * برای **هر** قلم غذا مقدار یا اندازه بنویس (گرم، عدد، پیمانه، قاشق و ...).
 * فقط مواد غذاییِ رایج و در دسترس در ایران؛ حساسیت‌های غذایی و بیماری‌ها رعایت شود؛ از رژیمِ افراطی و نامِ برند خودداری کن.
 * اگر درخواست، جایگزین خواسته، جایگزین را داخلِ همان وعده با «یا» بنویس.
@@ -223,6 +232,14 @@ _REVISE_PROMPT = """مربی برای ورزشکارش برنامهٔ غذایی
 خروجی فقط و فقط این JSON باشد:
 {{"days": [{{"day": 1, "meals": [{{"title": "صبحانه", "content": "نان سنگک ۶۰ گرم، پنیر ۳۰ گرم، گردو ۳ عدد"}}]{totals_example}}}]}}
 """
+
+_DAYS_RULE_WRITTEN = (
+    '* خروجی دقیقاً همین {count} روزی است که مربی نوشته (روزِ {numbers})، با همان شمارهٔ روز. '
+    'هیچ روزِ دیگری اضافه نکن و هیچ‌کدام را حذف نکن.\n'
+    '* ساختار و سلیقهٔ مربی را نگه دار و فقط آنچه درخواست خواسته را تغییر بده.')
+_DAYS_RULE_EMPTY = (
+    '* مربی هنوز روزی ننوشته است. اگر درخواست تعدادِ روز گفته (۱ تا ۷)، همان تعداد روز بنویس؛ '
+    'وگرنه ۷ روز (روز ۱ تا روز ۷)، هر روز با وعده‌های خودش.')
 
 _TOTALS_RULE = ('* برای هر روز جمعِ کالری، پروتئین، کربوهیدرات، چربی و فیبرِ همان روز را '
                 'دقیق حساب کن و در `totals` بنویس (عددِ صحیح؛ کالری بر حسب کیلوکالری، بقیه گرم).\n')
@@ -252,17 +269,28 @@ def _parse_days(data):
 
 
 def revise_nutrition(meal_days, prompt, athlete=None, with_totals=False):
-    """برنامهٔ غذاییِ ۷روزه بر اساسِ نوشتهٔ مربی + درخواستش.
+    """برنامهٔ غذایی بر اساسِ نوشتهٔ مربی + درخواستش — فقط روزهایی که مربی نوشته.
 
-    خروجی: (meal_days, totals, usage) — meal_days دقیقاً ۷ روز است.
+    خروجی: (meal_days, totals, usage)
+      * مربی N روز نوشته ⇒ دقیقاً همان N روز (همان شماره‌ها)؛ روزی که مدل برنگرداند از
+        نوشتهٔ خودِ مربی می‌ماند و روزی که مدل اضافه کند دور ریخته می‌شود.
+      * مربی هیچ روزی ننوشته ⇒ روزهایی که مدل نوشت (تعداد را درخواست تعیین می‌کند؛ پیش‌فرض ۷).
     هر خطایی ⇒ NutritionAIError (برنامه ساخته نمی‌شود و توکن برمی‌گردد).
     """
     prompt = (prompt or '').strip()[:2000]
     if not prompt:
         raise NutritionAIError('درخواست خالی است.')
-    current = days_as_text(meal_days) or 'مربی هنوز وعده‌ای ننوشته است؛ برنامه را از ابتدا بنویس.'
+    written = [d for d in mp.meal_days_with_content({'meal_days': meal_days or []})]
+    wanted = sorted({int(d['day']) for d in written})
+    if wanted:
+        current = days_as_text(written)
+        days_rule = _DAYS_RULE_WRITTEN.format(
+            count=len(wanted), numbers='، '.join(str(n) for n in wanted))
+    else:
+        current = 'مربی هنوز وعده‌ای ننوشته است؛ برنامه را از ابتدا بنویس.'
+        days_rule = _DAYS_RULE_EMPTY
     text_prompt = _REVISE_PROMPT.format(
-        athlete=athlete_context(athlete), current=current, prompt=prompt,
+        athlete=athlete_context(athlete), current=current, prompt=prompt, days_rule=days_rule,
         totals_rule=_TOTALS_RULE if with_totals else '',
         totals_example=_TOTALS_EXAMPLE if with_totals else '',
     )
@@ -273,34 +301,30 @@ def revise_nutrition(meal_days, prompt, athlete=None, with_totals=False):
     usages = []
     parsed = {}
     for attempt in range(2):
-        text, usage = _call(messages, max_tokens=9000)
+        text, usage = _call(messages, max_tokens=9000, effort=REVISE_REASONING_EFFORT)
         usages.append(usage)
         try:
             parsed = _parse_days(_extract_json(text))
         except NutritionAIError:
             parsed = {}
-        if len(parsed) == DAYS:
+        if parsed and (not wanted or set(wanted) <= set(parsed)):
             break
         logger.warning('دستیارِ تغذیه %d روز برگرداند (تلاشِ %d)', len(parsed), attempt + 1)
     if not parsed:
         raise NutritionAIError('برنامهٔ غذایی برنگشت.')
 
-    # همیشه ۷ روز: روزِ جاافتاده از نوشتهٔ خودِ مربی، وگرنه از نزدیک‌ترین روزِ برگشته
-    coach_days = {d['day']: d for d in meal_days or []}
+    coach_days = {int(d['day']): d for d in written}
+    numbers = wanted or sorted(parsed)
     out_days, totals = [], {}
-    available = sorted(parsed)
-    for number in range(1, DAYS + 1):
+    for number in numbers:
         if number in parsed:
             meals = parsed[number]['meals']
             if parsed[number]['totals']:
                 totals[str(number)] = parsed[number]['totals']
-        elif coach_days.get(number) and coach_days[number].get('meals'):
-            meals = [dict(m) for m in coach_days[number]['meals']]
         else:
-            source = available[(number - 1) % len(available)]
-            meals = [dict(m) for m in parsed[source]['meals']]
-            if parsed[source]['totals']:
-                totals[str(number)] = parsed[source]['totals']
+            # مدل این روز را جا انداخت ⇒ نوشتهٔ خودِ مربی همان‌طور می‌ماند
+            meals = [dict(m) for m in coach_days[number]['meals']
+                     if m.get('title') or m.get('content')]
         out_days.append({'day': number, 'meals': meals,
                          'calculate_nutrition': with_totals})
     return out_days, totals, _merge_usage(usages)

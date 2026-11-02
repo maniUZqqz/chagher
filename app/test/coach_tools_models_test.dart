@@ -168,11 +168,37 @@ void main() {
         draft.sessions.first.exercises.single.sourceTemplateId,
         'template-1',
       );
-      // تمپلیتِ یک‌روزه به هر هفت روز می‌رود و غذای قدیمی پاک می‌شود
+      // ۲٫۱: تمپلیتِ یک‌روزه همان یک روز است (روزِ تازه ساخته نمی‌شود) و غذای قدیمی پاک می‌شود
+      expect(draft.mealDays.first.meals.single.title, 'صبحانه');
       expect(
-        draft.mealDays.every((day) => day.meals.single.title == 'صبحانه'),
+        draft.mealDays.skip(1).every((day) => !day.hasContent),
         isTrue,
       );
+    });
+
+    test('one-day meal template goes only to the days the coach wrote', () {
+      final draft = ManualProgramDraft.fresh()..athleteName = 'رضا';
+      for (final index in [0, 2]) {
+        draft.mealDays[index].meals.first
+          ..title = 'ناهار'
+          ..content = 'برنج و مرغ';
+      }
+      final template = buildTemplate(TemplateApplyMode.prepend);
+      template.mealDays.add(
+        MealDayDraft(
+          dayNumber: 1,
+          meals: [MealDraft(title: 'قبل از تمرین', content: 'موز')],
+        ),
+      );
+
+      template.applyTo(draft);
+
+      final written = draft.mealDays
+          .where((day) => day.hasContent)
+          .map((day) => day.dayNumber)
+          .toList();
+      expect(written, [1, 3]);
+      expect(draft.mealDays[2].meals.first.title, 'قبل از تمرین');
     });
 
     test('server JSON with supersets, nutrition and nesting is understood', () {

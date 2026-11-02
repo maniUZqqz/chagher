@@ -337,8 +337,19 @@ class CoachTemplate {
     final usable = mealDays.where((day) => day.hasContent).toList();
     if (usable.isEmpty) return;
     draft.nutritionEnabled = true;
+    // ۲٫۱ (خواستهٔ مالک): در برنامهٔ دستی روزِ تازه ساخته نمی‌شود. تمپلیتِ یک‌روزه فقط به
+    // روزهایی می‌رود که مربی نوشته (اگر هیچ روزی ننوشته، روز ۱)؛ تمپلیتِ چندروزه روز به روز.
+    final written = draft.mealDays
+        .where((day) => day.hasContent)
+        .map((day) => day.dayNumber)
+        .toSet();
     for (final target in draft.mealDays) {
-      // تمپلیتِ یک‌روزه به همهٔ هفت روز می‌رود؛ وگرنه روز به روز
+      if (usable.length == 1 &&
+          !(written.isEmpty
+              ? target.dayNumber == 1
+              : written.contains(target.dayNumber))) {
+        continue;
+      }
       final source = usable.length == 1
           ? usable.first
           : usable.firstWhere(

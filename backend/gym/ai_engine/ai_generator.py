@@ -3,6 +3,7 @@
 # تولید می‌شود تا توکن پلتفرم و هزینه API هوش مصنوعی هدر نرود.
 
 import logging
+import re
 import time
 
 import httpx
@@ -200,7 +201,7 @@ def _finish_reason(response):
 
 
 def _complete_with_provider(client, provider, model, messages, max_tokens,
-                            temperature, label, grow_on_empty=True):
+                            temperature, label, grow_on_empty=True, reasoning_effort=None):
     """یک درخواست کامل به یک ارائه‌دهنده، با تطبیق پارامتر و تکرار گذرا.
 
     سه چیز اینجا حل می‌شود که قبلاً به کاربر می‌رسید:
@@ -216,10 +217,14 @@ def _complete_with_provider(client, provider, model, messages, max_tokens,
     اگر مدل کل بودجه را صرف استدلال کرده و متنی برنگردانده باشد
     (`finish_reason='length'` با محتوای خالی)، یک بار با بودجه‌ی بزرگ‌تر
     دوباره پرسیده می‌شود.
+
+    `reasoning_effort` (نسخهٔ ۲٫۱): مقدارِ «فکر کردنِ» مدلِ استدلالی (none/low/medium/…).
+    خالی ⇒ پیش‌فرضِ خودِ مدل. اگر ارائه‌دهنده یا مدل آن را نپذیرد، بی‌سروصدا حذف می‌شود.
     """
     token_param = provider.effective_token_param()
     tried_token_params = {token_param}
     use_temperature = provider.supports_temperature is not False and temperature is not None
+    use_effort = bool(reasoning_effort)
 
     budget = int(max_tokens)
     grew_budget = False
@@ -235,10 +240,19 @@ def _complete_with_provider(client, provider, model, messages, max_tokens,
         params = {'model': model, 'messages': messages, token_param: budget}
         if use_temperature:
             params['temperature'] = temperature
+        if use_effort:
+            params['reasoning_effort'] = reasoning_effort
 
         try:
             response = client.chat.completions.create(**params)
         except Exception as exc:
+            if use_effort and (_says_unsupported(exc, 'reasoning_effort')
+                               or 'reasoning_effort' in _error_text(exc)):
+                logger.info('Provider %s / model %s rejected reasoning_effort=%s; using default',
+                            label, model, reasoning_effort)
+                use_effort = False
+                continue
+
             if _says_unsupported(exc, token_param):
                 replacement = _suggested_token_param(exc, token_param, tried_token_params)
                 if replacement:
@@ -355,7 +369,7 @@ class _ListenerResponse:
         self.usage = self._Usage(usage)
 
 
-def call_model(messages, max_tokens, temperature=0.35):
+def call_model(messages, max_tokens, temperature=0.35, reasoning_effort=None):
     """فراخوانی مدل روی زنجیره‌ی اولویت.
 
     زنجیره به ترتیب اولویت پیمایش می‌شود و اولین ارائه‌دهنده‌ای که پاسخ
@@ -405,6 +419,7 @@ def call_model(messages, max_tokens, temperature=0.35):
 
             response = _complete_with_provider(
                 client, provider, model, messages, max_tokens, temperature, label,
+                **({'reasoning_effort': reasoning_effort} if reasoning_effort else {}),
             )
         except Exception as exc:
             # هر خطای واقعی Provider باعث می‌شود سراغ Provider بعدی برویم.
@@ -1345,9 +1360,51 @@ _MEAL_CONTEXT_TEMPLATE = """
 """
 
 
+_FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+
+
+def _fa(number):
+    return str(number).translate(_FA_DIGITS)
+
+
+def _meal_format_for_part(meal_format, part):
+    """قالبِ برنامهٔ غذایی برای یک تکه از ۷ روز (مثلاً روز ۱ تا ۴ یا ۵ تا ۷)."""
+    first, last = part['first'], part['last']
+    swaps = [
+        ("* همیشه دقیقاً ۷ روز تولید کن (`### روز ۱` تا `### روز ۷`).",
+         f"* این درخواست فقط بخشی از یک برنامهٔ ۷روزه است: دقیقاً روزهای {_fa(first)} تا "
+         f"{_fa(last)} را بنویس (`### روز {_fa(first)}` تا `### روز {_fa(last)}`)؛ روزهای دیگر را "
+         "بخشِ دیگری همزمان می‌نویسد. همان استراتژی و همان سطحِ کالری و درشت‌مغذیِ کلِ هفته را "
+         "حفظ کن و غذاها را متنوع انتخاب کن."),
+        ("* بعد از جمع روز (به‌جز روز ۷)، عنوان روز بعدی بلافاصله بیاید.",
+         f"* بعد از جمع روز (به‌جز روز {_fa(last)})، عنوان روز بعدی بلافاصله بیاید."),
+    ]
+    if not part['is_first']:
+        swaps.append((
+            "* خط اول بعد از عنوان اصلی: استراتژی، فقط یک خط بسیار کوتاه و یک بار در ابتدای کل برنامه.",
+            "* خط استراتژی ننویس (در بخشِ اولِ برنامه آمده است)؛ بعد از عنوان اصلی مستقیم "
+            f"`### روز {_fa(first)}` بیاید."))
+    if not part['is_last']:
+        swaps.append((
+            "* بخش مکمل‌ها با عنوان `### مکمل‌ها` در انتهای کل برنامه.",
+            "* بخش مکمل‌ها را ننویس (در بخشِ آخرِ برنامه می‌آید)."))
+    for old, new in swaps:
+        if old not in meal_format:
+            raise ValueError('قالبِ برنامهٔ غذایی عوض شده؛ تکه‌تکه ساختن ممکن نیست: %s' % old[:40])
+        meal_format = meal_format.replace(old, new)
+    return meal_format
+
+
 def _build_prompt(client_obj, program_type, previous_programs,
-                  equipments_str, meals_str, equipment_names, meal_names):
-    """پرامپت نهایی را بر اساس نوع برنامه و اطلاعات واقعی ورزشکار می‌سازد."""
+                  equipments_str, meals_str, equipment_names, meal_names,
+                  meal_beside_workout=False, meal_part=None):
+    """پرامپت نهایی را بر اساس نوع برنامه و اطلاعات واقعی ورزشکار می‌سازد.
+
+    meal_beside_workout: نیمهٔ غذاییِ یک برنامهٔ «ورزشی و غذایی» که جدا (و همزمان با نیمهٔ
+    ورزشی) ساخته می‌شود — قاعدهٔ وعدهٔ «قبل/بعد از تمرین» همان قاعدهٔ برنامهٔ دوبخشی است.
+    meal_part: {'first', 'last', 'is_first', 'is_last', 'training_days'} — فقط چند روز از ۷ روز
+    (برای ساختِ همزمانِ تکه‌های برنامهٔ غذایی).
+    """
     bmi = None
     body_composition_strategy = "اطلاعات فیزیکی ناقص"
     
@@ -1382,7 +1439,24 @@ def _build_prompt(client_obj, program_type, previous_programs,
         )
         domain_rules += "\n---\n" + _MEAL_RULES if include_workout else _MEAL_RULES
 
-        if include_workout:
+        if meal_part:
+            all_days = '، '.join(_fa(d) for d in meal_part['training_days'])
+            in_part = [d for d in meal_part['training_days']
+                       if meal_part['first'] <= d <= meal_part['last']]
+            if in_part:
+                workout_days_note = (
+                    f"روزهای تمرینِ این هفته روزهای {all_days} است (متناظر با {program_days} روز "
+                    "تمرین در برنامه ورزشی همین درخواست). در این بخش فقط روزهای "
+                    f"{'، '.join(_fa(d) for d in in_part)} وعده «قبل از تمرین» و «بعد از تمرین» "
+                    "دارند؛ در بقیه روزها این دو وعده نباید بیاید."
+                )
+            else:
+                workout_days_note = (
+                    f"روزهای تمرینِ این هفته روزهای {all_days} است و هیچ‌کدام در این بخش نیست؛ "
+                    "پس در این بخش وعده «قبل از تمرین» و «بعد از تمرین» نیاور."
+                )
+            extra_section_block = ""
+        elif include_workout or meal_beside_workout:
             workout_days_note = (
                 f"دقیقاً {program_days} روز از این ۷ روز (متناظر با {program_days} روز تمرین در "
                 "برنامه ورزشی همین درخواست) باید وعده «قبل از تمرین» و «بعد از تمرین» داشته باشند؛ "
@@ -1409,10 +1483,13 @@ def _build_prompt(client_obj, program_type, previous_programs,
                 "<مورد دوم> [مقدار]\n\n"
             )
 
-        format_rules += "\n" + _MEAL_FORMAT.format(
+        meal_format = _MEAL_FORMAT.format(
             workout_days_note=workout_days_note,
             extra_section_block=extra_section_block,
         )
+        if meal_part:
+            meal_format = _meal_format_for_part(meal_format, meal_part)
+        format_rules += "\n" + meal_format
 
     return _PROMPT_TEMPLATE.format(
         name=client_obj.name or "نامشخص",
@@ -1441,6 +1518,287 @@ def _build_prompt(client_obj, program_type, previous_programs,
     )
 
 
+# ---------------------------------------------------------------------------
+# سرعت (نسخهٔ ۲٫۱، ۱۴۰۵/۰۸/۱۱)
+#
+# اندازه‌گیری روی همین ارائه‌دهنده: زمانِ پاسخ تقریباً فقط تابعِ تعدادِ توکنِ خروجی است
+# (حدودِ ۱۰۰ توکن در ثانیه، «فکر کردنِ» مدل هم جزوِ خروجی است). برنامهٔ «ورزشی و غذایی» در
+# یک درخواست ~۵۳۰۰ توکن بود ⇒ ~۵۰ ثانیه، و بیشترش برنامهٔ غذایی (۷ روز + محاسبهٔ جمعِ هر روز).
+# راهِ «همزمان» (خاموش، آمادهٔ آزمونِ بعدی): برنامهٔ ورزشی + روز ۱ تا ۴ + روز ۵ تا ۷ همزمان؛
+# روزهای تمرین از پیش معلوم می‌شود تا وعدهٔ قبل/بعد از تمرین در هر تکه درست بیاید.
+# اندازه‌گیری‌های ۱۴۰۵/۰۸/۱۱ (روی stage، همین مدل):
+#   * یک درخواست (فعلی):                    ۴۸–۵۱ ثانیه، خطای «جمع روز» ۳٫۶٪
+#   * همزمان با استدلالِ پیش‌فرض:           ۴۶–۵۵ ثانیه (هر درخواست، هر قدر کوچک، ۲۰۰۰ تا ۴۰۰۰
+#                                           توکن «فکر» می‌کند) ⇒ سریع‌تر نشد
+#   * همزمان با reasoning_effort=low:        ۲۴–۲۵ ثانیه ولی خطای «جمع روز» ۹٫۸٪
+#   * low + محاسبهٔ جدای جمعِ ۷ روز (پشتِ سرِ هم): ۴۷–۵۶ ثانیه، خطا ۰٫۴–۱٫۳٪
+#   * low + جمعِ هر روز جدا و همزمان: هنوز اندازه‌گیری نشده (اعتبارِ ارائه‌دهنده تمام شد)
+# تا آن اندازه‌گیری، برنامهٔ کامل همان یک درخواستِ قبلی است.
+# ---------------------------------------------------------------------------
+PARALLEL_BOTH = False
+PART_MAX_TOKENS = 6500
+# None = پیش‌فرضِ خودِ مدل
+PROGRAM_REASONING_EFFORT = None
+RECALCULATE_DAY_TOTALS = True
+# تکه‌های برنامهٔ غذاییِ ۷روزه که همزمان ساخته می‌شوند
+MEAL_PARTS = ((1, 4), (5, 7))
+# روزهای تمرین در هفته به ازای تعدادِ جلسه (پخش در هفته، مثلِ برنامه‌های رایج)
+TRAINING_DAYS = {
+    1: (1,), 2: (1, 4), 3: (1, 3, 5), 4: (1, 2, 4, 5), 5: (1, 2, 3, 5, 6),
+    6: (1, 2, 3, 4, 5, 6), 7: (1, 2, 3, 4, 5, 6, 7),
+}
+
+
+def _effort_kw(effort):
+    return {'reasoning_effort': effort} if effort else {}
+
+
+def _part_messages(client_obj, part, ctx, meal_beside_workout=False, meal_part=None):
+    previous = get_previous_programs(client_obj, part)
+    prompt = _build_prompt(client_obj, part, previous, *ctx,
+                           meal_beside_workout=meal_beside_workout, meal_part=meal_part)
+    return [
+        {"role": "system", "content": _SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+
+
+_DAY_HEAD = re.compile(r'^#{2,4}\s*روز\s*([0-9۰-۹]+)', re.M)
+_SUPP_HEAD = re.compile(r'^#{2,4}\s*مکمل', re.M)
+_MEAL_HEADS = ("## برنامه غذایی", "### برنامه غذایی", "# برنامه غذایی")
+
+
+def _day_numbers(text):
+    return [int(n.translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')))
+            for n in _DAY_HEAD.findall(text)]
+
+
+def _after_meal_heading(text):
+    for marker in _MEAL_HEADS:
+        if marker in text:
+            return text.split(marker, 1)[1].strip()
+    return text.strip()
+
+
+def _join_meal_parts(texts):
+    """تکه‌های برنامهٔ غذایی ⇒ همان شکلِ برنامهٔ غذاییِ یک‌تکه.
+
+    اگر تکه‌ای روزهای خودش را درست برنگردانده باشد، None (و برنامهٔ غذایی یک‌جا ساخته می‌شود).
+    """
+    bodies, supplements = [], ''
+    for index, ((first, last), text) in enumerate(zip(MEAL_PARTS, texts)):
+        body = _after_meal_heading(text)
+        if _day_numbers(body) != list(range(first, last + 1)):
+            logger.warning('تکهٔ غذایی روز %s تا %s روزهای %s را برگرداند', first, last,
+                           _day_numbers(body))
+            return None
+        supp = _SUPP_HEAD.search(body)
+        if supp:
+            supplements = body[supp.start():].strip() or supplements
+            body = body[:supp.start()].rstrip()
+        if index:
+            # استراتژی فقط یک بار، در تکهٔ اول
+            first_day = _DAY_HEAD.search(body)
+            body = body[first_day.start():]
+        bodies.append(body.strip())
+    joined = "## برنامه غذایی\n\n" + "\n\n".join(bodies)
+    if supplements:
+        joined += "\n\n" + supplements
+    return joined
+
+
+def _day_totals_in_worker(day, info):
+    """جمعِ یک روز (همان «محاسبهٔ هوشمند») در رشتهٔ خودش."""
+    from django.db import connections
+    from app import manual_ai
+    try:
+        return manual_ai.compute_day_totals([day], athlete=info)
+    finally:
+        connections.close_all()
+
+
+def _call_in_worker(messages, max_tokens, effort):
+    """هر نیمه در رشتهٔ خودش؛ اتصالِ دیتابیسِ همان رشته در پایان بسته می‌شود."""
+    from django.db import connections
+    try:
+        return call_model(messages, max_tokens=max_tokens, temperature=0.35,
+                          **_effort_kw(effort))
+    finally:
+        connections.close_all()
+
+
+_MEAL_BLOCK = re.compile(r'^\*\*([^*\n]+?):?\*\*:?\s*\n(.*?)(?=^\*\*|^-{5,}|^جمع روز|\Z)',
+                         re.M | re.S)
+_TOTAL_LINE = re.compile(r'^جمع روز\s*[0-9۰-۹]+\s*:.*$', re.M)
+
+
+_ANY_HEAD = re.compile(r'^#{1,4}\s', re.M)
+
+
+def _day_blocks(meal_text):
+    """[(شمارهٔ روز، آغاز، پایان)] — هر روز تا عنوانِ بعدی (روز، «وعده تمرین»، مکمل‌ها و ...)."""
+    blocks = []
+    for head in _DAY_HEAD.finditer(meal_text):
+        nxt = _ANY_HEAD.search(meal_text, head.end())
+        end = nxt.start() if nxt else len(meal_text)
+        day = int(head.group(1).translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')))
+        blocks.append((day, head.start(), end))
+    return blocks
+
+
+def _meal_days_from_text(meal_text):
+    """متنِ برنامهٔ غذایی ⇒ [{'day': n, 'meals': [{'title', 'content'}]}] برای محاسبهٔ جمعِ روز."""
+    days = []
+    for day, start, end in _day_blocks(meal_text):
+        block = meal_text[start:end]
+        block = block[block.find('\n') + 1:] if '\n' in block else ''
+        meals = []
+        for m in _MEAL_BLOCK.finditer(block):
+            items = '، '.join(x.strip() for x in m.group(2).splitlines() if x.strip())
+            if items:
+                meals.append({'title': m.group(1).strip(), 'content': items})
+        if meals:
+            days.append({'day': day, 'meals': meals})
+    return days
+
+
+def _totals_line(day, t):
+    return (f"جمع روز {_fa(day)}: کالری {_fa(t['calories'])} | پروتئین {_fa(t['protein'] or 0)}g | "
+            f"کربوهیدرات {_fa(t['carbs'] or 0)}g | چربی {_fa(t['fat'] or 0)}g | "
+            f"فیبر {_fa(t['fiber'] or 0)}g")
+
+
+def _replace_day_totals(meal_text, totals):
+    """خطِ «جمع روز» هر روز با عددهای محاسبه‌شده عوض می‌شود (روزی که عددش نیامد دست نمی‌خورد)."""
+    out, pos = [], 0
+    for day, start, end in _day_blocks(meal_text):
+        out.append(meal_text[pos:start])
+        block = meal_text[start:end]
+        t = totals.get(str(day))
+        if t:
+            line = _totals_line(day, t)
+            if _TOTAL_LINE.search(block):
+                block = _TOTAL_LINE.sub(lambda _m: line, block, count=1)
+            else:
+                block = block.rstrip() + '\n\n' + line + '\n\n'
+        out.append(block)
+        pos = end
+    out.append(meal_text[pos:])
+    return ''.join(out)
+
+
+def _athlete_info(client_obj):
+    return {'age': client_obj.age, 'gender': client_obj.gender, 'height': client_obj.height,
+            'weight': client_obj.weight, 'goal': client_obj.extra_notes,
+            'food_allergies': client_obj.food_allergies,
+            'chronic_diseases': client_obj.chronic_diseases}
+
+
+def _recalculate_day_totals(meal_plan, client_obj):
+    """جمعِ هر روز با یک محاسبهٔ جدا (همان «محاسبهٔ هوشمند») — عددِ چاپی همان چیزی است که در
+    بشقاب است. شکست ⇒ همان عددهای خودِ برنامه می‌ماند."""
+    from app import manual_ai
+    days = _meal_days_from_text(meal_plan)
+    if not days:
+        return meal_plan, None
+    try:
+        totals, usage = manual_ai.compute_day_totals(days, athlete=_athlete_info(client_obj))
+    except Exception as exc:  # noqa: BLE001 — عددهای خودِ برنامه می‌ماند
+        logger.warning('محاسبهٔ دوبارهٔ جمعِ روزهای برنامهٔ هوش مصنوعی نشد: %s', exc)
+        return meal_plan, None
+    return _replace_day_totals(meal_plan, totals), usage
+
+
+def _text_of(result):
+    return (result[0].choices[0].message.content or "").strip()
+
+
+def _generate_both_in_parallel(client_obj, ctx):
+    training_days = TRAINING_DAYS.get(int(client_obj.program_days or 3), TRAINING_DAYS[3])
+    jobs = {'workout': _part_messages(client_obj, 'workout', ctx)}
+    for index, (first, last) in enumerate(MEAL_PARTS):
+        jobs['meal%d' % index] = _part_messages(
+            client_obj, 'meal', ctx, meal_beside_workout=True,
+            meal_part={'first': first, 'last': last, 'is_first': index == 0,
+                       'is_last': index == len(MEAL_PARTS) - 1,
+                       'training_days': training_days})
+    logger.info(f"Generating program for ClientProgram #{client_obj.id} "
+                f"(type=both, {len(jobs)} parallel parts)")
+    from concurrent.futures import ThreadPoolExecutor
+
+    from concurrent.futures import as_completed
+
+    recalc = RECALCULATE_DAY_TOTALS and bool(PROGRAM_REASONING_EFFORT)
+    info = _athlete_info(client_obj)
+    usages = []
+    workers = len(jobs) + (7 if recalc else 0)
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='ai-part') as pool:
+        futures = {name: pool.submit(_call_in_worker, msgs, PART_MAX_TOKENS,
+                                     PROGRAM_REASONING_EFFORT)
+                   for name, msgs in jobs.items()}
+        meal_futures = {futures['meal%d' % i]: i for i in range(len(MEAL_PARTS))}
+        meal_results = [None] * len(MEAL_PARTS)
+        day_futures = []
+        for future in as_completed(meal_futures):
+            index = meal_futures[future]
+            meal_results[index] = future.result()
+            if recalc:
+                # جمعِ هر روز جدا و همزمان، به‌محضِ آماده‌شدنِ همان تکه
+                for day in _meal_days_from_text(_text_of(meal_results[index])):
+                    day_futures.append(
+                        (day['day'], pool.submit(_day_totals_in_worker, day, info)))
+        usages += [AIUsage.from_response(r, c['model_name'], c) for r, c in meal_results]
+
+        meal_plan = _join_meal_parts([_text_of(r) for r in meal_results])
+        totals = {}
+        for day, future in day_futures:
+            try:
+                day_totals, day_usage = future.result()
+            except Exception as exc:  # noqa: BLE001 — عددِ خودِ برنامه برای آن روز می‌ماند
+                logger.warning('جمعِ روز %s دوباره حساب نشد: %s', day, exc)
+                continue
+            totals.update(day_totals or {})
+            if day_usage is not None:
+                usages.append(day_usage)
+        if meal_plan is None:
+            # تکه‌ها جور نشدند ⇒ برنامهٔ غذایی یک‌جا (کندتر ولی همیشه درست)
+            response, config = call_model(
+                _part_messages(client_obj, 'meal', ctx, meal_beside_workout=True),
+                max_tokens=PART_MAX_TOKENS, temperature=0.35,
+                **_effort_kw(PROGRAM_REASONING_EFFORT))
+            usages.append(AIUsage.from_response(response, config['model_name'], config))
+            meal_plan = "## برنامه غذایی\n\n" + _after_meal_heading(_text_of((response, config)))
+            if recalc:
+                meal_plan, calc_usage = _recalculate_day_totals(meal_plan, client_obj)
+                if calc_usage is not None:
+                    usages.append(calc_usage)
+        elif totals:
+            meal_plan = _replace_day_totals(meal_plan, totals)
+
+        workout_result = futures['workout'].result()
+        usages.insert(0, AIUsage.from_response(workout_result[0], workout_result[1]['model_name'],
+                                               workout_result[1]))
+
+    workout = _text_of(workout_result)
+    # اگر بخشِ ورزشی از سرِ عادت بخشِ غذایی هم نوشت، فقط بخشِ ورزشی برداشته می‌شود
+    for marker in _MEAL_HEADS:
+        if marker in workout:
+            workout = workout.split(marker, 1)[0].strip()
+            break
+
+    usage = AIUsage(
+        model_name=usages[0].model_name,
+        input_tokens=sum(u.input_tokens for u in usages),
+        output_tokens=sum(u.output_tokens for u in usages),
+        provider_config=usages[0].provider_config,
+    )
+    logger.info(
+        f"Program #{client_obj.id} generated in parallel (workout {len(workout)} chars, "
+        f"meal {len(meal_plan)} chars, {usage})"
+    )
+    return workout, meal_plan, usage
+
+
 def generate_program(client_id, program_type='both'):
     """تولید برنامه شخصی‌سازی شده.
 
@@ -1457,8 +1815,13 @@ def generate_program(client_id, program_type='both'):
 
     client_obj = ClientProgram.objects.get(id=client_id)
 
-    previous_programs = get_previous_programs(client_obj, program_type)
     equipments_str, meals_str, equipment_names, meal_names = get_context_data(client_obj.user)
+
+    if program_type == 'both' and PARALLEL_BOTH:
+        return _generate_both_in_parallel(
+            client_obj, (equipments_str, meals_str, equipment_names, meal_names))
+
+    previous_programs = get_previous_programs(client_obj, program_type)
 
     prompt = _build_prompt(
         client_obj, program_type, previous_programs,
@@ -1469,7 +1832,7 @@ def generate_program(client_id, program_type='both'):
         f"Generating program for ClientProgram #{client_id} (type={program_type})"
     )
 
-    max_tokens = 10500 if program_type == 'both' else 6500
+    max_tokens = 10500 if program_type == 'both' else PART_MAX_TOKENS
 
     response, provider_config = call_model(
         messages=[
@@ -1478,6 +1841,7 @@ def generate_program(client_id, program_type='both'):
         ],
         max_tokens=max_tokens,
         temperature=0.35,
+        **_effort_kw(PROGRAM_REASONING_EFFORT),
     )
 
     usage = AIUsage.from_response(
@@ -1494,7 +1858,16 @@ def generate_program(client_id, program_type='both'):
     if program_type == 'workout':
         return full_text, None, usage
     if program_type == 'meal':
-        return None, full_text, usage
+        workout, meal_plan = None, full_text
+    else:
+        workout, meal_plan = _split_program_sections(full_text)
 
-    workout, meal_plan = _split_program_sections(full_text)
+    if RECALCULATE_DAY_TOTALS and PROGRAM_REASONING_EFFORT:
+        # با «فکر کردنِ» کمتر، جمعِ هر روز جدا و دقیق دوباره حساب می‌شود
+        meal_plan, calc_usage = _recalculate_day_totals(meal_plan, client_obj)
+        if calc_usage is not None:
+            usage = AIUsage(model_name=usage.model_name,
+                            input_tokens=usage.input_tokens + calc_usage.input_tokens,
+                            output_tokens=usage.output_tokens + calc_usage.output_tokens,
+                            provider_config=usage.provider_config)
     return workout, meal_plan, usage
