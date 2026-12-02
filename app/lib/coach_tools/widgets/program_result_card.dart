@@ -1,3 +1,5 @@
+// کارتِ نتیجهٔ برنامهٔ دستیِ ساخته‌شده (دانلودِ PDF و ویرایش با AI). فراخوان: manual_program_editor_page.dart.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -7,6 +9,7 @@ import '../../core/platform/pdf_saver.dart';
 import '../../rigester-login/token_manegment.dart';
 import 'coach_tools_common.dart';
 
+/// کارتِ نتیجهٔ ساختِ برنامه: فایلِ PDF قابلِ دانلود و پنلِ «ویرایش با هوش مصنوعی».
 class ProgramResultCard extends StatefulWidget {
   const ProgramResultCard({
     super.key,
@@ -23,10 +26,12 @@ class ProgramResultCard extends StatefulWidget {
   final String title;
   final VoidCallback onClose;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<ProgramResultCard> createState() => _ProgramResultCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ ProgramResultCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _ProgramResultCardState extends State<ProgramResultCard>
     with SingleTickerProviderStateMixin {
   final ApiService _apiService = ApiService();
@@ -49,6 +54,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
         CurvedAnimation(parent: _arrivalController, curve: Curves.elasticOut),
       );
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _feedbackController.dispose();
@@ -57,6 +63,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     super.dispose();
   }
 
+  /// مسیرِ API ِ PDFِ همین برنامه (ورزشی/غذایی/هر دو).
   String get _pdfEndpoint {
     switch (widget.programType) {
       case 'workout':
@@ -68,6 +75,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     }
   }
 
+  /// برچسبِ فارسیِ نوعِ برنامه.
   String get _typeLabel {
     switch (widget.programType) {
       case 'workout':
@@ -79,6 +87,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     }
   }
 
+  /// PDF را از سرور می‌گیرد و ذخیره/باز می‌کند (بدونِ ورود: پیامِ خطا).
   Future<void> _download() async {
     if (_downloading) return;
     setState(() => _downloading = true);
@@ -104,6 +113,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     }
   }
 
+  /// بازخوردِ نوشته‌شده را برای ویرایشِ برنامه با AI می‌فرستد و نتیجه را جایگزین می‌کند.
   Future<void> _submitEdit() async {
     final feedback = _feedbackController.text.trim();
     if (feedback.isEmpty) {
@@ -147,6 +157,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     }
   }
 
+  /// پیامِ موفقیت/خطا در SnackBar.
   void _showMessage(String message, {required bool ok}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -158,9 +169,11 @@ class _ProgramResultCardState extends State<ProgramResultCard>
       );
   }
 
+  /// «Exception: » را از متنِ خطا برمی‌دارد.
   String _cleanError(Object error) =>
       error.toString().replaceFirst('Exception: ', '');
 
+  /// کارتِ فایل و پنلِ ویرایش (واکنش‌گرا).
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -191,6 +204,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     );
   }
 
+  /// کارتِ فایل: نام، تاریخ، متا و دکمهٔ دانلود.
   Widget _buildFileCard() {
     final now = DateTime.now();
     final date =
@@ -295,6 +309,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     );
   }
 
+  /// یک سطرِ «عنوان: مقدار» در کارتِ فایل.
   Widget _meta(String title, String value) {
     return Column(
       children: [
@@ -312,6 +327,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
     );
   }
 
+  /// پنلِ نوشتنِ بازخورد و دکمهٔ ارسال برای ویرایش با هوش مصنوعی.
   Widget _buildEditPanel() {
     return Container(
       padding: const EdgeInsets.all(22),

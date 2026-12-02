@@ -134,6 +134,7 @@ def usage_count(user, scope, feature=None, athlete_key=None, extra_used=0):
 
 
 def _audience_ok(rule, user):
+    """آیا قاعدهٔ قیمت rule برای این کاربر (شخصی / باشگاه / همه) صدق می‌کند؟"""
     if rule.audience == AUD_ANY:
         return True
     is_personal = bool(getattr(user, 'is_personal', False))

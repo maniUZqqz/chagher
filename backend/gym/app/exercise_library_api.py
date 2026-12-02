@@ -21,10 +21,12 @@ from .models import ExerciseLibrary
 
 
 class ExerciseLibrarySerializer(serializers.ModelSerializer):
+    """سریالایزرِ حرکتِ کتابخانه با آدرسِ مطلقِ gif و بندانگشتی."""
     gif_url = serializers.SerializerMethodField()
     thumb_url = serializers.SerializerMethodField()
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = ExerciseLibrary
         fields = [
             'id', 'external_id', 'name', 'name_fa', 'category', 'category_fa',
@@ -36,6 +38,7 @@ class ExerciseLibrarySerializer(serializers.ModelSerializer):
         ]
 
     def _abs(self, f):
+        """آدرسِ فایل را مطلق می‌کند (با request)؛ خالی ⇒ None."""
         if not f:
             return None
         request = self.context.get('request')
@@ -46,9 +49,11 @@ class ExerciseLibrarySerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(url) if request else url
 
     def get_gif_url(self, obj):
+        """آدرسِ مطلقِ GIF."""
         return self._abs(obj.gif)
 
     def get_thumb_url(self, obj):
+        """آدرسِ مطلقِ بندانگشتی."""
         return self._abs(obj.thumb)
 
 

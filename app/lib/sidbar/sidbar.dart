@@ -1,3 +1,5 @@
+// نوارِ کناری و ناوبریِ داشبورد: DashboardPage (بخش‌ها)، Sidbar (دسکتاپ)، MobileBottomNav (موبایل)، ProfileState (پروفایل/برندِ باشگاه) و دیالوگِ ویرایشِ پروفایل. فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:typed_data';
@@ -11,7 +13,9 @@ import '../rigester-login/which_one.dart';
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت (پیش‌فرض ۳ ثانیه)؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 3}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this)
@@ -40,6 +44,7 @@ extension SafeSnackBar on BuildContext {
   }
 }
 
+/// بخش‌های داشبوردِ مربی: برنامهٔ جدید، دستگاه‌ها، خرید توکن، تاریخچه، دستورالعمل، ابزارهای مربی، راهنما…
 enum DashboardPage {
   newProgram,
   devices,
@@ -50,6 +55,7 @@ enum DashboardPage {
   help,
 }
 
+/// داده‌ٔ یک گزینهٔ منو (بخش، عنوان، آیکن).
 class _SidebarItem {
   const _SidebarItem({
     required this.page,
@@ -107,6 +113,7 @@ const int _kPrimaryMobileNavCount = 3;
 // وضعیت سراسری پروفایل / برند باشگاه
 // ============================================================================
 
+/// از دادهٔ پروفایل/برند آدرسِ لوگو را (کلیدهای logo، logo_url…) پیدا می‌کند.
 String? _profileImageUrl(Map<dynamic, dynamic> data) {
   const imageKeys = [
     'logo',
@@ -137,6 +144,7 @@ String? _profileImageUrl(Map<dynamic, dynamic> data) {
   return null;
 }
 
+/// از هر مقدار (رشته/Map/لیست) آدرسِ تصویر را بیرون می‌کشد.
 String? _imageUrlFromValue(dynamic value) {
   if (value is String) {
     final url = value.trim();
@@ -169,6 +177,7 @@ String? _imageUrlFromValue(dynamic value) {
   return null;
 }
 
+/// شمارهٔ نسخه را به آدرس می‌افزاید تا مرورگر تصویرِ تازه را بگیرد.
 String _cacheBustedImageUrl(String imageUrl, int version) {
   final resolvedUrl = ApiService.resolveMediaUrl(imageUrl);
   if (version == 0) return resolvedUrl;
@@ -181,6 +190,7 @@ String _cacheBustedImageUrl(String imageUrl, int version) {
       .toString();
 }
 
+/// حالتِ سراسریِ پروفایل و برندِ باشگاه (نام، تلفن، لوگو، موجودی توکن) با ChangeNotifier؛ از سرور می‌خواند و ذخیره می‌کند.
 class ProfileState extends ChangeNotifier {
   static final ProfileState _instance = ProfileState._internal();
 
@@ -203,8 +213,10 @@ class ProfileState extends ChangeNotifier {
   bool isLoading = false;
   Future<void>? _loadingFuture;
 
+  /// شمارهٔ نسخهٔ لوگو (برای دورزدنِ کش).
   int get logoVersion => _logoVersion;
 
+  /// آدرسِ لوگو را می‌گذارد و نسخه را بالا می‌برد.
   void _setLogoUrl(String? imageUrl, {bool clearCachedBytes = true}) {
     if (imageUrl == null) return;
     if (logoUrl != imageUrl) {
@@ -221,6 +233,7 @@ class ProfileState extends ChangeNotifier {
   int _lastKnownTokenBalance = 0;
   DateTime? _lastTokenFetchAt;
 
+  /// پروفایل، برند و توکن را (در صورتِ force یا نبودِ داده) می‌خواند.
   Future<void> loadAll({bool force = false}) async {
     if (isLoaded && !force) return;
     if (isLoading && _loadingFuture != null) return _loadingFuture;
@@ -229,6 +242,7 @@ class ProfileState extends ChangeNotifier {
     return _loadingFuture;
   }
 
+  /// درخواست‌های پروفایل و برند را اجرا و حالت را به‌روز می‌کند.
   Future<void> _loadAllInternal() async {
     isLoading = true;
 
@@ -397,6 +411,7 @@ class ProfileState extends ChangeNotifier {
   /// بررسی اینکه آیا Polling فعال است
   bool get isPollingActive => _isPolling;
 
+  /// برندِ باشگاه (نام، تلفن، ایمیل، لوگو) را multipart روی سرور ذخیره می‌کند.
   Future<ApiResponse> saveBrand({
     required String gymName,
     String? phone,
@@ -481,6 +496,7 @@ class ProfileState extends ChangeNotifier {
     return response;
   }
 
+  /// حالت را پاک و پایشِ توکن را متوقف می‌کند (خروج).
   void clear() {
     // توقف Polling هنگام خروج
     stopTokenPolling();
@@ -503,6 +519,7 @@ class ProfileState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     stopTokenPolling();
@@ -510,6 +527,7 @@ class ProfileState extends ChangeNotifier {
   }
 }
 
+/// نوارِ کناریِ دسکتاپ: لوگو، دکمه‌های بخش‌ها و نشانِ باشگاه.
 class Sidbar extends StatelessWidget {
   const Sidbar({
     super.key,
@@ -522,6 +540,7 @@ class Sidbar extends StatelessWidget {
   final ValueChanged<DashboardPage> onSelect;
   final bool isDrawer;
 
+  /// ستونِ منو با دکمه‌های بخش‌ها.
   @override
   Widget build(BuildContext context) {
     final content = Column(
@@ -572,6 +591,7 @@ class Sidbar extends StatelessWidget {
   }
 }
 
+/// دکمهٔ یک بخش در نوارِ کناری.
 class _SidebarButton extends StatelessWidget {
   const _SidebarButton({
     required this.item,
@@ -583,6 +603,7 @@ class _SidebarButton extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// دکمهٔ انتخاب‌شده/نشده.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -628,20 +649,25 @@ class _SidebarButton extends StatelessWidget {
 // مستطیل پایین سایدبار
 // ============================================================================
 
+/// نشانِ باشگاه (آواتار و نام) که دیالوگِ پروفایل را باز می‌کند.
 class _GymBadge extends StatefulWidget {
   const _GymBadge();
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_GymBadge> createState() => _GymBadgeState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _GymBadge: داده‌ها، رویدادها و ساختِ صفحه.
 class _GymBadgeState extends State<_GymBadge> {
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     ProfileState().loadAll();
   }
 
+  /// دیالوگِ ویرایشِ پروفایلِ باشگاه را باز می‌کند.
   void _showGymDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -658,6 +684,7 @@ class _GymBadgeState extends State<_GymBadge> {
     );
   }
 
+  /// نشانِ باشگاه با لوگو و نام (به‌روز با ProfileState).
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -714,6 +741,7 @@ class _GymBadgeState extends State<_GymBadge> {
 // نوار پایین موبایل - نسخه ریسپانسیو با آیتم‌های اصلی + شیت «بیشتر»
 // ============================================================================
 
+/// آواتارِ لوگو (از حافظه یا شبکه با کش‌شکن).
 class _ProfileAvatar extends StatelessWidget {
   const _ProfileAvatar({
     required this.imageBytes,
@@ -733,6 +761,7 @@ class _ProfileAvatar extends StatelessWidget {
   final Color fallbackColor;
   final double fallbackSize;
 
+  /// تصویرِ گرد.
   @override
   Widget build(BuildContext context) {
     final url = imageUrl?.trim() ?? '';
@@ -764,6 +793,7 @@ class _ProfileAvatar extends StatelessWidget {
   }
 }
 
+/// منوی پایینِ موبایل: چند بخشِ اصلی + «بیشتر» + پروفایل.
 class MobileBottomNav extends StatelessWidget {
   const MobileBottomNav({
     super.key,
@@ -774,15 +804,19 @@ class MobileBottomNav extends StatelessWidget {
   final DashboardPage selectedPage;
   final ValueChanged<DashboardPage> onSelect;
 
+  /// بخش‌هایی که مستقیم در نوار می‌آیند.
   List<_SidebarItem> get _primaryItems =>
       _items.take(_kPrimaryMobileNavCount).toList();
 
+  /// بخش‌هایی که در «بیشتر» می‌روند.
   List<_SidebarItem> get _moreItems =>
       _items.skip(_kPrimaryMobileNavCount).toList();
 
+  /// آیا بخشِ فعال داخلِ «بیشتر» است؟
   bool get _isMoreSelected =>
       _moreItems.any((item) => item.page == selectedPage);
 
+  /// دیالوگِ پروفایلِ باشگاه.
   void _showGymDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -799,6 +833,7 @@ class MobileBottomNav extends StatelessWidget {
     );
   }
 
+  /// برگهٔ «دسترسی سریع» را باز می‌کند.
   void _showMoreSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -817,6 +852,7 @@ class MobileBottomNav extends StatelessWidget {
     );
   }
 
+  /// نوارِ پایین با آیتم‌ها.
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -857,6 +893,7 @@ class MobileBottomNav extends StatelessWidget {
   }
 }
 
+/// یک آیتمِ منوی پایین.
 class _MobileNavItem extends StatelessWidget {
   const _MobileNavItem({
     required this.item,
@@ -868,6 +905,7 @@ class _MobileNavItem extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// آیتمِ انتخاب‌شده/نشده با انیمیشن.
   @override
   Widget build(BuildContext context) {
     final color = isSelected ? primeColor : textFaintColor;
@@ -908,12 +946,14 @@ class _MobileNavItem extends StatelessWidget {
   }
 }
 
+/// آیتمِ «بیشتر».
 class _MoreNavItem extends StatelessWidget {
   const _MoreNavItem({required this.isActive, required this.onTap});
 
   final bool isActive;
   final VoidCallback onTap;
 
+  /// آیکن و برچسبِ «بیشتر».
   @override
   Widget build(BuildContext context) {
     final color = isActive ? primeColor : textFaintColor;
@@ -950,11 +990,13 @@ class _MoreNavItem extends StatelessWidget {
   }
 }
 
+/// آیتمِ «پروفایل» با آواتار.
 class _MobileProfileIcon extends StatelessWidget {
   const _MobileProfileIcon({required this.onTap});
 
   final VoidCallback onTap;
 
+  /// آواتار و برچسب.
   @override
   Widget build(BuildContext context) {
     return Expanded(
@@ -1005,6 +1047,7 @@ class _MobileProfileIcon extends StatelessWidget {
 // شیت «بیشتر» - نمایش بقیه‌ی آیتم‌ها به‌صورت گرید در موبایل
 // ============================================================================
 
+/// برگهٔ پایینیِ «دسترسی سریع» با بخش‌های باقی‌مانده.
 class _MoreSheet extends StatelessWidget {
   const _MoreSheet({
     required this.items,
@@ -1016,6 +1059,7 @@ class _MoreSheet extends StatelessWidget {
   final DashboardPage selectedPage;
   final ValueChanged<DashboardPage> onSelect;
 
+  /// فهرستِ آیتم‌های بیشتر.
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -1085,6 +1129,7 @@ class _MoreSheet extends StatelessWidget {
   }
 }
 
+/// یک آیتم در برگهٔ «بیشتر».
 class _MoreSheetItem extends StatelessWidget {
   const _MoreSheetItem({
     required this.item,
@@ -1096,6 +1141,7 @@ class _MoreSheetItem extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// سطرِ کلیک‌پذیر.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -1141,13 +1187,16 @@ class _MoreSheetItem extends StatelessWidget {
 // DIALOG CONTENT - فرم ویرایش پروفایل با دکمه خروج
 // ============================================================================
 
+/// محتوای دیالوگِ پروفایلِ باشگاه (آواتار، نام، تلفن، ایمیل، توکن) با ذخیره.
 class _GymDialogContent extends StatefulWidget {
   const _GymDialogContent();
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_GymDialogContent> createState() => _GymDialogContentState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _GymDialogContent: داده‌ها، رویدادها و ساختِ صفحه.
 class _GymDialogContentState extends State<_GymDialogContent>
     with SingleTickerProviderStateMixin {
   Uint8List? _selectedImageBytes;
@@ -1166,6 +1215,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
 
   final ProfileState _profileState = ProfileState();
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -1185,6 +1235,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     _loadUserProfile();
   }
 
+  /// پروفایلِ کاربر را برای پر کردنِ فرم می‌خواند.
   Future<void> _loadUserProfile() async {
     try {
       LoggerService.logProfile(
@@ -1249,6 +1300,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     return buffer.toString();
   }
 
+  /// فرم را می‌سنجد؛ پیامِ خطای فارسی یا null.
   String? _validationError() {
     if (_gymNameController.text.trim().isEmpty) {
       return 'نام باشگاه الزامی است.';
@@ -1270,6 +1322,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     return null;
   }
 
+  /// فرم را اعتبارسنجی و با ProfileState.saveBrand ذخیره می‌کند.
   Future<void> _saveProfile() async {
     final gymName = _gymNameController.text.trim();
 
@@ -1569,6 +1622,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     );
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _animationController.dispose();
@@ -1579,6 +1633,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     super.dispose();
   }
 
+  /// لوگو را از گالری انتخاب می‌کند.
   Future<void> _pickImage() async {
     try {
       final ImagePicker picker = ImagePicker();
@@ -1626,12 +1681,14 @@ class _GymDialogContentState extends State<_GymDialogContent>
     }
   }
 
+  /// نامِ فایلِ تصویر (یا logo.jpg).
   String _imageFileName(String value) {
     final fileName = value.trim();
     if (fileName.isEmpty || !fileName.contains('.')) return 'logo.jpg';
     return fileName;
   }
 
+  /// دیالوگِ متحرک با بخش‌های فرم.
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -1838,6 +1895,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
 }
 
 // کلاس‌های کمکی
+/// بخشِ آواتار با دکمهٔ تغییرِ لوگو.
 class _AvatarSection extends StatelessWidget {
   const _AvatarSection({
     required this.selectedImageBytes,
@@ -1849,6 +1907,7 @@ class _AvatarSection extends StatelessWidget {
   final String? networkImageUrl;
   final VoidCallback onImageTap;
 
+  /// آواتارِ بزرگ با نشانِ ویرایش.
   @override
   Widget build(BuildContext context) {
     Widget avatarChild;
@@ -1937,14 +1996,18 @@ class _AvatarSection extends StatelessWidget {
   }
 }
 
+/// کارتِ «تعداد توکن باشگاه» با به‌روزرسانیِ زنده.
 class _TokenCard extends StatefulWidget {
   const _TokenCard();
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_TokenCard> createState() => _TokenCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _TokenCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -1955,6 +2018,7 @@ class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
     });
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1987,6 +2051,7 @@ class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
     }
   }
 
+  /// کارتِ نمایشِ توکن (به‌روز با ProfileState).
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -2063,6 +2128,7 @@ class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
   }
 }
 
+/// فیلدِ متنیِ مدرن با انیمیشنِ فوکوس.
 class _ModernTextField extends StatefulWidget {
   const _ModernTextField({
     required this.controller,
@@ -2080,14 +2146,17 @@ class _ModernTextField extends StatefulWidget {
   final TextInputType keyboardType;
   final bool readOnly;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_ModernTextField> createState() => _ModernTextFieldState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _ModernTextField: داده‌ها، رویدادها و ساختِ صفحه.
 class _ModernTextFieldState extends State<_ModernTextField> {
   final FocusNode _focusNode = FocusNode();
   bool _isFocused = false;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -2098,12 +2167,14 @@ class _ModernTextFieldState extends State<_ModernTextField> {
     });
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _focusNode.dispose();
     super.dispose();
   }
 
+  /// TextField با حاشیهٔ متحرک.
   @override
   Widget build(BuildContext context) {
     return Column(

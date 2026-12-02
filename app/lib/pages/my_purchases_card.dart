@@ -1,3 +1,5 @@
+// کارتِ «سفارش‌های من» (MyPurchasesCard) با وضعیتِ هر خرید و دکمهٔ بارگذاریِ رسیدِ کارت‌به‌کارت.
+
 import 'package:flutter/material.dart';
 
 import '../colors.dart';
@@ -36,10 +38,13 @@ class TokenPurchaseStatus {
   bool get isUnderReview =>
       status == 'under_review' || (status == 'awaiting_receipt' && hasReceipt);
 
+  /// آیا سفارش پرداخت‌شده است؟
   bool get isPaid => status == 'paid';
 
+  /// آیا رسید رد شده است؟
   bool get isRejected => status == 'rejected';
 
+  /// از JSONِ /my-purchases/ می‌سازد.
   factory TokenPurchaseStatus.fromJson(Map<String, dynamic> json) {
     final account = json['card_account'];
     return TokenPurchaseStatus(
@@ -71,10 +76,12 @@ class MyPurchasesCard extends StatefulWidget {
   /// صفحه‌ی خرید موجودی را تازه کند.
   final VoidCallback? onChanged;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<MyPurchasesCard> createState() => MyPurchasesCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ MyPurchasesCard: داده‌ها، رویدادها و ساختِ صفحه.
 class MyPurchasesCardState extends State<MyPurchasesCard> {
   final ApiService _apiService = ApiService();
 
@@ -82,12 +89,14 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
   bool _isLoading = true;
   String? _error;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     reload();
   }
 
+  /// سفارش‌های من را از سرور دوباره می‌خواند.
   Future<void> reload() async {
     if (!mounted) return;
     setState(() {
@@ -118,6 +127,7 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
     });
   }
 
+  /// برای سفارشِ منتظرِ رسید، دیالوگِ بارگذاریِ رسید را باز می‌کند.
   Future<void> _uploadReceipt(TokenPurchaseStatus purchase) async {
     final account = purchase.cardAccount;
     if (account == null) {
@@ -158,6 +168,7 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
         '${local.day.toString().padLeft(2, '0')}';
   }
 
+  /// مبلغ با جداکنندهٔ هزارگان.
   static String _price(double value) {
     final digits = value.round().toString();
     final buffer = StringBuffer();
@@ -168,6 +179,7 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
     return buffer.toString();
   }
 
+  /// کارتِ «سفارش‌های من» با دکمهٔ به‌روزرسانی.
   @override
   Widget build(BuildContext context) {
     // تا وقتی هیچ سفارشی نیست، این بخش اصلاً جا نمی‌گیرد.
@@ -232,6 +244,7 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
     );
   }
 
+  /// یک سطرِ سفارش (توکن، مبلغ، وضعیت، دکمهٔ رسید).
   Widget _row(TokenPurchaseStatus purchase) {
     final Color badgeBg;
     final Color badgeFg;

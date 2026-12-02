@@ -1,3 +1,5 @@
+// صفحهٔ «دستگاه‌های باشگاه» (GymDevices): جدولِ دستگاه‌ها با جست‌وجو و افزودن/ویرایش/حذف و صفحه‌بندی. فراخوان: dashboard.dart. (پیش‌تر در کامنتِ پایین gym_devices.dart نامیده می‌شد.)
+
 // lib/pages/gym_devices.dart
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -10,7 +12,9 @@ import '../rigester-login/token_manegment.dart';
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -26,6 +30,7 @@ extension SafeSnackBar on BuildContext {
 // ============================================================
 // تابع تشخیص نوع دستگاه
 // ============================================================
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -36,6 +41,7 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // ============================================================
 // مدل یک دستگاه (equipment) که از سرور می‌آید
 // ============================================================
+/// یک دستگاهِ باشگاه (شناسه و نام).
 class _DeviceItem {
   final int id;
   final String name;
@@ -46,13 +52,16 @@ class _DeviceItem {
 // ============================================================
 // صفحه اصلی مدیریت دستگاه‌ها
 // ============================================================
+/// صفحهٔ «دستگاه‌های باشگاه»: فهرستِ جدولیِ دستگاه‌ها با جست‌وجو، افزودن، ویرایش، حذف و صفحه‌بندی.
 class GymDevices extends StatefulWidget {
   const GymDevices({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<GymDevices> createState() => _GymDevicesState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ GymDevices: داده‌ها، رویدادها و ساختِ صفحه.
 class _GymDevicesState extends State<GymDevices> {
   static const List<String> _defaultDevices = [
     'تردمیل',
@@ -86,6 +95,7 @@ class _GymDevicesState extends State<GymDevices> {
 
   Timer? _searchDebounce;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -93,6 +103,7 @@ class _GymDevicesState extends State<GymDevices> {
     _initialize();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -104,6 +115,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Init / Load
   // ============================================================
+  /// دسته‌بندیِ پیش‌فرض را می‌سازد، دستگاه‌ها را از سرور می‌خواند و (بار اول) دستگاه‌های پیش‌فرض را seed می‌کند.
   Future<void> _initialize() async {
     if (!mounted) return;
 
@@ -169,6 +181,7 @@ class _GymDevicesState extends State<GymDevices> {
     });
   }
 
+  /// دستهٔ پیش‌فرضِ دستگاه‌ها را (اگر نبود) روی سرور می‌سازد.
   Future<bool> _ensureDefaultCategory() async {
     final response = await _api.get(
       endpoint: ServerEndpoints.equipmentCategories,
@@ -208,6 +221,7 @@ class _GymDevicesState extends State<GymDevices> {
     return false;
   }
 
+  /// دستگاه‌های مربی را از سرور می‌خواند.
   Future<List<_DeviceItem>?> _fetchDevicesFromServer() async {
     final response = await _api.get(endpoint: ServerEndpoints.equipments);
     if (!mounted) return null;
@@ -226,6 +240,7 @@ class _GymDevicesState extends State<GymDevices> {
         .toList();
   }
 
+  /// فهرستِ دستگاه‌های رایجِ پیش‌فرض را روی سرور می‌سازد.
   Future<List<_DeviceItem>> _seedDefaultDevices() async {
     final created = <_DeviceItem>[];
     for (final name in _defaultDevices) {
@@ -238,6 +253,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Server mutations
   // ============================================================
+  /// یک دستگاه با نامِ name روی سرور می‌سازد.
   Future<_DeviceItem?> _createDeviceOnServer(String name) async {
     if (_defaultCategoryId == null) return null;
 
@@ -263,6 +279,7 @@ class _GymDevicesState extends State<GymDevices> {
     return null;
   }
 
+  /// نامِ دستگاهِ id را در سرور تغییر می‌دهد.
   Future<bool> _updateDeviceOnServer(int id, String newName) async {
     final response = await _api.patch(
       endpoint: ServerEndpoints.equipment(id),
@@ -276,11 +293,13 @@ class _GymDevicesState extends State<GymDevices> {
     return response.success;
   }
 
+  /// دستگاهِ id را از سرور حذف می‌کند.
   Future<bool> _deleteDeviceOnServer(int id) async {
     final response = await _api.delete(endpoint: ServerEndpoints.equipment(id));
     return response.success;
   }
 
+  /// مقدار را به int می‌رساند (یا null).
   int? _asInt(dynamic v) {
     if (v == null) return null;
     if (v is int) return v;
@@ -300,6 +319,7 @@ class _GymDevicesState extends State<GymDevices> {
     });
   }
 
+  /// فهرستِ نمایشی را از روی جست‌وجو می‌سازد.
   void _applyFilter() {
     final query = _searchController.text.trim();
     if (query.isEmpty) {
@@ -314,6 +334,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // CRUD handlers (with server calls)
   // ============================================================
+  /// دستگاهِ تازه را با اعتبارسنجیِ نام (خالی/تکراری) اضافه می‌کند.
   Future<void> _addDevice(String name) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
@@ -351,6 +372,7 @@ class _GymDevicesState extends State<GymDevices> {
     });
   }
 
+  /// نامِ یک دستگاه را ویرایش می‌کند.
   Future<void> _editDevice(_DeviceItem device, String newName) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) {
@@ -391,6 +413,7 @@ class _GymDevicesState extends State<GymDevices> {
     });
   }
 
+  /// دستگاه را حذف می‌کند (با امکانِ «بازگردانی» در SnackBar).
   Future<void> _deleteDevice(_DeviceItem device) async {
     final ok = await _deleteDeviceOnServer(device.id);
     if (!mounted) return;
@@ -442,6 +465,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   OverlayEntry? _popoverEntry;
 
+  /// پنجرهٔ کوچکِ ورودیِ نام (افزودن/ویرایش) را بالای صفحه نشان می‌دهد.
   void _showPopover({
     required String title,
     required String initialValue,
@@ -507,6 +531,7 @@ class _GymDevicesState extends State<GymDevices> {
     overlay.insert(_popoverEntry!);
   }
 
+  /// پنجرهٔ کوچک را می‌بندد.
   void _closePopover() {
     _popoverEntry?.remove();
     _popoverEntry = null;
@@ -515,6 +540,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // BUILD
   // ============================================================
+  /// قابِ صفحه: سرصفحه، جست‌وجو/افزودن، جدول و صفحه‌بندی.
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -572,6 +598,7 @@ class _GymDevicesState extends State<GymDevices> {
     );
   }
 
+  /// بنرِ خطا با «تلاش مجدد».
   Widget _buildErrorBanner(String message) {
     return Container(
       width: double.infinity,
@@ -599,6 +626,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Header
   // ============================================================
+  /// عنوانِ صفحه.
   Widget _buildHeader(_DeviceSizes sizes) {
     return Row(
       children: [
@@ -633,6 +661,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Search and Add Row
   // ============================================================
+  /// جست‌وجو و دکمهٔ «افزودن دستگاه».
   Widget _buildSearchAndAddRow(_DeviceSizes sizes) {
     return Row(
       children: [
@@ -722,6 +751,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Table
   // ============================================================
+  /// جدولِ دستگاه‌ها (شماره، نام، عملیات).
   Widget _buildTable(_DeviceSizes sizes) {
     final items = _filteredDevices;
     final hasData = items.isNotEmpty;
@@ -796,6 +826,7 @@ class _GymDevicesState extends State<GymDevices> {
   // ============================================================
   // Pagination (UI only)
   // ============================================================
+  /// نوارِ صفحه‌بندی.
   Widget _buildPagination(_DeviceSizes sizes) {
     final total = _filteredDevices.length;
     if (total == 0) return const SizedBox.shrink();
@@ -847,6 +878,7 @@ class _GymDevicesState extends State<GymDevices> {
     );
   }
 
+  /// دکمهٔ شمارهٔ یک صفحه.
   Widget _buildPageNumber({
     required int number,
     required bool isActive,
@@ -876,6 +908,7 @@ class _GymDevicesState extends State<GymDevices> {
     );
   }
 
+  /// دکمهٔ قبلی/بعدی.
   Widget _buildPageButton({
     required IconData icon,
     VoidCallback? onPressed,
@@ -901,6 +934,7 @@ class _GymDevicesState extends State<GymDevices> {
 // ============================================================
 // Popover Panel
 // ============================================================
+/// پنلِ ورودیِ نام (برای افزودن/ویرایش).
 class _PopoverPanel extends StatefulWidget {
   final String title;
   final String initialValue;
@@ -920,14 +954,17 @@ class _PopoverPanel extends StatefulWidget {
     required this.onClose,
   });
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_PopoverPanel> createState() => _PopoverPanelState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _PopoverPanel: داده‌ها، رویدادها و ساختِ صفحه.
 class _PopoverPanelState extends State<_PopoverPanel> {
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -937,6 +974,7 @@ class _PopoverPanelState extends State<_PopoverPanel> {
     });
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _controller.dispose();
@@ -944,10 +982,12 @@ class _PopoverPanelState extends State<_PopoverPanel> {
     super.dispose();
   }
 
+  /// مقدارِ واردشده را تأیید می‌کند.
   void _handleConfirm() {
     widget.onConfirm(_controller.text);
   }
 
+  /// کادرِ ورودی با دکمه‌های تأیید و انصراف.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -1032,11 +1072,13 @@ class _PopoverPanelState extends State<_PopoverPanel> {
 // ============================================================
 // Table Header
 // ============================================================
+/// سرِ جدول.
 class _TableHeader extends StatelessWidget {
   final _DeviceSizes sizes;
 
   const _TableHeader({required this.sizes});
 
+  /// سطرِ عنوان ستون‌ها.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1095,6 +1137,7 @@ class _TableHeader extends StatelessWidget {
 // ============================================================
 // Table Row
 // ============================================================
+/// یک سطرِ جدولِ دستگاه‌ها.
 class _TableRow extends StatelessWidget {
   final _DeviceItem device;
   final int index;
@@ -1110,6 +1153,7 @@ class _TableRow extends StatelessWidget {
     required this.showEditPopover,
   });
 
+  /// سطر با شماره، نام و دکمه‌های عملیات.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1182,6 +1226,7 @@ class _TableRow extends StatelessWidget {
 // ============================================================
 // Operation Button
 // ============================================================
+/// دکمهٔ آیکنیِ ویرایش/حذف.
 class _OperationButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
@@ -1193,6 +1238,7 @@ class _OperationButton extends StatelessWidget {
     required this.size,
   });
 
+  /// دکمه گرد.
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -1220,6 +1266,7 @@ class _OperationButton extends StatelessWidget {
 // ============================================================
 // اندازه‌های ریسپانسیو
 // ============================================================
+/// اندازه‌های واکنش‌گرای صفحهٔ دستگاه‌ها.
 class _DeviceSizes {
   const _DeviceSizes({
     required this.outerMargin,
@@ -1275,6 +1322,7 @@ class _DeviceSizes {
   final double pageButtonSize;
   final double emptyStateSize;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _DeviceSizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.desktop:

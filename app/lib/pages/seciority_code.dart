@@ -1,3 +1,5 @@
+// صفحهٔ «کدِ محرمانهٔ یک‌بارمصرف» (OneTimeCode): ساختِ کدِ دسترسیِ ورزشکار با تنظیمِ نوعِ برنامه/ویرایش/مدتِ اعتبار و دیدنِ درخواست‌های توکنِ مشتریان. (نامِ فایل تاریخی است؛ در کامنتِ پایین one_time_code.dart نامیده می‌شد.)
+
 // lib/pages/one_time_code.dart
 import 'dart:async';
 
@@ -12,7 +14,9 @@ import '../rigester-login/token_manegment.dart';
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -26,6 +30,7 @@ extension SafeSnackBar on BuildContext {
 }
 
 // تابع تشخیص نوع دستگاه (همانند سایر صفحات)
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -33,13 +38,16 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
   return AppDeviceType.desktop;
 }
 
+/// صفحهٔ «کدِ محرمانهٔ یک‌بارمصرف» برای ورزشکار: ساختِ کدِ دسترسی با تنظیمِ نوعِ برنامه، قابلیتِ ویرایش و مدتِ اعتبار، همراه با درخواست‌های توکنِ مشتریان.
 class OneTimeCode extends StatefulWidget {
   const OneTimeCode({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<OneTimeCode> createState() => _OneTimeCodeState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ OneTimeCode: داده‌ها، رویدادها و ساختِ صفحه.
 class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
   // حذف const و تبدیل به متغیر معمولی
   int _initialTokenCredit = 110;
@@ -79,6 +87,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
   Timer? _countdownTimer;
 
   // ========== تابع محاسبه توکن ==========
+  /// اعتبارِ توکنِ لازم برای کد را بر پایهٔ نوعِ برنامه (ورزشی/غذایی/هر دو) محاسبه می‌کند.
   int _calculateTokenCredit() {
     int tokenCount = 0;
 
@@ -103,6 +112,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     return tokenCount;
   }
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -110,6 +120,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     _loadTokenRequests();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _countdownTimer?.cancel();
@@ -120,6 +131,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
 
   // ========== API CALLS ==========
 
+  /// کدِ دسترسیِ تازه را (با مشخصاتِ ورزشکار و تنظیمات) روی سرور می‌سازد و نمایش می‌دهد.
   Future<void> _generateNewCode() async {
     if (_isGenerating) return;
 
@@ -255,12 +267,14 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     });
   }
 
+  /// مقدار را به int می‌رساند (یا null).
   int? _asInt(dynamic v) {
     if (v == null) return null;
     if (v is int) return v;
     return int.tryParse(v.toString());
   }
 
+  /// کد را کپی می‌کند.
   void _copyCode() {
     if (_code == null) return;
     Clipboard.setData(ClipboardData(text: _code!)).then((_) {
@@ -268,12 +282,14 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     });
   }
 
+  /// نمایش/مخفی‌کردنِ کد.
   void _toggleCodeVisibility() {
     setState(() {
       _isCodeVisible = !_isCodeVisible;
     });
   }
 
+  /// پنجرهٔ تنظیماتِ کد را باز می‌کند.
   void _openConfigDialog() {
     setState(() {
       _showConfigDialog = true;
@@ -281,6 +297,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     });
   }
 
+  /// پنجرهٔ تنظیمات را می‌بندد.
   void _hideConfigDialog() {
     setState(() {
       _showConfigDialog = false;
@@ -339,6 +356,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     }
   }
 
+  /// پنجرهٔ درخواست‌های توکن را باز و فهرست را می‌خواند.
   void _openTokenRequests() {
     setState(() {
       _showTokenRequests = true;
@@ -347,12 +365,14 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     _loadTokenRequests();
   }
 
+  /// پنجرهٔ درخواست‌های توکن را می‌بندد.
   void _closeTokenRequests() {
     setState(() => _showTokenRequests = false);
   }
 
   // ========== BUILD ==========
 
+  /// قابِ صفحه: هشدارها، سرصفحه، کادرِ کد، ویژگی‌ها و دکمهٔ ساخت + پنجره‌های رویه‌ای.
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -465,6 +485,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
 
   // ==================== UI COMPONENTS ====================
 
+  /// بنرِ شمارشِ معکوسِ انقضای کد (در صورتِ زمان‌دار بودن).
   Widget _buildTimerBanner(_ResponsiveSizes sizes) {
     // تنها بخشی از صفحه که هر ثانیه بازسازی می‌شود
     return ValueListenableBuilder<int>(
@@ -476,6 +497,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// متن و ظاهرِ بنرِ زمان (مثلاً «کد در ۰۵:۳۰ منقضی می‌شود»).
   Widget _timerBannerBody(_ResponsiveSizes sizes, int remaining) {
     final minutes = remaining ~/ 60;
     final seconds = remaining % 60;
@@ -511,6 +533,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// بنرِ خطا.
   Widget _buildErrorBanner(String message) {
     return Container(
       width: double.infinity,
@@ -528,6 +551,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// عنوان و دکمه‌های سرصفحه.
   Widget _buildHeader(_ResponsiveSizes sizes) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -575,6 +599,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// دکمهٔ «درخواست‌های توکن» با نشانِ تعدادِ در انتظار.
   Widget _buildTokenRequestsButton(_ResponsiveSizes sizes) {
     final pendingCount =
         _tokenRequests.where((r) => r.status == 'pending').length;
@@ -636,6 +661,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// کادرِ نمایشِ کد با دکمه‌های کپی و نمایش/مخفی.
   Widget _buildCodeBox(_ResponsiveSizes sizes) {
     return Container(
       height: sizes.codeBoxHeight,
@@ -662,6 +688,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// دکمهٔ کپی.
   Widget _buildCopyButton(_ResponsiveSizes sizes) {
     final enabled = _code != null;
     return Container(
@@ -696,6 +723,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// ارقامِ کد (گروه‌بندی‌شده) یا «کد فعالی وجود ندارد».
   Widget _buildCodeDisplay(_ResponsiveSizes sizes) {
     if (_code == null) {
       return Text(
@@ -747,6 +775,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// دکمهٔ چشم (نمایش/مخفی).
   Widget _buildVisibilityButton(_ResponsiveSizes sizes) {
     final enabled = _code != null;
     return InkWell(
@@ -765,6 +794,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// هشدارِ محرمانه‌بودنِ کد.
   Widget _buildSecurityBanner(_ResponsiveSizes sizes) {
     return Container(
       width: double.infinity,
@@ -786,6 +816,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// کارت‌های ویژگی‌ها (چندبار مصرف، اعتبار…).
   Widget _buildFeatureCards(_ResponsiveSizes sizes) {
     final List<_FeatureItem> features = const [
       _FeatureItem(
@@ -817,6 +848,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// چیدمانِ ویژگی‌ها برای دسکتاپ/تبلت.
   Widget _buildDesktopTabletFeatures(
       List<_FeatureItem> features,
       _ResponsiveSizes sizes,
@@ -836,6 +868,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// چیدمانِ ویژگی‌ها برای موبایل.
   Widget _buildMobileFeatures(
       List<_FeatureItem> features,
       _ResponsiveSizes sizes,
@@ -863,6 +896,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// یک ویژگی (آیکن، عنوان، توضیح).
   Widget _buildFeatureItem(
       _FeatureItem item,
       _ResponsiveSizes sizes, {
@@ -922,6 +956,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     return child;
   }
 
+  /// دکمهٔ «ساخت کد جدید» با حالتِ انتظار.
   Widget _buildGenerateButton(_ResponsiveSizes sizes) {
     return SizedBox(
       width: double.infinity,
@@ -957,6 +992,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// پنجرهٔ تنظیماتِ کد (نوعِ برنامه، ویرایش، مدت).
   Widget _buildConfigDialog(_ResponsiveSizes sizes) {
     return Positioned.fill(
       child: GestureDetector(
@@ -1049,6 +1085,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// یک بخشِ عنوان‌دار در پنجرهٔ تنظیمات.
   Widget _buildConfigSection(
       String title, Widget content, _ResponsiveSizes sizes) {
     return Column(
@@ -1068,6 +1105,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// انتخابِ نوعِ برنامهٔ مجاز (ورزشی/غذایی).
   Widget _buildProgramTypeSelector(_ResponsiveSizes sizes) {
     final options = [
       ('workout', 'ورزشی', 25),
@@ -1150,6 +1188,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// سوئیچِ «توانایی ویرایشِ برنامه».
   Widget _buildEditingToggle(_ResponsiveSizes sizes) {
     return Material(
       child: InkWell(
@@ -1213,6 +1252,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// انتخابِ مدتِ اعتبارِ کد (بدونِ محدودیت یا چند روز/دقیقه).
   Widget _buildDurationSelector(_ResponsiveSizes sizes) {
     final durations = [3, 5, 10, 15, 30];
 
@@ -1330,6 +1370,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// دکمهٔ تأیید و ساختِ کد در پنجرهٔ تنظیمات.
   Widget _buildConfigSubmitButton(_ResponsiveSizes sizes) {
     return Row(
       children: [
@@ -1385,6 +1426,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// پنجرهٔ درخواست‌های توکنِ مشتریان.
   Widget _buildTokenRequestsOverlay(_ResponsiveSizes sizes) {
     return Positioned.fill(
       child: GestureDetector(
@@ -1484,6 +1526,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     );
   }
 
+  /// سطرِ یک درخواست (نام، تعداد، وضعیت و دکمه‌های تأیید/رد).
   Widget _buildTokenRequestRow(_TokenRequestItem request) {
     final isPending = request.status == 'pending';
     final isResponding = _respondingRequestIds.contains(request.id);
@@ -1617,6 +1660,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
 // ==========================================================
 // Models and Responsive Sizes
 // ==========================================================
+/// داده‌ٔ یک درخواستِ توکن.
 class _TokenRequestItem {
   final int id;
   final String clientName;
@@ -1632,6 +1676,7 @@ class _TokenRequestItem {
     required this.message,
   });
 
+  /// از JSON می‌سازد.
   factory _TokenRequestItem.fromJson(Map<String, dynamic> json) {
     return _TokenRequestItem(
       id: json['id'] is int ? json['id'] as int : int.tryParse('${json['id']}') ?? 0,
@@ -1645,6 +1690,7 @@ class _TokenRequestItem {
   }
 }
 
+/// داده‌ٔ یک ویژگیِ نمایشی.
 class _FeatureItem {
   final IconData icon;
   final String title;
@@ -1657,6 +1703,7 @@ class _FeatureItem {
   });
 }
 
+/// اندازه‌های واکنش‌گرای صفحه.
 class _ResponsiveSizes {
   const _ResponsiveSizes({
     required this.outerMargin,
@@ -1733,6 +1780,7 @@ class _ResponsiveSizes {
   final double confirmationButtonPadding;
   final double confirmationButtonSize;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _ResponsiveSizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.desktop:

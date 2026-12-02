@@ -1,3 +1,5 @@
+// چرخ‌وفلکِ ورزشکارانِ دارای برنامهٔ منقضی (صفِ تمدید). فراخوان: coach_tools_dashboard_page.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,16 +8,19 @@ import '../../colors.dart';
 import '../data/coach_tools_api.dart';
 import '../models/athlete_model.dart';
 
+/// چرخ‌وفلکِ ورزشکارانِ دارای برنامهٔ منقضی (صفِ تمدید) با اسکرولِ خودکار و دکمهٔ «ساختِ برنامهٔ جدید / رد کردن».
 class ExpiredAthletesCarousel extends StatefulWidget {
   const ExpiredAthletesCarousel({super.key, required this.onCreateProgram});
 
   final ValueChanged<CoachAthlete> onCreateProgram;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<ExpiredAthletesCarousel> createState() =>
       _ExpiredAthletesCarouselState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ ExpiredAthletesCarousel: داده‌ها، رویدادها و ساختِ صفحه.
 class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   static const _autoScrollThreshold = 3;
 
@@ -28,12 +33,14 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   bool _isPointerOverCard = false;
   int _currentPage = 0;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
@@ -67,6 +74,7 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
     }
   }
 
+  /// اسکرولِ خودکار را بر پایهٔ هاورِ ماوس و تعدادِ مورد روشن/خاموش می‌کند.
   void _syncAutoScroll() {
     _autoScrollTimer?.cancel();
     if (_isPointerOverCard || _athletes.length <= _autoScrollThreshold) return;
@@ -81,12 +89,14 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
     });
   }
 
+  /// با ورودِ ماوس به کارت اسکرولِ خودکار را می‌ایستاند.
   void _setPointerOverCard(bool value) {
     if (_isPointerOverCard == value) return;
     setState(() => _isPointerOverCard = value);
     _syncAutoScroll();
   }
 
+  /// موردی را از صفِ تمدید روی سرور رد می‌کند و از فهرست برمی‌دارد.
   Future<void> _dismiss(_ExpiredAthlete item) async {
     final previous = _athletes;
     setState(() {
@@ -116,6 +126,7 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
     }
   }
 
+  /// کارتِ چرخ‌وفلک یا حالتِ خالی.
   @override
   Widget build(BuildContext context) {
     if (_loading || _athletes.isEmpty) {
@@ -230,9 +241,11 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   }
 }
 
+/// پیامِ «برنامه‌ای منقضی نشده».
 class _ExpiredProgramsEmptyState extends StatelessWidget {
   const _ExpiredProgramsEmptyState();
 
+  /// کارتِ حالتِ خالی.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -261,6 +274,7 @@ class _ExpiredProgramsEmptyState extends StatelessWidget {
   }
 }
 
+/// داده‌ٔ یک ورزشکارِ منقضی (نام، برنامه، تاریخ).
 class _ExpiredAthlete {
   const _ExpiredAthlete({
     required this.athlete,
@@ -273,6 +287,7 @@ class _ExpiredAthlete {
   final DateTime expiresAt;
 }
 
+/// کارتِ یک ورزشکارِ منقضی.
 class _ExpiredAthleteCard extends StatefulWidget {
   const _ExpiredAthleteCard({
     required this.item,
@@ -286,19 +301,23 @@ class _ExpiredAthleteCard extends StatefulWidget {
   final VoidCallback onDismiss;
   final VoidCallback onCreateProgram;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_ExpiredAthleteCard> createState() => _ExpiredAthleteCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _ExpiredAthleteCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _ExpiredAthleteCardState extends State<_ExpiredAthleteCard> {
   bool _hovered = false;
 
+  /// وضعیتِ هاورِ کارت را گزارش می‌کند.
   void _setHovered(bool value) {
     if (_hovered == value) return;
     setState(() => _hovered = value);
     widget.onHoverChanged(value);
   }
 
+  /// کارتِ هاورپذیر با دکمه‌های اقدام.
   @override
   Widget build(BuildContext context) {
     final initials = widget.item.athlete.displayName.trim().characters.first;

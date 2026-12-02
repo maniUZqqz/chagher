@@ -1,3 +1,5 @@
+// کشوی انتخابِ تمپلیت کنارِ برنامه‌ساز. فراخوان: manual_program_editor_page.dart.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -5,6 +7,7 @@ import '../data/coach_tools_api.dart';
 import '../models/coach_template.dart';
 import 'coach_tools_common.dart';
 
+/// کشوی کنارِ برنامه‌ساز برای انتخاب و اعمالِ تمپلیت‌ها.
 class TemplateDrawer extends StatefulWidget {
   const TemplateDrawer({
     super.key,
@@ -15,22 +18,26 @@ class TemplateDrawer extends StatefulWidget {
   final ValueChanged<CoachTemplate> onApply;
   final VoidCallback onOpenSettings;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<TemplateDrawer> createState() => _TemplateDrawerState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ TemplateDrawer: داده‌ها، رویدادها و ساختِ صفحه.
 class _TemplateDrawerState extends State<TemplateDrawer> {
   final CoachToolsApi _api = CoachToolsApi();
   bool _loading = true;
   TemplateCatalogResult? _result;
   String? _error;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  /// تمپلیت‌ها را از سرور می‌خواند.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -48,6 +55,7 @@ class _TemplateDrawerState extends State<TemplateDrawer> {
     }
   }
 
+  /// قابِ کشو: عنوان، دکمهٔ مدیریت و بدنه.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -132,6 +140,7 @@ class _TemplateDrawerState extends State<TemplateDrawer> {
     );
   }
 
+  /// حالتِ بارگذاری/خطا/خالی یا درختِ دسته‌ها.
   Widget _buildBody() {
     if (_loading) return const CoachLoadingState(label: 'دریافت تمپلیت‌ها...');
     if (_error != null) {
@@ -172,6 +181,7 @@ class _TemplateDrawerState extends State<TemplateDrawer> {
   }
 }
 
+/// گرهٔ درختِ دسته‌ها در کشو.
 class _TemplateTreeNode {
   _TemplateTreeNode(this.title);
 
@@ -180,12 +190,14 @@ class _TemplateTreeNode {
   final List<CoachTemplate> templates = [];
 }
 
+/// نمایشِ یک گره (دسته با زیرمجموعه‌ها و دکمهٔ «اعمال» برای هر تمپلیت).
 class _TemplateTreeTile extends StatelessWidget {
   const _TemplateTreeTile({required this.node, required this.onApply});
 
   final _TemplateTreeNode node;
   final ValueChanged<CoachTemplate> onApply;
 
+  /// ExpansionTile بازگشتی.
   @override
   Widget build(BuildContext context) {
     return Container(

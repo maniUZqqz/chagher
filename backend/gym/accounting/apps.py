@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+"""پیکربندیِ اپِ accounting: نامِ فارسی در ادمین و ساختِ خودکارِ گروهِ «حسابداری» (با مجوزهای گزارش/ثبت/بستنِ سال) بعد از هر migrate."""
+
 from django.apps import AppConfig
 from django.db.models.signals import post_migrate
 
@@ -17,9 +19,11 @@ def ensure_group(sender, using='default', **kwargs):
 
 
 class AccountingConfig(AppConfig):
+    """پیکربندیِ اپِ accounting (نامِ فارسی در ادمین)."""
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'accounting'
     verbose_name = '📒 حسابداری'
 
     def ready(self):
+        """هنگامِ بالا آمدنِ جنگو: بعد از هر migrate سیگنالِ ensure_group را وصل می‌کند (ساختِ گروهِ «حسابدار»)."""
         post_migrate.connect(ensure_group, sender=self, dispatch_uid='accounting_ensure_group')

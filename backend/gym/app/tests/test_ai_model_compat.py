@@ -22,12 +22,16 @@ from .test_ai_failover import MESSAGES, _FakeResponse, _FakeUsage
 
 
 class _FakeMessage:
+    """message ساختگی."""
     def __init__(self, content):
+        """متن را نگه می‌دارد."""
         self.content = content
 
 
 class _FakeChoiceWithFinish:
+    """choice ساختگی با finish_reason."""
     def __init__(self, content, finish_reason='stop'):
+        """message و finish_reason را می‌گذارد."""
         self.message = _FakeMessage(content)
         self.finish_reason = finish_reason
 
@@ -36,6 +40,7 @@ class _FinishResponse:
     """پاسخی که finish_reason هم دارد — برای شبیه‌سازی رسیدن به سقف توکن."""
 
     def __init__(self, content='خروجی نمونه', finish_reason='stop'):
+        """پاسخِ ساختگی با finish_reason (مثلاً length)."""
         self.choices = [_FakeChoiceWithFinish(content, finish_reason)]
         self.usage = _FakeUsage()
 
@@ -44,11 +49,14 @@ class _Recorder:
     """کلاینتی که هر درخواست را ثبت می‌کند و رفتارش را یک تابع تعیین می‌کند."""
 
     def __init__(self, behaviour):
+        """کلاینتِ ساختگی که همهٔ فراخوانی‌ها را در calls ثبت می‌کند و رفتارش را behaviour تعیین می‌کند."""
         self.calls = []
         outer = self
 
         class Completions:
+            """شیِ chat.completions ثبت‌کننده."""
             def create(self, **kwargs):
+                """آرگومان‌ها را ثبت و رفتار را اجرا می‌کند؛ استثنا raise می‌شود."""
                 outer.calls.append(dict(kwargs))
                 result = behaviour(kwargs, len(outer.calls))
                 if isinstance(result, Exception):
@@ -79,10 +87,12 @@ def _bad_request(message, param=None, code='unsupported_parameter'):
 
 
 def _timeout_error():
+    """خطای APITimeoutError ساختگی."""
     return APITimeoutError(request=httpx.Request('POST', 'https://api.openai.com/v1'))
 
 
 def _overloaded_error():
+    """خطای ۵۰۳ «overloaded» ساختگی."""
     request = httpx.Request('POST', 'https://api.metisai.ir/openai/v1')
     response = httpx.Response(503, request=request, json={'error': {}})
     return InternalServerError('overloaded', response=response, body=None)
@@ -100,6 +110,7 @@ class ModelParameterAdaptationTests(TestCase):
     """
 
     def setUp(self):
+        """ارائه‌دهنده و تنظیمات را می‌سازد."""
         self.provider = APIConfig.objects.create(
             name='اوپن‌ای‌آی',
             base_url='https://api.openai.com/v1',
@@ -111,6 +122,7 @@ class ModelParameterAdaptationTests(TestCase):
 
     @staticmethod
     def _reasoning_model(kwargs, _n):
+        """رفتارِ مدلِ استدلالی: max_tokens را رد و max_completion_tokens را می‌پذیرد."""
         if 'max_tokens' in kwargs:
             return _bad_request(
                 "Unsupported parameter: 'max_tokens' is not supported with this "
@@ -126,6 +138,7 @@ class ModelParameterAdaptationTests(TestCase):
         return _FakeResponse('برنامه تولید شد')
 
     def test_reasoning_model_still_produces_a_program(self):
+        """با مدلِ استدلالی هم برنامه ساخته می‌شود (پارامتر خودکار عوض می‌شود)."""
         recorder = _Recorder(self._reasoning_model)
         with patch('ai_engine.ai_generator.build_client', return_value=recorder):
             response, _ = call_model(MESSAGES, max_tokens=10500, temperature=0.35)
@@ -148,6 +161,7 @@ class ModelParameterAdaptationTests(TestCase):
         )
 
     def test_what_was_learned_is_stored_on_the_provider(self):
+        """نامِ پارامترِ کشف‌شده روی ارائه‌دهنده ذخیره می‌شود."""
         recorder = _Recorder(self._reasoning_model)
         with patch('ai_engine.ai_generator.build_client', return_value=recorder):
             call_model(MESSAGES, max_tokens=10500, temperature=0.35)
@@ -159,6 +173,7 @@ class ModelParameterAdaptationTests(TestCase):
     def test_learning_survives_a_provider_that_fails_afterwards(self):
         """اگر بعد از کشف، درخواست شکست بخورد، کشف نباید هدر برود."""
         def rejects_then_breaks(kwargs, _n):
+            """رفتار: اول پارامتر را رد می‌کند و بعد خراب می‌شود."""
             if 'max_tokens' in kwargs:
                 return _bad_request(
                     "Unsupported parameter: 'max_tokens' is not supported with this "
@@ -189,6 +204,7 @@ class ModelParameterAdaptationTests(TestCase):
         self.assertIsNone(self.provider.supports_temperature)
 
     def test_changing_the_address_forgets_what_was_learned(self):
+        """عوض شدنِ آدرس، یادگیریِ قبلی را پاک می‌کند."""
         self.provider.token_param = 'max_completion_tokens'
         self.provider.save()
 
@@ -201,6 +217,7 @@ class ModelParameterAdaptationTests(TestCase):
     def test_gateway_without_a_param_field_is_still_understood(self):
         """درگاهی که فیلد ساختاریافته نمی‌دهد و فقط جمله می‌نویسد."""
         def vague(kwargs, _n):
+            """خطای مبهم بدونِ فیلدِ param که باز هم باید فهمیده شود."""
             if 'max_tokens' in kwargs:
                 return _bad_request(
                     "unsupported parameter: 'max_tokens' is not supported here"
@@ -251,6 +268,7 @@ class TransientErrorTests(TestCase):
     """
 
     def setUp(self):
+        """ارائه‌دهنده را می‌سازد."""
         APIConfig.objects.create(
             name='تنها ارائه‌دهنده',
             base_url='https://api.metisai.ir/openai/v1',
@@ -262,7 +280,9 @@ class TransientErrorTests(TestCase):
         self.addCleanup(patcher.stop)
 
     def test_one_timeout_is_retried_instead_of_failing(self):
+        """یک timeout یک‌بار تکرار می‌شود."""
         def flaky(_kwargs, n):
+            """بارِ اول timeout و بعد پاسخ."""
             return _timeout_error() if n == 1 else _FakeResponse('بعد از تکرار')
 
         recorder = _Recorder(flaky)
@@ -273,6 +293,7 @@ class TransientErrorTests(TestCase):
         self.assertEqual(len(recorder.calls), 2)
 
     def test_a_server_that_keeps_timing_out_is_given_up_on(self):
+        """سروری که مدام timeout می‌دهد رها می‌شود."""
         recorder = _Recorder(lambda _k, _n: _timeout_error())
         with patch('ai_engine.ai_generator.build_client', return_value=recorder):
             with self.assertRaises(AllProvidersFailed):
@@ -281,7 +302,9 @@ class TransientErrorTests(TestCase):
         self.assertEqual(len(recorder.calls), 2, 'یک تلاش اولیه + یک تکرار')
 
     def test_server_overload_is_retried_too(self):
+        """خطای overload هم یک‌بار تکرار می‌شود."""
         def overloaded(_kwargs, n):
+            """بارِ اول overload و بعد پاسخ."""
             return _overloaded_error() if n == 1 else _FakeResponse('سرور سرپا شد')
 
         recorder = _Recorder(overloaded)
@@ -299,6 +322,7 @@ class ReasoningBudgetTests(TestCase):
     """
 
     def setUp(self):
+        """ارائه‌دهندهٔ مدلِ استدلالی را می‌سازد."""
         APIConfig.objects.create(
             name='مدل استدلالی',
             base_url='https://api.openai.com/v1',
@@ -308,7 +332,9 @@ class ReasoningBudgetTests(TestCase):
         )
 
     def test_empty_answer_because_of_budget_is_retried_with_more(self):
+        """پاسخِ خالی به‌خاطر بودجه با بودجهٔ بزرگ‌تر دوباره پرسیده می‌شود."""
         def hungry(kwargs, _n):
+            """رفتار: زیرِ ۱۲۰۰۰ توکن پاسخِ خالی (length)، بالاتر پاسخِ کامل."""
             if kwargs.get('max_completion_tokens', 0) < 12000:
                 return _FinishResponse('', finish_reason='length')
             return _FinishResponse('برنامه کامل')
@@ -324,6 +350,7 @@ class ReasoningBudgetTests(TestCase):
         )
 
     def test_the_bigger_budget_is_tried_only_once(self):
+        """بودجهٔ بزرگ‌تر فقط یک بار امتحان می‌شود."""
         recorder = _Recorder(lambda _k, _n: _FinishResponse('', finish_reason='length'))
         with patch('ai_engine.ai_generator.build_client', return_value=recorder):
             with self.assertRaises(AllProvidersFailed):
@@ -332,6 +359,7 @@ class ReasoningBudgetTests(TestCase):
         self.assertEqual(len(recorder.calls), 2)
 
     def test_a_full_answer_is_never_asked_for_twice(self):
+        """پاسخِ کامل هرگز دوباره پرسیده نمی‌شود."""
         recorder = _Recorder(lambda _k, _n: _FinishResponse('برنامه کامل'))
         with patch('ai_engine.ai_generator.build_client', return_value=recorder):
             call_model(MESSAGES, max_tokens=6500, temperature=None)

@@ -1,3 +1,5 @@
+// ویرایشگرِ برنامهٔ ورزشی (جلسه‌ها، حرکت‌ها، سوپرست‌ها). فراخوان: manual_program_editor_page و templates_page.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -5,6 +7,7 @@ import '../models/manual_program_models.dart';
 import 'coach_tools_common.dart';
 import 'exercise_picker.dart';
 
+/// ویرایشگرِ برنامهٔ ورزشی: جلسه‌ها، حرکت‌ها، سوپرست‌ها و جابه‌جایی.
 class TrainingEditor extends StatefulWidget {
   const TrainingEditor({
     super.key,
@@ -17,11 +20,14 @@ class TrainingEditor extends StatefulWidget {
   final VoidCallback onChanged;
   final ValueChanged<int>? onSessionAdded;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<TrainingEditor> createState() => _TrainingEditorState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ TrainingEditor: داده‌ها، رویدادها و ساختِ صفحه.
 class _TrainingEditorState extends State<TrainingEditor> {
+  /// دیالوگِ کتابخانه را باز و حرکت‌های انتخابی را به جلسه می‌افزاید.
   Future<void> _pickExercises(TrainingSessionDraft session) async {
     final selected = await showExercisePicker(context);
     if (selected == null || selected.isEmpty || !mounted) return;
@@ -33,11 +39,13 @@ class _TrainingEditorState extends State<TrainingEditor> {
     widget.onChanged();
   }
 
+  /// حرکتِ خالی (دستی) به جلسه می‌افزاید.
   void _addManualExercise(TrainingSessionDraft session) {
     setState(() => session.exercises.add(ProgramExerciseDraft()));
     widget.onChanged();
   }
 
+  /// جلسهٔ تازه می‌افزاید (حداکثر ۷).
   void _addSession() {
     if (widget.sessions.length >= 7) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -50,6 +58,7 @@ class _TrainingEditorState extends State<TrainingEditor> {
     widget.onChanged();
   }
 
+  /// با تأیید جلسه را حذف می‌کند.
   Future<void> _removeSession(int index) async {
     if (widget.sessions.length == 1) return;
     final confirmed = await showDialog<bool>(
@@ -74,6 +83,7 @@ class _TrainingEditorState extends State<TrainingEditor> {
     widget.onChanged();
   }
 
+  /// حرکت‌های انتخابی را سوپرست می‌کند (حداقل دو).
   Future<void> _createSuperset(TrainingSessionDraft session) async {
     if (session.exercises.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -124,6 +134,7 @@ class _TrainingEditorState extends State<TrainingEditor> {
     widget.onChanged();
   }
 
+  /// گروهِ سوپرست را باز می‌کند (حرکت‌ها می‌مانند).
   void _removeSuperset(TrainingSessionDraft session, SupersetDraft superset) {
     setState(() {
       for (final exercise in session.exercises) {
@@ -134,6 +145,7 @@ class _TrainingEditorState extends State<TrainingEditor> {
     widget.onChanged();
   }
 
+  /// فهرستِ جلسه‌ها (قابلِ جابه‌جایی) و دکمهٔ «افزودن جلسه».
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -187,6 +199,7 @@ class _TrainingEditorState extends State<TrainingEditor> {
   }
 }
 
+/// کارتِ یک جلسه: عنوان، یادداشت، حرکت‌ها و دکمه‌ها.
 class _SessionEditorCard extends StatelessWidget {
   const _SessionEditorCard({
     required this.index,
@@ -210,6 +223,7 @@ class _SessionEditorCard extends StatelessWidget {
   final ValueChanged<SupersetDraft> onRemoveSuperset;
   final VoidCallback onChanged;
 
+  /// ExpansionTile با فیلدها و فهرستِ حرکت‌ها.
   @override
   Widget build(BuildContext context) {
     return CoachSurface(
@@ -329,6 +343,7 @@ class _SessionEditorCard extends StatelessWidget {
   }
 }
 
+/// سطرِ ویرایشِ یک حرکت (نام، ست، تکرار، استراحت، یادداشت).
 class _ExerciseEditorTile extends StatelessWidget {
   const _ExerciseEditorTile({
     required this.index,
@@ -348,6 +363,7 @@ class _ExerciseEditorTile extends StatelessWidget {
   final VoidCallback onChanged;
   final VoidCallback? onRemoveSuperset;
 
+  /// سطرِ حرکت با دسته‌ٔ کشیدن، فیلدها و حذف.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -486,6 +502,7 @@ class _ExerciseEditorTile extends StatelessWidget {
     );
   }
 
+  /// فیلدِ کوچکِ عددی (ست/تکرار/استراحت) که مقدارِ پیش‌نویس را به‌روز می‌کند.
   Widget _smallField(
     ProgramExerciseDraft exercise,
     String field,
@@ -524,19 +541,23 @@ class _ExerciseEditorTile extends StatelessWidget {
   }
 }
 
+/// دیالوگِ انتخابِ حرکت‌های سوپرست.
 class _SupersetSelectionDialog extends StatefulWidget {
   const _SupersetSelectionDialog({required this.session});
 
   final TrainingSessionDraft session;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_SupersetSelectionDialog> createState() =>
       _SupersetSelectionDialogState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _SupersetSelectionDialog: داده‌ها، رویدادها و ساختِ صفحه.
 class _SupersetSelectionDialogState extends State<_SupersetSelectionDialog> {
   final Set<String> _selected = <String>{};
 
+  /// فهرستِ چک‌باکس‌ها با دکمهٔ «ساخت سوپرست».
   @override
   Widget build(BuildContext context) {
     return AlertDialog(

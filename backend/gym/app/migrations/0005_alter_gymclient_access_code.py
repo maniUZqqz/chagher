@@ -1,3 +1,5 @@
+"""مایگریشنِ دیتابیس 0005_alter_gymclient_access_code (خودکار با makemigrations ساخته شده؛ دستی ویرایش نشود)."""
+
 from django.db import migrations, models
 
 

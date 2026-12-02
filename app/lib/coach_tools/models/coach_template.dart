@@ -1,8 +1,13 @@
+// مدلِ تمپلیتِ مربی (CoachTemplate) و شیوهٔ اعمال (TemplateApplyMode) روی پیش‌نویسِ برنامه؛ از/به JSONِ سرور تبدیل می‌شود.
+
 import 'manual_program_models.dart';
 
+/// شیوهٔ اعمالِ تمپلیت: ابتدای هر جلسه، انتها یا جایگزینیِ برنامه.
 enum TemplateApplyMode { replace, prepend, append }
 
+/// مقدارِ API و برچسبِ فارسیِ هر حالتِ اعمال.
 extension TemplateApplyModeLabel on TemplateApplyMode {
+  /// مقدارِ ارسالی به سرور.
   String get apiValue {
     switch (this) {
       case TemplateApplyMode.prepend:
@@ -14,6 +19,7 @@ extension TemplateApplyModeLabel on TemplateApplyMode {
     }
   }
 
+  /// برچسبِ فارسی برای نمایش.
   String get label {
     switch (this) {
       case TemplateApplyMode.prepend:
@@ -25,6 +31,7 @@ extension TemplateApplyModeLabel on TemplateApplyMode {
     }
   }
 
+  /// مقدارِ سرور را به TemplateApplyMode تبدیل می‌کند.
   static TemplateApplyMode parse(dynamic value) {
     switch (value?.toString().toLowerCase()) {
       case 'prepend':
@@ -37,6 +44,7 @@ extension TemplateApplyModeLabel on TemplateApplyMode {
   }
 }
 
+/// تمپلیتِ برنامه (جلسه‌ها، تغذیه، مکمل، دارو) با دسته‌بندی و شیوهٔ اعمال.
 class CoachTemplate {
   CoachTemplate({
     required this.id,
@@ -71,13 +79,17 @@ class CoachTemplate {
   final List<OptionalPlanItemDraft> supplements;
   final List<OptionalPlanItemDraft> medications;
 
+  /// مسیرِ دسته «الف / ب».
   String get categoryLabel =>
       categoryPath.isEmpty ? 'بدون دسته‌بندی' : categoryPath.join(' / ');
 
+  /// آیا هنوز ذخیره نشده؟
   bool get isNew => id.trim().isEmpty;
 
+  /// آیا بخشِ تغذیه دارد؟
   bool get hasNutrition => mealDays.any((day) => day.hasContent);
 
+  /// از JSONِ سرور (جلسه‌ها، سوپرست‌ها، وعده‌ها…) تمپلیت می‌سازد.
   factory CoachTemplate.fromJson(Map<String, dynamic> json) {
     final rawSessions = json['sessions'] ?? json['days'];
     final sessions = <TrainingSessionDraft>[];
@@ -207,6 +219,7 @@ class CoachTemplate {
     );
   }
 
+  /// بدنهٔ ذخیرهٔ تمپلیت برای سرور.
   Map<String, dynamic> toApiPayload() {
     final usableSessions = sessions.where((session) => session.hasContent);
     List<Map<String, String>> items(List<OptionalPlanItemDraft> source) => source
@@ -264,6 +277,7 @@ class CoachTemplate {
     return (exercises: copy.exercises, supersets: copy.supersets);
   }
 
+  /// حرکت‌های یک جلسه (با درنظرگرفتنِ سوپرست‌ها).
   List<ProgramExerciseDraft> exercisesForSession(int sessionIndex) =>
       exercisesForSessionWithSupersets(sessionIndex).exercises;
 
@@ -284,6 +298,7 @@ class CoachTemplate {
     target.supersets.addAll(additions.supersets);
   }
 
+  /// تمپلیت را طبقِ applyMode روی پیش‌نویسِ برنامه اعمال می‌کند.
   void applyTo(ManualProgramDraft draft) {
     if (applyMode == TemplateApplyMode.replace) {
       // «جایگزینی» یک برنامهٔ کامل است: هر چه مربی داشت می‌نوشت کنار می‌رود.
@@ -333,6 +348,7 @@ class CoachTemplate {
     _mergeItems(draft.medications, medications);
   }
 
+  /// وعده‌های تمپلیت را به روزهای غذاییِ پیش‌نویس (ابتدا یا انتها) می‌افزاید.
   void _mergeMeals(ManualProgramDraft draft, {required bool prepend}) {
     final usable = mealDays.where((day) => day.hasContent).toList();
     if (usable.isEmpty) return;
@@ -376,6 +392,7 @@ class CoachTemplate {
     }
   }
 
+  /// رونوشتِ عمیقِ آیتم‌های مکمل/دارو.
   static List<OptionalPlanItemDraft> _copyItems(
     List<OptionalPlanItemDraft> source,
   ) => source
@@ -385,6 +402,7 @@ class CoachTemplate {
       .map((item) => OptionalPlanItemDraft(title: item.title, content: item.content))
       .toList();
 
+  /// آیتم‌های تمپلیت را بدونِ تکرار به فهرستِ مقصد می‌افزاید.
   static void _mergeItems(
     List<OptionalPlanItemDraft> target,
     List<OptionalPlanItemDraft> source,
@@ -406,6 +424,7 @@ class CoachTemplate {
   }
 }
 
+/// فهرستِ تمپلیت‌ها + دسته‌ها از سرور.
 class TemplateCatalogResult {
   const TemplateCatalogResult({
     required this.available,

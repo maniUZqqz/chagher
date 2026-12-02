@@ -25,12 +25,14 @@ MODES = {m for m, _ in CoachTemplate.MODE_CHOICES}
 
 
 def _library_names():
+    """نگاشتِ {شناسهٔ حرکت: نامِ فارسی} از کتابخانهٔ حرکت‌ها."""
     from .models import ExerciseLibrary
     return dict(ExerciseLibrary.objects.filter(is_active=True)
                 .values_list('external_id', 'name_fa'))
 
 
 def split_category(value):
+    """دسته‌بندیِ تمپلیت (رشته یا لیست؛ جداکنندهٔ / ، >) را به لیستِ بخش‌های نرمال‌شده می‌شکند."""
     if isinstance(value, (list, tuple)):
         parts = [mp.norm_name(p) for p in value]
     else:
@@ -97,6 +99,7 @@ def validate_payload(data, instance=None):
 
 
 def serialize(template, user=None):
+    """تمپلیت را برای پاسخِ API به dict تبدیل می‌کند (با پرچمِ «مالکِ آن کاربرم»)."""
     content = template.content or {}
     own = user is not None and template.owner_id == getattr(user, 'id', None)
     return {
@@ -170,6 +173,7 @@ def parse_workout_text(text, library_names=None):
 
 
 def render_workout_text(sessions):
+    """جلسه‌های تمرین را به متنِ قابلِ ویرایش («جلسه n: عنوان …») درمی‌آورد."""
     out = []
     for i, s in enumerate(sessions or [], 1):
         out.append('جلسه %d%s' % (i, (': ' + s['title']) if s.get('title') else ''))
@@ -189,6 +193,7 @@ def render_workout_text(sessions):
 
 
 def parse_meal_text(text):
+    """متنِ برنامهٔ غذایی (روز n، وعده، اقلام) را به ساختارِ روزها/وعده‌ها تجزیه می‌کند."""
     days, current = {}, None
     for raw in (text or '').splitlines():
         line = raw.strip()
@@ -212,6 +217,7 @@ def parse_meal_text(text):
 
 
 def render_meal_text(meal_days):
+    """ساختارِ روزهای غذایی را به متنِ ویرایشی برمی‌گرداند."""
     out = []
     for d in meal_days or []:
         out.append('روز %s' % d.get('day'))
@@ -222,6 +228,7 @@ def render_meal_text(meal_days):
 
 
 def parse_items_text(text):
+    """متنِ «عنوان: توضیح» (هر خط) را به فهرستِ آیتم‌ها تبدیل می‌کند."""
     items = []
     for raw in (text or '').splitlines():
         line = raw.strip()
@@ -234,5 +241,6 @@ def parse_items_text(text):
 
 
 def render_items_text(items):
+    """فهرستِ آیتم‌ها را به متنِ «عنوان: توضیح» برمی‌گرداند."""
     return '\n'.join(('%s: %s' % (i.get('title'), i.get('content'))) if i.get('content')
                      else (i.get('title') or '') for i in items or [])

@@ -1,3 +1,5 @@
+// دیالوگِ پرداختِ کارت‌به‌کارت (نمایشِ کارت و بارگذاریِ رسید). از buy_token.dart و my_purchases_card.dart صدا زده می‌شود.
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -28,6 +30,7 @@ class CardAccount {
   final String? sheba;
   final String? instructions;
 
+  /// از JSONِ سرور اطلاعاتِ کارتِ کارت‌به‌کارت می‌سازد.
   factory CardAccount.fromJson(Map<String, dynamic> json) {
     return CardAccount(
       cardNumber: (json['card_number'] ?? '').toString(),
@@ -62,6 +65,7 @@ Future<bool?> showCardPaymentSheet({
   );
 }
 
+/// دیالوگِ پرداختِ کارت‌به‌کارت: نمایشِ کارت و مبلغ، انتخابِ تصویرِ رسید و ارسال.
 class _CardPaymentDialog extends StatefulWidget {
   const _CardPaymentDialog({
     required this.purchaseId,
@@ -73,10 +77,12 @@ class _CardPaymentDialog extends StatefulWidget {
   final CardAccount account;
   final double amount;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_CardPaymentDialog> createState() => _CardPaymentDialogState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _CardPaymentDialog: داده‌ها، رویدادها و ساختِ صفحه.
 class _CardPaymentDialogState extends State<_CardPaymentDialog> {
   final TextEditingController _referenceController = TextEditingController();
   final ApiService _apiService = ApiService();
@@ -86,12 +92,14 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
   bool _isUploading = false;
   String? _errorMessage;
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _referenceController.dispose();
     super.dispose();
   }
 
+  /// مبلغ با جداکنندهٔ هزارگان.
   String get _amountLabel {
     final rounded = widget.amount.round();
     final digits = rounded.toString();
@@ -103,6 +111,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
     return buffer.toString();
   }
 
+  /// تصویرِ رسید را از گالری انتخاب می‌کند.
   Future<void> _pickReceipt() async {
     try {
       final picked = await ImagePicker().pickImage(
@@ -125,6 +134,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
     }
   }
 
+  /// رسید را (multipart) برای سفارش می‌فرستد.
   Future<void> _submitReceipt() async {
     if (_receiptBytes == null) {
       setState(() => _errorMessage = 'ابتدا تصویر رسید را انتخاب کنید.');
@@ -174,6 +184,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
     }
   }
 
+  /// شمارهٔ کارت را در کلیپ‌بورد کپی می‌کند.
   Future<void> _copyCardNumber() async {
     await Clipboard.setData(ClipboardData(text: widget.account.cardNumber));
     if (!mounted) return;
@@ -188,6 +199,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
       );
   }
 
+  /// دیالوگِ کارت، مبلغ و رسید.
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.sizeOf(context).width < 600;
@@ -464,6 +476,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
   }
 }
 
+/// سطرِ «برچسب: مقدار» با دکمهٔ کپی.
 class _FieldRow extends StatelessWidget {
   const _FieldRow({
     required this.label,
@@ -477,6 +490,7 @@ class _FieldRow extends StatelessWidget {
   final bool bold;
   final VoidCallback? onCopy;
 
+  /// سطرِ برچسب، مقدار و کپی.
   @override
   Widget build(BuildContext context) {
     return Row(

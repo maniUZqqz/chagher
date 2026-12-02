@@ -1,11 +1,15 @@
+"""پیکربندیِ اپِ app: بررسی‌های زمانِ راه‌اندازی (فونت PDF، پوشهٔ خصوصی، درگاهِ تستی) و تنظیمِ SQLite (WAL و مهلتِ قفل) برای هر اتصالِ تازه."""
+
 from django.apps import AppConfig
 
 
 class AppConfig(AppConfig):
+    """پیکربندیِ اپِ app (نامِ پیش‌فرضِ فیلدِ خودکار BigAutoField)."""
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'app'
 
     def ready(self):
+        """هنگامِ بالا آمدنِ جنگو: فایلِ checks را import می‌کند (تا بررسی‌ها ثبت شوند) و تنظیمِ SQLite را به سیگنالِ اتصال وصل می‌کند."""
         # ثبت بررسی‌های زمان راه‌اندازی (فونت PDF، فضای خصوصی، درگاه تستی)
         from . import checks  # noqa: F401
 
@@ -23,6 +27,7 @@ from django.dispatch import receiver  # noqa: E402
 
 @receiver(connection_created)
 def _tune_sqlite(sender, connection, **kwargs):
+    """برای هر اتصالِ تازهٔ SQLite حالتِ WAL و مهلتِ قفل را می‌گذارد تا زیرِ هم‌زمانی «database is locked» نشود؛ خطا فقط لاگ می‌شود."""
     if connection.vendor != 'sqlite':
         return
     try:

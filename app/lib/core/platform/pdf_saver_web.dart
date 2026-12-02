@@ -1,3 +1,5 @@
+// دانلودِ PDF در مرورگر (Blob + لینکِ دانلود). فقط در بیلدِ وب کامپایل می‌شود (انتخاب در pdf_saver.dart).
+
 import 'dart:html' as html;
 import 'dart:typed_data';
 
@@ -20,6 +22,7 @@ Future<void> savePdfBatch(List<(Uint8List, String)> files) async {
   }
 }
 
+/// بایت‌های PDF را با Blob و لینکِ نامرئی در مرورگر دانلود می‌کند.
 void _download(Uint8List bytes, String filename) {
   final blob = html.Blob([bytes], 'application/pdf');
   final url = html.Url.createObjectUrl(blob);

@@ -18,11 +18,13 @@ _DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890
 
 
 def _div(a, b):
+    """تقسیمِ صحیح با گردکردن به سمتِ صفر (نه منفی‌بی‌نهایت)."""
     q = abs(a) // abs(b)
     return q if (a < 0) == (b < 0) else -q
 
 
 def _mod(a, b):
+    """باقیماندهٔ هماهنگ با _div."""
     return a - _div(a, b) * b
 
 
@@ -55,10 +57,12 @@ def _jal_cal(jy):
 
 
 def is_leap(jy):
+    """آیا سالِ جلالیِ jy کبیسه است؟"""
     return _jal_cal(jy)[0] == 0
 
 
 def month_length(jy, jm):
+    """تعدادِ روزهای ماهِ jm از سالِ jy (۳۱ / ۳۰ / ۲۹ یا ۳۰)."""
     if jm <= 6:
         return 31
     if jm <= 11:
@@ -67,6 +71,7 @@ def month_length(jy, jm):
 
 
 def to_gregorian(jy, jm, jd):
+    """تاریخِ جلالی (jy, jm, jd) را به datetime.date میلادی تبدیل می‌کند؛ نامعتبر ⇒ ValueError."""
     if not (1 <= jm <= 12) or not (1 <= jd <= month_length(jy, jm)):
         raise ValueError('تاریخِ جلالیِ نامعتبر: %s/%s/%s' % (jy, jm, jd))
     _, gy, march = _jal_cal(jy)
@@ -107,6 +112,7 @@ def fmt(d, empty='—'):
 
 
 def fmt_datetime(dt, empty='—'):
+    """تاریخ‌وساعت را به متنِ جلالی و ساعتِ تهران درمی‌آورد؛ خالی ⇒ empty."""
     if not dt:
         return empty
     from django.utils import timezone
@@ -116,6 +122,7 @@ def fmt_datetime(dt, empty='—'):
 
 
 def month_title(jy, jm):
+    """عنوانِ «نامِ ماه + سال»."""
     return '%s %d' % (MONTHS[jm - 1], jy)
 
 
@@ -141,8 +148,10 @@ def month_bounds(d):
 
 
 def year_bounds(jy):
+    """(اولین روز، آخرین روزِ) سالِ جلالیِ jy را به میلادی برمی‌گرداند."""
     return to_gregorian(jy, 1, 1), to_gregorian(jy, 12, month_length(jy, 12))
 
 
 def to_ascii_digits(text):
+    """ارقامِ فارسی/عربی را به لاتین تبدیل می‌کند (برای اعتبارسنجیِ ورودی)."""
     return str(text or '').translate(_DIGITS)

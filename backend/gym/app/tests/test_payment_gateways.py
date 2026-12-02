@@ -10,6 +10,7 @@ from app.payment_gateway import IDPayGateway, NextPayGateway, ZarinpalGateway, _
 
 
 def config(gateway_type, **kwargs):
+    """یک PaymentGatewayConfig آزمایشی از نوعِ gateway_type می‌سازد."""
     defaults = {
         'gateway_type': gateway_type,
         'merchant_id': 'MERCHANT-TEST',
@@ -25,17 +26,21 @@ class ErrorMessageTests(TestCase):
     """زرین‌پال errors را گاهی dict و گاهی list برمی‌گرداند"""
 
     def test_dict_shape(self):
+        """پیامِ خطا از ساختارِ dict خوانده می‌شود."""
         self.assertEqual(_error_message({'message': 'مبلغ نامعتبر'}), 'مبلغ نامعتبر')
 
     def test_list_shape(self):
+        """پیامِ خطا از ساختارِ list خوانده می‌شود."""
         self.assertEqual(_error_message([{'message': 'مرچنت نامعتبر'}]), 'مرچنت نامعتبر')
 
     def test_empty_falls_back_to_default(self):
+        """خالی ⇒ پیامِ پیش‌فرض."""
         self.assertEqual(_error_message(None, 'تراکنش ناموفق'), 'تراکنش ناموفق')
         self.assertEqual(_error_message([], 'تراکنش ناموفق'), 'تراکنش ناموفق')
 
 
 class ZarinpalErrorReportingTests(TestCase):
+    """آزمونِ گزارشِ خطای زرین‌پال."""
     def test_list_errors_reported_not_swallowed_as_connection_error(self):
         """قبلاً errorهای list باعث AttributeError و پیام گمراه‌کننده اتصال می‌شد"""
         gateway = ZarinpalGateway(config('zarinpal'))
@@ -53,11 +58,13 @@ class OrderIdRequirementTests(TestCase):
     """آیدی‌پی/نکست‌پی بدون شماره سفارش کار نمی‌کنند"""
 
     def test_idpay_create_requires_order_id(self):
+        """ساختِ پرداختِ آیدی‌پی شناسهٔ سفارش می‌خواهد."""
         result = IDPayGateway(config('idpay')).create_payment(Decimal('1000'), 'تست')
         self.assertFalse(result['success'])
         self.assertIn('order_id', result['error'])
 
     def test_idpay_verify_sends_real_order_id(self):
+        """verify آیدی‌پی شناسهٔ واقعیِ سفارش را می‌فرستد."""
         gateway = IDPayGateway(config('idpay'))
         with patch('app.payment_gateway.requests.post') as post:
             post.return_value.status_code = 200
@@ -69,16 +76,19 @@ class OrderIdRequirementTests(TestCase):
         self.assertEqual(post.call_args.kwargs['json']['id'], 'IDPAY-ID')
 
     def test_idpay_verify_without_order_id_fails_clearly(self):
+        """بدونِ شناسه verify شفاف شکست می‌خورد."""
         result = IDPayGateway(config('idpay')).verify_payment('IDPAY-ID', amount=Decimal('1000'))
         self.assertFalse(result['success'])
         self.assertIn('order_id', result['error'])
 
     def test_nextpay_create_requires_order_id(self):
+        """نکست‌پی شناسهٔ سفارش می‌خواهد."""
         result = NextPayGateway(config('nextpay')).create_payment(Decimal('1000'), 'تست')
         self.assertFalse(result['success'])
         self.assertIn('order_id', result['error'])
 
     def test_nextpay_create_sends_order_id_from_metadata(self):
+        """شناسهٔ سفارش از metadata فرستاده می‌شود."""
         gateway = NextPayGateway(config('nextpay'))
         with patch('app.payment_gateway.requests.post') as post:
             post.return_value.json.return_value = {'code': -1, 'trans_id': 'T1'}

@@ -47,6 +47,7 @@ def shrink(image_bytes):
 
 
 def _steps_text(exercise):
+    """مراحلِ اجرای حرکت را به متنِ شماره‌دار برای پرامپت درمی‌آورد («ندارد» اگر نبود)."""
     steps = exercise.steps_fa or []
     if isinstance(steps, list) and steps:
         return '\n'.join('%d) %s' % (i, s) for i, s in enumerate(steps, 1))
@@ -54,6 +55,7 @@ def _steps_text(exercise):
 
 
 def _prompt(exercise):
+    """پرامپتِ فارسیِ بررسیِ فرم: از مدلِ بینایی می‌خواهد حرکتِ ورزشکار را در عکس نقد کند و خروجی را JSON بدهد."""
     return (
         'تو مربیِ باتجربهٔ بدن‌سازی هستی و این عکس، یک فریم از دوربینِ گوشیِ ورزشکار '
         'است که همین حالا دارد این حرکت را انجام می‌دهد.\n\n'
@@ -90,6 +92,7 @@ def _prompt(exercise):
 
 
 def _parse(text):
+    """پاسخِ مدل را (حتی داخلِ ```json) به dict تبدیل می‌کند؛ ناخوانا ⇒ None."""
     if not text:
         return None
     raw = re.sub(r'^```(?:json)?|```$', '', text.strip(), flags=re.MULTILINE).strip()

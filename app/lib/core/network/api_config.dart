@@ -1,5 +1,8 @@
+// آدرسِ پایهٔ سرور (production یا محلی) و تبدیلِ endpoint/مسیرِ رسانه به آدرسِ کامل. تنها جایی که آدرسِ سرور در آن نوشته می‌شود؛ مسیرها در server_endpoints.dart.
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+/// آدرسِ پایهٔ سرور (production یا محلی) و ساختِ Uri برای هر endpoint و آدرسِ رسانه.
 class ApiConfig {
   ApiConfig._();
 
@@ -39,6 +42,7 @@ class ApiConfig {
   /// «ناموفق» گزارش می‌شد و مربی توکنش را سوخته می‌دید.
   static const Duration programGenerationTimeout = Duration(minutes: 3);
 
+  /// آدرسِ کاملِ endpoint (اسلش و https را مرتب می‌کند) به‌صورتِ Uri.
   static Uri uri(String endpoint) {
     if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
       return Uri.parse(endpoint);
@@ -53,6 +57,7 @@ class ApiConfig {
     return Uri.parse('$base$path');
   }
 
+  /// مسیرِ نسبیِ فایلِ رسانه (عکس/GIF) را به آدرسِ کاملِ سرور تبدیل می‌کند.
   static String resolveMediaUrl(String path) {
     if (path.isEmpty) return path;
     final apiUri = Uri.parse(apiBaseUrl);

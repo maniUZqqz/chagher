@@ -1,3 +1,5 @@
+// صفحهٔ «ساختِ برنامهٔ جدید با هوش مصنوعی» (NewProgram): پرسشنامهٔ سه‌مرحله‌ای و کارت‌های نتیجهٔ PDF. فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 
 import '../colors.dart';
@@ -7,12 +9,15 @@ import '../core/platform/pdf_saver.dart';
 import '../responsive.dart';
 import '../rigester-login/token_manegment.dart';
 
+/// تاریخِ امروز به‌صورتِ «سال/ماه/روز».
 String _formatToday() {
   final now = DateTime.now();
   return '${now.year}/${now.month.toString().padLeft(2, '0')}/${now.day.toString().padLeft(2, '0')}';
 }
 
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -25,6 +30,7 @@ extension SafeSnackBar on BuildContext {
   }
 }
 
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -45,13 +51,16 @@ String _getPdfPath(int programId, String kind) {
   }
 }
 
+/// صفحهٔ «ساختِ برنامهٔ جدید با هوش مصنوعی» به‌صورتِ پرسشنامهٔ سه‌مرحله‌ای؛ نتیجه کارت‌های PDF (ورزشی/غذایی) با ویرایش بر پایهٔ بازخورد است.
 class NewProgram extends StatefulWidget {
   const NewProgram({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<NewProgram> createState() => _NewProgramState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ NewProgram: داده‌ها، رویدادها و ساختِ صفحه.
 class _NewProgramState extends State<NewProgram>
     with TickerProviderStateMixin {
   final TextEditingController _nameController = TextEditingController();
@@ -112,6 +121,7 @@ class _NewProgramState extends State<NewProgram>
   final AuthTokenService _authTokenService = AuthTokenService();
   final ApiService _apiService = ApiService();
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _nameController.dispose();
@@ -126,18 +136,21 @@ class _NewProgramState extends State<NewProgram>
     super.dispose();
   }
 
+  /// جنسیت را بینِ مرد/زن عوض می‌کند.
   void _toggleGender() {
     setState(() {
       _gender = _gender == 'مرد' ? 'زن' : 'مرد';
     });
   }
 
+  /// تعدادِ روزهای تمرین را به‌اندازهٔ delta در بازهٔ مجاز تغییر می‌دهد.
   void _changeDays(int delta) {
     setState(() {
       _days = (_days + delta).clamp(1, 6);
     });
   }
 
+  /// فیلدهای عددیِ صفحهٔ اول (سن، قد، وزن) را می‌سنجد.
   bool _validatePageOne() {
     setState(() {
       _nameError = _nameController.text.trim().isEmpty;
@@ -150,6 +163,7 @@ class _NewProgramState extends State<NewProgram>
     return !_nameError && !_weightError && !_heightError && !_checkboxError;
   }
 
+  /// مرحلهٔ بعد؛ در مرحلهٔ آخر برنامه را ثبت می‌کند.
   void _onNextPressed() {
     if (_currentPage == 0) {
       if (!_validatePageOne()) return;
@@ -164,11 +178,13 @@ class _NewProgramState extends State<NewProgram>
     setState(() => _currentPage++);
   }
 
+  /// مرحلهٔ قبل.
   void _onPrevPressed() {
     if (_currentPage == 0) return;
     setState(() => _currentPage--);
   }
 
+  /// فرم را به حالتِ اولیه برمی‌گرداند (برنامهٔ تازه).
   void _resetForm() {
     setState(() {
       _currentPage = 0;
@@ -192,6 +208,7 @@ class _NewProgramState extends State<NewProgram>
     });
   }
 
+  /// درخواستِ ساختِ برنامه را (نوع، روزها، مشخصات) به سرور می‌فرستد و نتیجه (شناسه‌های برنامه) را نگه می‌دارد؛ نبودِ ورود/خطا ⇒ پیام.
   Future<void> _submitProgram() async {
     setState(() {
       _setSubmitting(true);
@@ -293,6 +310,7 @@ class _NewProgramState extends State<NewProgram>
     }
   }
 
+  /// مشخصاتِ کارت‌های نتیجه (هر دو / ورزشی / غذایی) بر پایهٔ نوعِ برنامه.
   List<_ResultCardSpec> _resultCardSpecs() {
     final id = _programId;
     if (id == null) return const [];
@@ -316,6 +334,7 @@ class _NewProgramState extends State<NewProgram>
     ];
   }
 
+  /// چیدمانِ مناسبِ نوعِ دستگاه (دسکتاپ/تبلت/موبایل).
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -331,6 +350,7 @@ class _NewProgramState extends State<NewProgram>
     return _buildTabletLayout(sizes);
   }
 
+  /// محتوای مرحلهٔ جاری (دسکتاپ).
   Widget _buildPageContent() {
     switch (_currentPage) {
       case 0:
@@ -344,6 +364,7 @@ class _NewProgramState extends State<NewProgram>
     }
   }
 
+  /// نشانگرِ «n/۳» مرحله.
   Widget _pageIndicator() {
     return Align(
       alignment: Alignment.centerRight,
@@ -361,6 +382,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۱: مشخصاتِ ورزشکار (نام، سن، قد، وزن، جنسیت، روزهای تمرین، نوعِ برنامه).
   Widget _buildPageOne() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -436,6 +458,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۲: سطح و هدفِ تمرین و گزینه‌های اختیاری.
   Widget _buildPageTwo() {
     const options = ['کم', 'متوسط', 'زیاد'];
     return Column(
@@ -490,6 +513,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۳: حساسیت غذایی و توضیحاتِ تکمیلی.
   Widget _buildPageThree() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -509,6 +533,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// صفحهٔ انتظارِ «در حال ساختِ برنامهٔ اختصاصی».
   Widget _buildLoadingContent({
     double titleFontSize = 20,
     double subtitleFontSize = 14,
@@ -567,6 +592,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// نمای پایان: «برنامه با موفقیت ساخته شد» و کارت‌های PDF (دسکتاپ).
   Widget _buildCompletedView() {
     final specs = _resultCardSpecs();
     return Center(
@@ -637,6 +663,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// چیدمانِ کاملِ دسکتاپ.
   Widget _buildDesktop() {
     final bool isFirstPage = _currentPage == 0;
     final bool isLastPage = _currentPage == _totalPages - 1;
@@ -810,6 +837,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// نشانگرِ مرحله (نسخهٔ واکنش‌گرا).
   Widget _pageIndicatorR(double fontSize) {
     return Align(
       alignment: Alignment.centerRight,
@@ -827,6 +855,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۱ (واکنش‌گرا).
   Widget _buildPageOneR(_ResponsiveSizes sizes) {
     final nameField = _FormTextField(
       controller: _nameController,
@@ -910,6 +939,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۲ (واکنش‌گرا).
   Widget _buildPageTwoR(_ResponsiveSizes sizes) {
     const options = ['کم', 'متوسط', 'زیاد'];
 
@@ -989,6 +1019,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// مرحلهٔ ۳ (واکنش‌گرا).
   Widget _buildPageThreeR(_ResponsiveSizes sizes) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1008,6 +1039,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// محتوای مرحلهٔ جاری (واکنش‌گرا).
   Widget _buildPageContentR(_ResponsiveSizes sizes) {
     switch (_currentPage) {
       case 0:
@@ -1021,6 +1053,7 @@ class _NewProgramState extends State<NewProgram>
     }
   }
 
+  /// دکمه‌های قبلی/بعدی/تأیید با حالتِ انتظار.
   Widget _buildNavButtonsR(
       _ResponsiveSizes sizes,
       bool isFirstPage,
@@ -1119,6 +1152,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// کارتِ پرسشنامه: انتظار یا محتوای مرحله + دکمه‌ها.
   Widget _questionCard(_ResponsiveSizes sizes) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: sizes.cardHorizontalPadding),
@@ -1140,6 +1174,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// نمای پایانِ واکنش‌گرا.
   Widget _buildCompletedViewR(_ResponsiveSizes sizes) {
     final specs = _resultCardSpecs();
     return Column(
@@ -1209,6 +1244,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// چیدمانِ تبلت.
   Widget _buildTabletLayout(_ResponsiveSizes sizes) {
     final bool isFirstPage = _currentPage == 0;
     final bool isLastPage = _currentPage == _totalPages - 1;
@@ -1272,6 +1308,7 @@ class _NewProgramState extends State<NewProgram>
     );
   }
 
+  /// چیدمانِ موبایل.
   Widget _buildMobileLayout(_ResponsiveSizes sizes) {
     final bool isFirstPage = _currentPage == 0;
     final bool isLastPage = _currentPage == _totalPages - 1;
@@ -1365,6 +1402,7 @@ class _NewProgramState extends State<NewProgram>
   }
 }
 
+/// مشخصاتِ یک کارتِ نتیجه (عنوان، نوع، رنگ).
 class _ResultCardSpec {
   const _ResultCardSpec({
     required this.title,
@@ -1379,6 +1417,7 @@ class _ResultCardSpec {
   final String userName;
 }
 
+/// ردیفِ کارت‌های نتیجه (PDF) با تاریخِ امروز.
 class _CompletedResultsRow extends StatelessWidget {
   const _CompletedResultsRow({
     required this.cards,
@@ -1392,6 +1431,7 @@ class _CompletedResultsRow extends StatelessWidget {
   final bool stacked;
   final double spacing;
 
+  /// کارت‌ها را کنارِ هم/زیرِ هم می‌چیند.
   @override
   Widget build(BuildContext context) {
     if (cards.isEmpty) {
@@ -1434,6 +1474,7 @@ class _CompletedResultsRow extends StatelessWidget {
   }
 }
 
+/// اندازه‌های واکنش‌گرای صفحه.
 class _ResponsiveSizes {
   const _ResponsiveSizes({
     required this.outerMargin,
@@ -1487,6 +1528,7 @@ class _ResponsiveSizes {
   final double checkboxRowGap;
   final bool compactCheckbox;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _ResponsiveSizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.tablet:
@@ -1574,6 +1616,7 @@ class _ResponsiveSizes {
   }
 }
 
+/// فیلدِ متنیِ اجباریِ فرم.
 class _FormTextField extends StatelessWidget {
   const _FormTextField({
     required this.controller,
@@ -1587,6 +1630,7 @@ class _FormTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final bool hasError;
 
+  /// TextField با حاشیهٔ گرد.
   @override
   Widget build(BuildContext context) {
     final OutlineInputBorder normalBorder = OutlineInputBorder(
@@ -1621,6 +1665,7 @@ class _FormTextField extends StatelessWidget {
   }
 }
 
+/// فیلدِ متنیِ اختیاریِ چندخطی.
 class _OptionalTextField extends StatelessWidget {
   const _OptionalTextField({
     required this.controller,
@@ -1634,6 +1679,7 @@ class _OptionalTextField extends StatelessWidget {
   final int maxLines;
   final TextInputType? keyboardType;
 
+  /// TextField چندخطی با راهنما.
   @override
   Widget build(BuildContext context) {
     final OutlineInputBorder border = OutlineInputBorder(
@@ -1665,12 +1711,14 @@ class _OptionalTextField extends StatelessWidget {
   }
 }
 
+/// دکمهٔ انتخابیِ چیپ‌مانند (مرد/زن…).
 class _ChipButton extends StatelessWidget {
   const _ChipButton({required this.text, required this.onTap});
 
   final String text;
   final VoidCallback onTap;
 
+  /// چیپِ انتخاب‌شده/نشده.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -1693,12 +1741,14 @@ class _ChipButton extends StatelessWidget {
   }
 }
 
+/// شمارندهٔ + و − روزهای تمرین.
 class _DaysStepper extends StatelessWidget {
   const _DaysStepper({required this.days, required this.onChange});
 
   final int days;
   final ValueChanged<int> onChange;
 
+  /// شمارنده با دکمه‌ها.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1735,6 +1785,7 @@ class _DaysStepper extends StatelessWidget {
   }
 }
 
+/// گزینهٔ چک‌باکسی (نوعِ برنامه: ورزشی/غذایی).
 class _CheckboxOption extends StatelessWidget {
   const _CheckboxOption({
     required this.label,
@@ -1750,6 +1801,7 @@ class _CheckboxOption extends StatelessWidget {
   final bool hasError;
   final bool compact;
 
+  /// چک‌باکس با برچسب.
   @override
   Widget build(BuildContext context) {
     final double checkboxScale = compact ? 1.0 : 1.3;
@@ -1798,6 +1850,7 @@ class _CheckboxOption extends StatelessWidget {
   }
 }
 
+/// گزینهٔ انتخابِ سطح (کم/متوسط/زیاد).
 class _TrainingOption extends StatelessWidget {
   const _TrainingOption({
     required this.label,
@@ -1809,6 +1862,7 @@ class _TrainingOption extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// کارتِ گزینه.
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -1839,6 +1893,7 @@ class _TrainingOption extends StatelessWidget {
   }
 }
 
+/// کارتِ یک برنامهٔ ساخته‌شده: دانلودِ PDF و باز کردنِ پنلِ ویرایش با بازخورد.
 class _ResultCard extends StatefulWidget {
   const _ResultCard({
     required this.title,
@@ -1858,10 +1913,12 @@ class _ResultCard extends StatefulWidget {
   final int programId;
   final String pdfKind;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_ResultCard> createState() => _ResultCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _ResultCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _ResultCardState extends State<_ResultCard>
     with SingleTickerProviderStateMixin {
   bool _isDownloading = false;
@@ -1889,6 +1946,7 @@ class _ResultCardState extends State<_ResultCard>
     CurvedAnimation(parent: _arrivalController, curve: Curves.elasticOut),
   );
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _editFeedbackController.dispose();
@@ -1897,6 +1955,7 @@ class _ResultCardState extends State<_ResultCard>
     super.dispose();
   }
 
+  /// PDFِ برنامه را می‌گیرد و ذخیره/باز می‌کند (نبودِ ورود: پیام).
   Future<void> _downloadPdf() async {
     if (_isDownloading) return;
     setState(() => _isDownloading = true);
@@ -2013,6 +2072,7 @@ class _ResultCardState extends State<_ResultCard>
     }
   }
 
+  /// کارت با انیمیشنِ ورود.
   Widget _buildAnimatedCard(BuildContext context) {
     return AnimatedBuilder(
       animation: _arrivalController,
@@ -2041,6 +2101,7 @@ class _ResultCardState extends State<_ResultCard>
     );
   }
 
+  /// محتوای کارت: نام، نشانِ «آماده/ویرایش‌شده» و دکمه‌ها.
   Widget _buildCardContent(BuildContext context) {
     return Container(
       width: widget.width,
@@ -2227,6 +2288,7 @@ class _ResultCardState extends State<_ResultCard>
     );
   }
 
+  /// کارت و (در صورتِ باز بودن) پنلِ ویرایش.
   @override
   Widget build(BuildContext context) {
     // فقط بر اساس عرض واقعی صفحه تصمیم می‌گیریم (نه Constraints بالادستی)
@@ -2295,6 +2357,7 @@ class _EditProgramPanel extends StatelessWidget {
   final VoidCallback onSubmit;
   final bool expandToFillHeight;
 
+  /// پنلِ نوشتنِ بازخورد برای ویرایشِ برنامه با AI.
   @override
   Widget build(BuildContext context) {
     final textFieldBox = Container(

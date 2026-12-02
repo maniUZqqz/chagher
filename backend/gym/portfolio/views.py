@@ -39,20 +39,24 @@ ORG = {'@type': 'Organization', 'name': 'چغر', 'url': 'https://chagher.ir/'}
 
 # ─────────────────────────── ابزارها ───────────────────────────
 def _can_preview(request):
+    """فقط staff واردشده می‌تواند موردِ «منتشرنشده» را ببیند."""
     user = getattr(request, 'user', None)
     return bool(user and user.is_authenticated and user.is_staff)
 
 
 def _canonical(request, path):
+    """آدرسِ کاملِ https برای canonical/اشتراک‌گذاری با میزبانِ B2B یا میزبانِ درخواست."""
     host = getattr(request, 'b2b_host', '') or request.get_host()
     return 'https://%s%s' % (host, path)
 
 
 def _abs(request, url):
+    """آدرسِ مطلق از آدرسِ نسبی (خالی ⇒ خالی)."""
     return request.build_absolute_uri(url) if url else ''
 
 
 def _jsonld(*items):
+    """دادهٔ JSON-LD را برای تزریقِ امن در <script> (escape کردنِ < > &) به متن برمی‌گرداند."""
     out = []
     for data in items:
         text = json.dumps(data, ensure_ascii=False)
@@ -63,6 +67,7 @@ def _jsonld(*items):
 
 
 def _breadcrumb(request, items):
+    """JSON-LD نوعِ BreadcrumbList برای نانوایی مسیرِ صفحه."""
     return {'@context': 'https://schema.org', '@type': 'BreadcrumbList',
             'itemListElement': [dict({'@type': 'ListItem', 'position': i, 'name': name},
                                      **({'item': _canonical(request, url)} if url else {}))
@@ -70,16 +75,19 @@ def _breadcrumb(request, items):
 
 
 def _published_credits():
+    """Prefetch برای نقش‌های پروژه فقط از اعضای منتشرشده."""
     return Prefetch('credits', queryset=ProjectMember.objects.filter(member__is_published=True)
                     .select_related('member'))
 
 
 def _project_qs():
+    """کوئریِ پروژه‌های منتشرشده با دسته و اعضا."""
     return (PortfolioProject.objects.filter(is_published=True)
             .select_related('category').prefetch_related(_published_credits()))
 
 
 def _member_qs(request):
+    """کوئریِ اعضا با بخش‌های منتشرشدهٔ رزومه؛ staff پیش‌نویس‌ها را هم می‌بیند."""
     qs = TeamMember.objects.prefetch_related(*[
         Prefetch('%s_set' % M._meta.model_name, queryset=M.objects.filter(is_published=True))
         for M in SECTION_MODELS])
@@ -87,6 +95,7 @@ def _member_qs(request):
 
 
 def _socials(member):
+    """لینک‌های اجتماعی/تماسِ عضو (فیلدهای ثابت + SocialLink) را به لیستِ یکتا برای قالب تبدیل می‌کند."""
     links, seen = [], set()
     if member.linkedin:
         links.append({'url': member.linkedin, 'icon': 'linkedin', 'title': 'لینکدین',
@@ -107,6 +116,7 @@ def _short(url):
 
 
 def _contact(member):
+    """ردیف‌های تماسِ نمایشیِ عضو (ایمیل/تلفن/شهر…) طبقِ گزینه‌های نمایش."""
     rows = []
     if member.show_email and member.email:
         rows.append({'icon': 'envelope', 'label': 'ایمیل', 'value': member.email,
@@ -121,6 +131,7 @@ def _contact(member):
 
 
 def _skill_groups(member):
+    """مهارت‌ها را به‌ترتیب گروه‌بندی می‌کند (بی‌گروه‌ها آخر)."""
     groups = OrderedDict()
     for s in member.skill_set.all():
         groups.setdefault((s.group or '').strip(), []).append(s)
@@ -130,6 +141,7 @@ def _skill_groups(member):
 
 
 def _credits_of(member):
+    """پروژه‌های منتشرشدهٔ عضو؛ ویژه‌ها اول."""
     return list(ProjectMember.objects.filter(member=member, project__is_published=True)
                 .select_related('project', 'project__category')
                 .order_by('-project__is_featured', 'project__order', '-project__year',
@@ -137,6 +149,7 @@ def _credits_of(member):
 
 
 def _resume_context(request, member):
+    """همهٔ دادهٔ صفحهٔ رزومه (پروژه‌های ویژه، تماس، مهارت‌ها…) را در یک dict می‌سازد."""
     credits = _credits_of(member)
     featured = [c for c in credits if c.project.is_featured][:6] or credits[:3]
     ctx = {
@@ -159,6 +172,7 @@ def _resume_context(request, member):
 
 
 def _person_ld(request, member, ctx, url):
+    """JSON-LD نوعِ Person برای SEO صفحهٔ رزومه."""
     data = {'@context': 'https://schema.org', '@type': 'Person', 'name': member.name,
             'jobTitle': member.display_headline, 'url': url, 'memberOf': ORG}
     desc = (member.bio or member.summary or '').strip()
@@ -197,6 +211,7 @@ def _person_ld(request, member, ctx, url):
 
 # ─────────────────────────── صفحه‌ها ───────────────────────────
 def team_list(request):
+    """صفحهٔ /team/: فهرستِ اعضای منتشرشده با تعدادِ پروژه + SEO."""
     members = list(TeamMember.objects.filter(is_published=True).annotate(
         project_count=Count('project_credits', filter=Q(project_credits__project__is_published=True),
                             distinct=True)))
@@ -213,6 +228,7 @@ def team_list(request):
 
 
 def member_detail(request, slug):
+    """صفحهٔ رزومهٔ یک عضو (/team/<نامک>/)."""
     member = get_object_or_404(_member_qs(request), slug=slug)
     ctx = _resume_context(request, member)
     url = _canonical(request, member.get_absolute_url())
@@ -232,6 +248,7 @@ def member_detail(request, slug):
 
 
 def _data_uri(path):
+    """فایلِ تصویر را به data: URI تبدیل می‌کند (برای جاسازی در PDF)؛ خالی/خطا ⇒ ''."""
     if not path:
         return ''
     try:
@@ -279,6 +296,7 @@ def _render_pdf(member, html):
 
 
 def member_pdf(request, slug):
+    """رزومهٔ عضو را PDF می‌کند (یا اگر cv_file بارگذاری شده به آن هدایت می‌کند)."""
     member = get_object_or_404(_member_qs(request), slug=slug)
     if member.cv_file:
         return redirect(member.cv_file.url)
@@ -298,11 +316,13 @@ def member_pdf(request, slug):
 
 
 def _categories_for(qs_filter):
+    """دسته‌های دارای پروژه (با تعداد) برای فیلترِ نمونه‌کار."""
     return list(PortfolioCategory.objects.filter(**qs_filter)
                 .annotate(n=Count('projects', distinct=True)).filter(n__gt=0).order_by('order', 'name'))
 
 
 def portfolio_list(request, slug=None):
+    """صفحهٔ /portfolio/ (و نمونه‌کارِ یک عضو): فهرستِ پروژه‌ها با فیلترِ دسته."""
     member = None
     projects = _project_qs()
     cat_filter = {'projects__is_published': True}
@@ -339,6 +359,7 @@ def portfolio_list(request, slug=None):
 
 
 def project_detail(request, slug):
+    """صفحهٔ یک پروژه با گالری، اعضا و پروژه‌های مرتبط."""
     qs = (PortfolioProject.objects.select_related('category')
           .prefetch_related('images', _published_credits()))
     if not _can_preview(request):

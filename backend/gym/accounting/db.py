@@ -58,6 +58,7 @@ BEGIN SELECT RAISE(ABORT, 'accounting: lines of a posted entry cannot be deleted
 
 
 def ensure_triggers(connection):
+    """روی SQLite تریگرهای محافظ (جلوگیری از تغییرِ سند/ردیفِ قطعی) را می‌سازد؛ تعدادِ ساخته‌شده را برمی‌گرداند."""
     if connection.vendor != 'sqlite':
         return 0
     tables = set(connection.introspection.table_names())
@@ -70,6 +71,7 @@ def ensure_triggers(connection):
 
 
 def drop_triggers(connection):
+    """تریگرهای محافظ را پاک می‌کند (برای migration/آزمون)."""
     if connection.vendor != 'sqlite':
         return
     with connection.cursor() as cur:

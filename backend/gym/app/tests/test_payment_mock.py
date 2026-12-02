@@ -30,12 +30,15 @@ class MockGatewayUnitTests(BaseAPITestCase):
     """رفتار خود کلاس MockGateway"""
 
     def setUp(self):
+        """درگاهِ mock را می‌سازد."""
         self.gateway = MockGateway(create_mock_config())
 
     def test_factory_returns_mock_gateway(self):
+        """کارخانه درگاهِ mock را برمی‌گرداند."""
         self.assertIsInstance(PaymentGateway.get_active_gateway(), MockGateway)
 
     def test_create_payment_returns_local_simulator_url(self):
+        """ساختِ پرداخت آدرسِ شبیه‌ساز می‌دهد."""
         result = self.gateway.create_payment(Decimal('200000'), 'تست')
         self.assertTrue(result['success'])
         self.assertTrue(result['authority'].startswith('MOCK-'))
@@ -43,11 +46,13 @@ class MockGatewayUnitTests(BaseAPITestCase):
         self.assertIn(result['authority'], result['payment_url'])
 
     def test_verify_accepts_own_authority_only(self):
+        """verify فقط Authority ِ خودش را می‌پذیرد."""
         own = self.gateway.create_payment(Decimal('1000'), 'تست')['authority']
         self.assertTrue(self.gateway.verify_payment(own, amount=Decimal('1000'))['success'])
         self.assertFalse(self.gateway.verify_payment('AUTH-FROM-ELSEWHERE')['success'])
 
     def test_create_payment_needs_callback_url(self):
+        """بدونِ callback_url خطا."""
         gateway = MockGateway(create_mock_config(callback_url='', is_active=False))
         self.assertFalse(gateway.create_payment(Decimal('1000'), 'تست')['success'])
 
@@ -63,6 +68,7 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
     """فلوی کاملی که کاربر در محیط تست طی می‌کند"""
 
     def setUp(self):
+        """کاربر و درگاهِ mock را آماده می‌کند."""
         create_mock_config()
         self.user = create_user(phone='09121234567')
         TokenPackage.objects.create(
@@ -71,11 +77,13 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
         self.auth(self.user)
 
     def _purchase(self, token_amount=100):
+        """یک خریدِ توکن می‌سازد (۲۰۱)."""
         response = self.client.post('/api/purchase-token/', {'token_amount': token_amount})
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         return response
 
     def test_successful_test_payment_credits_tokens(self):
+        """پرداختِ تستیِ موفق توکن را اضافه می‌کند."""
         response = self._purchase()
         purchase_id = response.data['purchase_id']
         self.assertIn('/api/mock-payment/', response.data['payment_url'])
@@ -99,6 +107,7 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
         self.assertTrue(purchase.payment_ref_id.startswith('MOCKREF'))
 
     def test_cancelled_test_payment_does_not_credit(self):
+        """انصراف توکن نمی‌دهد."""
         purchase_id = self._purchase().data['purchase_id']
         authority = TokenPurchase.objects.get(pk=purchase_id).payment_authority
 
@@ -110,6 +119,7 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
         self.assertEqual(TokenPurchase.objects.get(pk=purchase_id).status, 'failed')
 
     def test_repeated_callback_credits_once(self):
+        """کالبکِ تکراری فقط یک بار شارژ می‌کند."""
         purchase_id = self._purchase().data['purchase_id']
         authority = TokenPurchase.objects.get(pk=purchase_id).payment_authority
 
@@ -138,6 +148,7 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
         self.assertEqual(api['Content-Type'].split(';')[0], 'application/json')
 
     def test_browser_gets_html_page_for_failed_payment(self):
+        """مرورگر برای پرداختِ ناموفق صفحهٔ HTML می‌گیرد."""
         purchase_id = self._purchase().data['purchase_id']
         authority = TokenPurchase.objects.get(pk=purchase_id).payment_authority
 
@@ -150,6 +161,7 @@ class MockPaymentEndToEndTests(BaseAPITestCase):
         self.assertContains(response, 'پرداخت ناموفق بود یا لغو شد.', status_code=400)
 
     def test_simulator_page_rejects_unknown_authority(self):
+        """شبیه‌ساز Authority ِ ناشناخته را رد می‌کند."""
         self.assertEqual(
             self.client.get('/api/mock-payment/', {'Authority': 'MOCK-DOESNOTEXIST'}).status_code,
             status.HTTP_404_NOT_FOUND,
@@ -165,12 +177,14 @@ class MockSimulatorAvailabilityTests(BaseAPITestCase):
     """صفحه شبیه‌ساز فقط وقتی درگاه تستی فعال است در دسترس است"""
 
     def test_hidden_when_no_gateway_active(self):
+        """بدونِ درگاهِ فعال شبیه‌ساز ۴۰۴ است."""
         self.assertEqual(
             self.client.get('/api/mock-payment/', {'Authority': 'MOCK-ABC'}).status_code,
             status.HTTP_404_NOT_FOUND,
         )
 
     def test_hidden_when_real_gateway_active(self):
+        """با درگاهِ واقعیِ فعال شبیه‌ساز بسته است."""
         PaymentGatewayConfig.objects.create(
             gateway_type='zarinpal', merchant_id='xxxx', callback_url=CALLBACK, is_active=True
         )
@@ -181,6 +195,7 @@ class MockSimulatorAvailabilityTests(BaseAPITestCase):
 
     @override_settings(ALLOW_MOCK_PAYMENT_GATEWAY=False)
     def test_hidden_when_flag_is_off(self):
+        """با خاموش بودنِ ALLOW_MOCK_PAYMENT_GATEWAY بسته است."""
         create_mock_config()
         self.assertEqual(
             self.client.get('/api/mock-payment/', {'Authority': 'MOCK-ABC'}).status_code,

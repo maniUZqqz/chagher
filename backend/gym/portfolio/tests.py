@@ -29,18 +29,21 @@ TMP = tempfile.mkdtemp(prefix='pf-test-')
 
 
 def png(name='a.png', size=(900, 600), color=(18, 111, 133)):
+    """فایلِ تصویرِ PNG ساختگی (در حافظه) برای بارگذاری در آزمون‌ها."""
     buf = io.BytesIO()
     Image.new('RGB', size, color).save(buf, 'PNG')
     return SimpleUploadedFile(name, buf.getvalue(), content_type='image/png')
 
 
 def make_member(**kw):
+    """یک عضو تیمِ منتشرشده با نامِ یکتا می‌سازد."""
     data = dict(name='سارا رضایی', role='طراح محصول', email='sara@example.com')
     data.update(kw)
     return TeamMember.objects.create(**data)
 
 
 def fill_resume(m, n=1):
+    """همهٔ بخش‌های رزومه (سابقه، تحصیل، مهارت…) را برای عضو m با داده‌ٔ نمونه پر می‌کند."""
     for i in range(n):
         Experience.objects.create(member=m, role='نقش %d' % i, organisation='شرکت %d' % i, start_year=1400,
                                   start_month=1, is_current=(i == 0), description='- کارِ یک\n- کارِ دو')
@@ -54,6 +57,7 @@ def fill_resume(m, n=1):
 
 
 def make_project(title, members=(), role='توسعه‌دهنده', **kw):
+    """پروژهٔ نمونه‌کار با اعضای داده‌شده و نقش می‌سازد."""
     p = PortfolioProject.objects.create(title=title, **kw)
     for m in members:
         ProjectMember.objects.create(project=p, member=m, role=role)
@@ -62,19 +66,24 @@ def make_project(title, members=(), role='توسعه‌دهنده', **kw):
 
 @override_settings(MEDIA_ROOT=os.path.join(TMP, 'media'), PRIVATE_MEDIA_ROOT=os.path.join(TMP, 'private'))
 class Base(TestCase):
+    """پایهٔ آزمون‌ها: MEDIA_ROOT موقت و میان‌بر staff."""
     @classmethod
     def tearDownClass(cls):
+        """پوشهٔ موقتِ مدیا را بعد از آزمون‌ها پاک می‌کند."""
         super().tearDownClass()
         shutil.rmtree(TMP, ignore_errors=True)
 
     def staff(self):
+        """کاربرِ staff می‌سازد و وارد می‌کند."""
         u = CustomUser.objects.create_superuser(phone_number='09120009999', password='StrongPass123')
         self.client.force_login(u)
         return u
 
 
 class ModelTests(Base):
+    """آزمونِ مدل‌ها و کمکی‌ها."""
     def test_slug_auto_unique(self):
+        """نامکِ خودکار و یکتا (با -2)."""
         a, b = make_member(), make_member()
         self.assertEqual(a.slug, 'سارا-رضایی')
         self.assertNotEqual(a.slug, b.slug)
@@ -83,6 +92,7 @@ class ModelTests(Base):
         self.assertEqual((p1.slug, p2.slug), ('site', 'site-2'))
 
     def test_jalali(self):
+        """قالبِ تاریخ/بازهٔ جلالی و ارقامِ فارسی."""
         self.assertEqual(to_gregorian(1402, 7, 1), (2023, 9, 23))
         self.assertEqual(to_gregorian(1403, 1, 1), (2024, 3, 20))
         self.assertEqual(iso_ym(1402, 7), '2023-09')
@@ -90,6 +100,7 @@ class ModelTests(Base):
         self.assertEqual(format_range(1398, None, 1400, None, False), '۱۳۹۸ — ۱۴۰۰')
 
     def test_social_and_project_helpers(self):
+        """نرمال‌سازیِ لینکِ اجتماعی و کمکی‌های پروژه (برچسب، پاراگراف)."""
         m = make_member()
         self.assertEqual(SocialLink.objects.create(member=m, kind='telegram', url='@chagher').url, 'https://t.me/chagher')
         self.assertEqual(SocialLink.objects.create(member=m, kind='website', url='example.com').url, 'https://example.com')
@@ -102,6 +113,7 @@ class ModelTests(Base):
         self.assertIn('aparat.com/video/video/embed/videohash/xYz12', p.video_embed)
 
     def test_thumbnail(self):
+        """ساختِ بندانگشتی از تصویر."""
         m = make_member(photo=png())
         url = thumbnail(m.photo, 200, 200, True)
         self.assertTrue(url.startswith('/media/thumbs/200x200c/'))
@@ -112,7 +124,9 @@ class ModelTests(Base):
 
 
 class PageTests(Base):
+    """آزمونِ صفحه‌های عمومیِ تیم و نمونه‌کار."""
     def test_team_list_only_published(self):
+        """فهرستِ تیم فقط اعضای منتشرشده را نشان می‌دهد."""
         a = make_member(name='عضو منتشر')
         make_member(name='عضو پنهان', is_published=False)
         r = self.client.get('/team/')
@@ -122,10 +136,12 @@ class PageTests(Base):
         self.assertNotContains(r, 'عضو پنهان')
 
     def test_team_list_empty_state(self):
+        """فهرستِ خالی پیامِ «هنوز عضوی نیست» دارد."""
         r = self.client.get('/team/')
         self.assertContains(r, 'هنوز عضوی برای نمایش منتشر نشده است')
 
     def test_resume_sections(self):
+        """همهٔ بخش‌های رزومه نمایش داده می‌شوند."""
         m = make_member(slug='sara', summary='خلاصهٔ حرفه‌ای', phone='0912-555-7788', city='تهران')
         fill_resume(m, 2)
         r = self.client.get('/team/sara/')
@@ -139,6 +155,7 @@ class PageTests(Base):
         self.assertContains(r, '/team/sara/"')
 
     def test_empty_and_unpublished_sections_hidden(self):
+        """بخشِ خالی و منتشرنشده نمایش داده نمی‌شود."""
         m = make_member(slug='empty', show_email=False)
         Experience.objects.create(member=m, role='نقش‌مخفی۷۷', organisation='x', is_published=False)
         r = self.client.get('/team/empty/')
@@ -148,6 +165,7 @@ class PageTests(Base):
             self.assertNotContains(r, text)
 
     def test_unpublished_member_404_staff_preview(self):
+        """عضوِ منتشرنشده برای عموم ۴۰۴ و برای staff پیش‌نمایش است."""
         make_member(slug='draft', is_published=False)
         self.assertEqual(self.client.get('/team/draft/').status_code, 404)
         self.assertEqual(self.client.get('/team/draft/pdf/').status_code, 404)
@@ -157,10 +175,12 @@ class PageTests(Base):
         self.assertContains(r, 'noindex,nofollow')
 
     def test_unknown_slugs_404(self):
+        """نامکِ ناشناخته ۴۰۴ می‌دهد."""
         for url in ['/team/nope/', '/team/nope/pdf/', '/team/nope/portfolio/', '/portfolio/nope/']:
             self.assertEqual(self.client.get(url).status_code, 404, url)
 
     def test_portfolio_list_filter_and_unpublished(self):
+        """فیلترِ دسته و پنهان‌بودنِ پروژهٔ منتشرنشده."""
         m = make_member()
         web = PortfolioCategory.objects.create(name='وب', slug='web')
         app_ = PortfolioCategory.objects.create(name='اپ', slug='app')
@@ -178,11 +198,13 @@ class PageTests(Base):
         self.assertEqual(self.client.get('/portfolio/?category=zzz').status_code, 200)
 
     def test_portfolio_empty_state(self):
+        """نمونه‌کارِ خالی پیامِ مناسب دارد."""
         r = self.client.get('/portfolio/')
         self.assertContains(r, 'هنوز نمونه‌کاری منتشر نشده است')
         self.assertContains(r, 'noindex,follow')
 
     def test_project_detail(self):
+        """صفحهٔ پروژه: گالری، اعضا و داده‌های SEO."""
         m = make_member(slug='sara')
         p = make_project('اپِ تمرین', [m], role='طراح رابط', slug='workout-app', cover=png('c.png'),
                          video_url='https://youtu.be/abcdEFGH123', tags='فلاتر، طراحی', year=1402, month=7,
@@ -201,6 +223,7 @@ class PageTests(Base):
         self.assertEqual(self.client.get('/portfolio/workout-app/').status_code, 404)
 
     def test_member_portfolio_and_featured_on_resume(self):
+        """نمونه‌کارِ هر عضو و پروژه‌های ویژه در رزومه."""
         a, b = make_member(slug='a'), make_member(slug='b', name='دیگری')
         make_project('مالِ الف', [a], role='سرپرست', is_featured=True)
         make_project('مالِ ب', [b])
@@ -214,6 +237,7 @@ class PageTests(Base):
 
     @unittest.skipUnless(HAS_WEASY, 'WeasyPrint نصب نیست')
     def test_pdf(self):
+        """رزومه به PDF تبدیل می‌شود."""
         m = make_member(slug='sara', photo=png())
         fill_resume(m, 2)
         r = self.client.get('/team/sara/pdf/')
@@ -226,12 +250,14 @@ class PageTests(Base):
         self.assertEqual(self.client.get('/team/sara/pdf/').content, r.content)
 
     def test_pdf_cv_override(self):
+        """اگر cv_file بارگذاری شده باشد PDF به آن هدایت می‌شود."""
         make_member(slug='cv', cv_file=SimpleUploadedFile('cv.pdf', b'%PDF-1.4 test', 'application/pdf'))
         r = self.client.get('/team/cv/pdf/')
         self.assertEqual(r.status_code, 302)
         self.assertIn('/media/team/cv/', r['Location'])
 
     def test_sitemap(self):
+        """sitemap شاملِ صفحه‌های تیم/پروژه‌های منتشرشده است."""
         make_member(slug='pub')
         make_member(slug='hid', is_published=False)
         make_project('p', slug='proj-pub')
@@ -243,6 +269,7 @@ class PageTests(Base):
         self.assertNotIn('proj-hid', body)
 
     def test_about_links_to_resume(self):
+        """صفحهٔ «درباره» به رزومه‌ها لینک می‌دهد."""
         m = make_member(slug='sara')
         make_member(name='پنهانِ درباره', is_published=False)
         r = self.client.get('/about/')
@@ -250,6 +277,7 @@ class PageTests(Base):
         self.assertNotContains(r, 'پنهانِ درباره')
 
     def test_api_unchanged(self):
+        """افزودنِ این اپ APIهای قبلی را تغییر نمی‌دهد."""
         make_member()
         r = self.client.get('/api/team-members/')
         self.assertEqual(r.status_code, 200)
@@ -261,11 +289,13 @@ class QueryCountTests(Base):
     """کوئری‌ها با تعدادِ ردیف بزرگ نمی‌شوند (N+1 نداریم)."""
 
     def count(self, url):
+        """شمارِ کوئری‌های یک درخواستِ GET را برمی‌گرداند."""
         with CaptureQueriesContext(connection) as ctx:
             self.assertEqual(self.client.get(url).status_code, 200)
         return len(ctx.captured_queries)
 
     def test_resume_constant(self):
+        """کوئریِ صفحهٔ رزومه با افزایشِ سابقه‌ها زیاد نمی‌شود."""
         small, big = make_member(slug='s'), make_member(slug='b')
         fill_resume(small, 1)
         fill_resume(big, 5)
@@ -276,6 +306,7 @@ class QueryCountTests(Base):
         self.assertEqual(self.count('/team/s/'), self.count('/team/b/'))
 
     def test_lists_constant(self):
+        """کوئریِ فهرست‌ها با افزایشِ اعضا/پروژه‌ها ثابت است."""
         m = make_member(slug='m', photo=png())
         cat = PortfolioCategory.objects.create(name='وب')
         make_project('یکی', [m], category=cat)
@@ -289,10 +320,13 @@ class QueryCountTests(Base):
 
 
 class AdminTests(Base):
+    """آزمونِ ادمینِ بخشِ تیم."""
     def setUp(self):
+        """ورودِ ادمین را آماده می‌کند."""
         self.staff()
 
     def test_admin_pages(self):
+        """صفحه‌های ادمینِ اعضا/پروژه/دسته بدونِ خطا باز می‌شوند."""
         m = make_member()
         p = make_project('پروژه', [m])
         cat = PortfolioCategory.objects.create(name='وب')
@@ -312,6 +346,7 @@ class AdminTests(Base):
             self.assertContains(r, text, msg_prefix=url)
 
     def test_admin_save_member_with_inline(self):
+        """ذخیرهٔ عضو همراهِ اینلاین‌ها از فرمِ ادمین."""
         m = make_member()
         url = '/admin/app/teammember/%d/change/' % m.pk
         html = self.client.get(url).content.decode()
@@ -332,6 +367,7 @@ class AdminTests(Base):
         self.assertContains(self.client.get('/team/sara-r/'), 'مدیر فنی')
 
     def test_category_slug_auto(self):
+        """نامکِ دسته خودکار پر می‌شود."""
         r = self.client.post('/admin/portfolio/portfoliocategory/add/', {'name': 'طراحی وب', 'slug': '', 'order': 0})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(PortfolioCategory.objects.get().slug, 'طراحی-وب')

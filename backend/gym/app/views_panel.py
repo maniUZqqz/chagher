@@ -49,6 +49,7 @@ def panel_view(view):
     @wraps(view)
     @login_required(login_url=LOGIN_URL)
     def inner(request, *args, **kwargs):
+        """پوششِ ورود: اگر جلسهٔ پنلِ وب نیست کاربر را به /panel/login/?next=… می‌برد؛ وگرنه ویوی اصلی را اجرا می‌کند."""
         if not _ensure_app_session(request):
             return redirect('%s?next=%s' % (reverse('panel-login'), request.path))
         return view(request, *args, **kwargs)
@@ -61,6 +62,7 @@ def _api_base():
 
 
 def _ctx(request, **extra):
+    """زمینهٔ مشترکِ قالب‌های پنلِ وب: آدرسِ API، توکنِ کاربر، صفحهٔ جاری و … (توکن را در صورتِ نبود می‌سازد)."""
     token, _ = Token.objects.get_or_create(user=request.user)
     data = {
         'api_base': _api_base(),
@@ -151,6 +153,7 @@ def panel_signup(request):
     full_name = ''
 
     def _send(to):
+        """کدِ ثبت‌نام می‌سازد، در صفِ پیامک می‌گذارد و زمانِ ارسال را در نشست ثبت می‌کند."""
         code = issue_registration_code(to)
         queue_registration_code(to, code)
         request.session['signup_sent_at'] = time.time()
@@ -242,27 +245,32 @@ def panel_signup(request):
 
 
 def panel_logout(request):
+    """از پنلِ وب خارج می‌کند و به صفحهٔ ورود می‌رود."""
     logout(request)
     return redirect('panel-login')
 
 
 @panel_view
 def panel_home(request):
+    """صفحهٔ اصلیِ پنلِ وبِ ورزشکار."""
     return render(request, 'app/panel/home.html', _ctx(request, page='home'))
 
 
 @panel_view
 def panel_manual_program(request):
+    """صفحهٔ برنامه‌سازِ دستی در پنلِ وب."""
     return render(request, 'app/panel/manual_program.html', _ctx(request, page='manual'))
 
 
 @panel_view
 def panel_scan(request):
+    """صفحهٔ اسکنِ تجهیزات با دوربین در پنلِ وب."""
     return render(request, 'app/panel/scan.html', _ctx(request, page='scan'))
 
 
 @panel_view
 def panel_me(request):
+    """صفحهٔ «من» (پروفایل و وضعیتِ حساب) در پنلِ وب."""
     return render(request, 'app/panel/me.html', _ctx(request, page='me'))
 
 
@@ -346,11 +354,13 @@ def panel_sso(request):
 # با یک کلیک می‌شود همه را دید. خروجیِ CSV هم دارد تا بشود آفلاین کار کرد.
 
 def _cov_flag(value):
+    """آیا مقدارِ فیلد (پس از strip) پر است؟ (برای گزارشِ پوششِ داده)"""
     return bool(value) and bool(str(value).strip())
 
 
 @staff_member_required
 def data_coverage(request):
+    """صفحهٔ /data-coverage/ (فقط staff): گزارشِ کامل‌بودنِ دادهٔ حرکت‌ها و دستگاه‌ها (فیلدهای خالی، پرتکرارترین کمبودها، فهرستِ صفحه‌بندی‌شده)."""
     from django.core.paginator import Paginator
     from .models import ExerciseLibrary, EquipmentCatalog, Equipment
 
@@ -363,6 +373,7 @@ def data_coverage(request):
 
     # ── شمارشِ خلاصه (همیشه روی کلِ داده، نه صفحهٔ جاری) ──
     def miss(qs, field):
+        """تعدادِ ردیف‌هایی از qs که فیلدِ field خالی/null دارند."""
         from django.db.models import Q
         return qs.filter(Q(**{field: ''}) | Q(**{field + '__isnull': True})).count()
 

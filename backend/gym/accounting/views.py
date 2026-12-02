@@ -20,11 +20,13 @@ from .models import Account, FiscalYear, JournalEntry, Partner, attachment_stora
 
 
 def _require(request, *perms):
+    """اگر کاربر همهٔ مجوزهای perms را نداشته باشد PermissionDenied (۴۰۳) می‌دهد."""
     if not all(request.user.has_perm(p) for p in perms):
         raise PermissionDenied
 
 
 def _render(request, template, title, **ctx):
+    """قالبِ ادمینیِ template را با زمینهٔ استانداردِ ادمین (عنوان، واحدِ پول، opts) رندر می‌کند."""
     context = dict(admin.site.each_context(request))
     context.update({'title': title, 'currency': currency(), 'app_label': 'accounting',
                     'opts': JournalEntry._meta})
@@ -33,6 +35,7 @@ def _render(request, template, title, **ctx):
 
 
 def _log(request, obj, message):
+    """یک ردیف به «تاریخچهٔ اقدامِ ادمین» (LogEntry) اضافه می‌کند؛ خطا را نادیده می‌گیرد."""
     from django.contrib.admin.models import ADDITION, LogEntry
     from django.contrib.contenttypes.models import ContentType
     try:
@@ -47,11 +50,13 @@ def _log(request, obj, message):
 
 
 def entry_link(entry):
+    """پیوندِ HTML به صفحهٔ سندِ entry در ادمین."""
     return format_html('<a href="{}">{}</a>', entry.get_admin_url(), entry)
 
 
 # ─────────────────────────────── پنج فرمِ ساده ───────────────────────────────
 def simple_form_view(request, kind):
+    """صفحهٔ فرمِ ساده (هزینه/درآمد/برداشت/…) را نشان می‌دهد و با POST معتبر، سند را ثبت می‌کند و پیامِ موفقیت با پیوندِ سند می‌دهد."""
     FormCls = SIMPLE_FORMS.get(kind)
     if FormCls is None:
         raise Http404
@@ -86,6 +91,7 @@ def simple_form_view(request, kind):
 
 # ─────────────────────────────── گزارش‌ها ───────────────────────────────
 def _default_period():
+    """بازهٔ پیش‌فرضِ گزارش: از اولِ سالِ مالیِ جاری تا امروز."""
     today = timezone.localdate()
     fy = FiscalYear.for_date(today)
     start = fy.start_date if fy else jalali.year_bounds(jalali.to_jalali(today)[0])[0]
@@ -93,6 +99,7 @@ def _default_period():
 
 
 def _preset(request):
+    """بازه را از پارامترِ preset (ماهِ جاری/قبل، فصل، سال…) می‌سازد؛ بدونِ preset ⇒ None."""
     today = timezone.localdate()
     p = request.GET.get('preset')
     if p == 'month':
@@ -130,6 +137,7 @@ def _period(request, FormCls=PeriodForm):
 
 
 def _csv(filename, header, rows):
+    """پاسخِ دانلودِ CSV (UTF-8 با BOM برای Excel) از سرستون و ردیف‌ها می‌سازد."""
     resp = HttpResponse(content_type='text/csv; charset=utf-8')
     resp['Content-Disposition'] = 'attachment; filename="%s"' % filename
     resp.write('﻿')
@@ -141,10 +149,12 @@ def _csv(filename, header, rows):
 
 
 def _range_label(d_from, d_to):
+    """برچسبِ «از … تا …» با تاریخِ جلالی برای سرِ گزارش."""
     return 'از %s تا %s' % (jalali.fmt(d_from, 'آغاز'), jalali.fmt(d_to))
 
 
 def report_pl(request):
+    """صفحهٔ سود و زیان؛ با ?export=csv فایلِ CSV می‌دهد. نیازمندِ مجوزِ accounting.view_reports."""
     _require(request, 'accounting.view_reports')
     form, d_from, d_to = _period(request)
     r = reports.profit_loss(d_from, d_to)
@@ -166,6 +176,7 @@ def report_pl(request):
 
 
 def report_balance(request):
+    """صفحهٔ ترازنامه (در تاریخِ as_of) با خروجیِ CSV."""
     _require(request, 'accounting.view_reports')
     form = AsOfForm(request.GET or None, initial={'date_to': timezone.localdate()})
     as_of = timezone.localdate()
@@ -189,6 +200,7 @@ def report_balance(request):
 
 
 def report_trial(request):
+    """صفحهٔ تراز آزمایشی (انتخابِ سطح) با خروجیِ CSV."""
     _require(request, 'accounting.view_reports')
     form, d_from, d_to = _period(request, TrialForm)
     level = 3
@@ -208,6 +220,7 @@ def report_trial(request):
 
 
 def report_ledger(request):
+    """صفحهٔ دفترِ یک حساب در بازه با خروجیِ CSV."""
     _require(request, 'accounting.view_reports')
     form, d_from, d_to = _period(request, LedgerForm)
     account = None
@@ -231,6 +244,7 @@ def report_ledger(request):
 
 
 def report_partners(request):
+    """صفحهٔ وضعیتِ شرکا (سرمایه/برداشت/سود) با خروجیِ CSV."""
     _require(request, 'accounting.view_reports')
     form = AsOfForm(request.GET or None, initial={'date_to': timezone.localdate()})
     as_of = timezone.localdate()
@@ -248,6 +262,7 @@ def report_partners(request):
 
 
 def report_cash(request):
+    """صفحهٔ وضعیتِ نقد و بانک در بازه با خروجیِ CSV."""
     _require(request, 'accounting.view_reports')
     form, d_from, d_to = _period(request)
     r = reports.cash_status(d_from, d_to)
@@ -263,6 +278,7 @@ def report_cash(request):
 
 # ─────────────────────────────── پرداخت‌های اپ ───────────────────────────────
 def import_payments_view(request):
+    """صفحهٔ واردکردنِ پرداخت‌های درگاه/کارت به دفتر: GET پیش‌نمایش، POST ثبتِ سندها (نیازمندِ مجوزِ افزودن و ثبتِ قطعی)."""
     _require(request, 'accounting.add_journalentry', 'accounting.post_journalentry')
     if request.method == 'POST':
         created, rows, stale = services.import_payments(user=request.user)
@@ -284,12 +300,14 @@ def import_payments_view(request):
 
 
 def help_view(request):
+    """صفحهٔ راهنمای حسابداری (فقط برای staff)."""
     if not request.user.is_staff:
         raise PermissionDenied
     return _render(request, 'admin/accounting/help.html', 'راهنمای حسابداری')
 
 
 def attachment_view(request, name):
+    """پیوستِ یک سند را (از private_media) فقط به کاربرِ دارای مجوز نشان می‌دهد؛ مسیرِ مشکوک (..) ⇒ ۴۰۴."""
     _require(request, 'accounting.view_journalentry')
     if '..' in name.split('/') or name.startswith('/'):
         raise Http404
@@ -308,6 +326,7 @@ def attachment_view(request, name):
 
 
 def urls():
+    """فهرستِ آدرس‌های حسابداری (زیرِ admin/accounting/) که به ادمین وصل می‌شود؛ همه پشتِ admin_view."""
     from django.urls import path
     w = admin.site.admin_view
     return [

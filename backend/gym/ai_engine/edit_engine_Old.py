@@ -1,3 +1,5 @@
+"""⚠ نسخهٔ قدیمیِ edit_engine.py (فایلِ هم‌محتوا)؛ هیچ‌جا import نمی‌شود. برای ویرایشِ برنامه از edit_engine.py استفاده کنید."""
+
 import logging
 
 from ai_engine.ai_generator import (

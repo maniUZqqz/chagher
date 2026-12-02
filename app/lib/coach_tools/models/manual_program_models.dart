@@ -1,5 +1,8 @@
+// مدل‌های پیش‌نویسِ برنامهٔ دستی (حرکت، سوپرست، جلسه، وعده، روز، آیتم، ManualProgramDraft) و سهمیه/نتیجهٔ ساخت.
+
 import 'exercise_model.dart';
 
+/// شناسهٔ محلیِ یکتا برای ردیف‌های پیش‌نویس (پیشوند + زمان).
 String _draftId(String prefix) {
   _draftSequence += 1;
   return '$prefix-${DateTime.now().microsecondsSinceEpoch}-$_draftSequence';
@@ -7,6 +10,7 @@ String _draftId(String prefix) {
 
 int _draftSequence = 0;
 
+/// یک حرکت در پیش‌نویسِ جلسه (ست، تکرار، استراحت، یادداشت).
 class ProgramExerciseDraft {
   ProgramExerciseDraft({
     String? localId,
@@ -22,6 +26,7 @@ class ProgramExerciseDraft {
     this.sourceTemplateSession,
   }) : localId = localId ?? _draftId('exercise');
 
+  /// از یک حرکتِ کتابخانه پیش‌نویس می‌سازد.
   factory ProgramExerciseDraft.fromExercise(CoachExercise exercise) {
     return ProgramExerciseDraft(
       exerciseId: exercise.externalId,
@@ -41,8 +46,10 @@ class ProgramExerciseDraft {
   String? sourceTemplateId;
   int? sourceTemplateSession;
 
+  /// آیا چیزی نوشته شده؟
   bool get hasContent => name.trim().isNotEmpty;
 
+  /// رونوشت (با/بدونِ حفظِ شناسهٔ محلی).
   ProgramExerciseDraft copy({bool keepLocalId = false}) {
     return ProgramExerciseDraft(
       localId: keepLocalId ? localId : null,
@@ -77,6 +84,7 @@ class ProgramExerciseDraft {
   }
 }
 
+/// گروهِ سوپرست (چند حرکتِ پشتِ‌هم با دور و استراحت).
 class SupersetDraft {
   SupersetDraft({String? id, this.rounds = '', List<String>? exerciseLocalIds})
     : id = id ?? _draftId('superset'),
@@ -87,6 +95,7 @@ class SupersetDraft {
   final List<String> exerciseLocalIds;
 }
 
+/// یک جلسهٔ تمرینِ پیش‌نویس (حرکت‌ها و سوپرست‌ها).
 class TrainingSessionDraft {
   TrainingSessionDraft({
     String? id,
@@ -104,8 +113,10 @@ class TrainingSessionDraft {
   final List<ProgramExerciseDraft> exercises;
   final List<SupersetDraft> supersets;
 
+  /// آیا حرکتی دارد؟
   bool get hasContent => exercises.any((exercise) => exercise.hasContent);
 
+  /// رونوشتِ عمیقِ جلسه با سوپرست‌ها.
   TrainingSessionDraft copy() {
     final copiedExercises = exercises
         .map((exercise) => exercise.copy())
@@ -154,6 +165,7 @@ class TrainingSessionDraft {
     );
   }
 
+  /// سوپرستِ با شناسهٔ id (یا null).
   SupersetDraft? supersetFor(String? id) {
     if (id == null) return null;
     for (final superset in supersets) {
@@ -162,6 +174,7 @@ class TrainingSessionDraft {
     return null;
   }
 
+  /// حرکتِ index را حذف و سوپرست‌های خالی/تک‌عضوی را مرتب می‌کند.
   void removeExerciseAt(int index) {
     final removed = exercises.removeAt(index);
     final superset = supersetFor(removed.supersetId);
@@ -175,6 +188,7 @@ class TrainingSessionDraft {
     }
   }
 
+  /// جلسه را به JSONِ سرور تبدیل می‌کند.
   Map<String, dynamic> toServerJson({int fallbackNumber = 1}) {
     final supersetNumbers = <String, int>{};
     for (var index = 0; index < supersets.length; index += 1) {
@@ -195,6 +209,7 @@ class TrainingSessionDraft {
   }
 }
 
+/// یک وعدهٔ غذاییِ پیش‌نویس (عنوان و محتوا).
 class MealDraft {
   MealDraft({String? id, this.title = '', this.content = ''})
     : id = id ?? _draftId('meal');
@@ -204,6 +219,7 @@ class MealDraft {
   String content;
 }
 
+/// یک روزِ غذاییِ پیش‌نویس (وعده‌ها + پرچمِ محاسبهٔ تغذیه).
 class MealDayDraft {
   MealDayDraft({
     required this.dayNumber,
@@ -217,10 +233,12 @@ class MealDayDraft {
   bool calculateNutrition;
   final List<MealDraft> meals;
 
+  /// آیا وعدهٔ دارای محتوا دارد؟
   bool get hasContent => meals.any(
     (meal) => meal.title.trim().isNotEmpty || meal.content.trim().isNotEmpty,
   );
 
+  /// روز را به JSONِ سرور تبدیل می‌کند.
   Map<String, dynamic> toServerJson() => {
     'day': dayNumber,
     'calculate_nutrition': calculateNutrition,
@@ -234,6 +252,7 @@ class MealDayDraft {
   };
 }
 
+/// آیتمِ اختیاری (مکمل/دارو/نکته) با عنوان و توضیح.
 class OptionalPlanItemDraft {
   OptionalPlanItemDraft({String? id, this.title = '', this.content = ''})
     : id = id ?? _draftId('optional-item');
@@ -243,6 +262,7 @@ class OptionalPlanItemDraft {
   String content;
 }
 
+/// پیش‌نویسِ کاملِ برنامهٔ دستی (ورزشکار، جلسه‌ها، تغذیه، مکمل، دارو، اعتبار).
 class ManualProgramDraft {
   ManualProgramDraft.fresh()
     : workoutEnabled = true,
@@ -276,6 +296,7 @@ class ManualProgramDraft {
   final List<OptionalPlanItemDraft> supplements;
   final List<OptionalPlanItemDraft> medications;
 
+  /// حرکت را به اولین جلسه می‌افزاید (ساختِ جلسه اگر نبود).
   void addExerciseToFirstSession(CoachExercise exercise) {
     if (sessions.isEmpty) sessions.add(TrainingSessionDraft());
     final duplicate = sessions.first.exercises.any(
@@ -286,6 +307,7 @@ class ManualProgramDraft {
     }
   }
 
+  /// آیا تغذیه‌ای نوشته شده؟
   bool get hasNutrition => mealDays.any((day) => day.hasContent);
 
   /// همهٔ برنامه برای `POST /programs/manual/`.
@@ -338,6 +360,7 @@ class ManualProgramDraft {
   }
 }
 
+/// سهمیهٔ برنامهٔ دستی: بعدی رایگان است؟ هزینه و باقی‌مانده.
 class ManualProgramQuota {
   const ManualProgramQuota({
     required this.nextIsFree,
@@ -365,6 +388,7 @@ class ManualProgramQuota {
   /// هزینهٔ «محاسبه هوشمند» (۰ = رایگان).
   final int smartCalcCost;
 
+  /// از JSON می‌سازد.
   factory ManualProgramQuota.fromJson(Map<String, dynamic> json) {
     int number(dynamic value) => int.tryParse(value?.toString() ?? '') ?? 0;
     return ManualProgramQuota(
@@ -381,6 +405,7 @@ class ManualProgramQuota {
   }
 }
 
+/// نتیجهٔ ساختِ برنامهٔ دستی (شناسه، متن‌ها، توکنِ مانده).
 class ManualProgramResult {
   const ManualProgramResult({
     required this.programId,
@@ -404,6 +429,7 @@ class ManualProgramResult {
   final int? athleteId;
   final List<String> warnings;
 
+  /// از JSON می‌سازد.
   factory ManualProgramResult.fromJson(Map<String, dynamic> json) {
     final rawProgram = json['program'];
     final program = rawProgram is Map

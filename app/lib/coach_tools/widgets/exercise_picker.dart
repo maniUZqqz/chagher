@@ -1,3 +1,5 @@
+// دیالوگِ انتخابِ چندحرکت از کتابخانه (showExercisePicker). فراخوان: training_editor.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import '../data/coach_tools_api.dart';
 import '../models/exercise_model.dart';
 import 'coach_tools_common.dart';
 
+/// دیالوگِ انتخابِ چندحرکت از کتابخانه؛ فهرستِ انتخاب‌شده‌ها (یا null با انصراف) را برمی‌گرداند.
 Future<List<CoachExercise>?> showExercisePicker(
   BuildContext context, {
   List<CoachExercise> initiallySelected = const [],
@@ -38,15 +41,18 @@ Future<List<CoachExercise>?> showExercisePicker(
   );
 }
 
+/// محتوای دیالوگِ انتخابِ حرکت: جست‌وجو، شبکهٔ حرکت‌ها و شمارهٔ ترتیبِ انتخاب.
 class ExercisePicker extends StatefulWidget {
   const ExercisePicker({super.key, this.initiallySelected = const []});
 
   final List<CoachExercise> initiallySelected;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<ExercisePicker> createState() => _ExercisePickerState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ ExercisePicker: داده‌ها، رویدادها و ساختِ صفحه.
 class _ExercisePickerState extends State<ExercisePicker> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -57,6 +63,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
   bool _loading = true;
   String? _error;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -64,6 +71,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     _load();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();
@@ -71,11 +79,13 @@ class _ExercisePickerState extends State<ExercisePicker> {
     super.dispose();
   }
 
+  /// جست‌وجو را با تأخیر اعمال می‌کند.
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 320), _load);
   }
 
+  /// صفحه‌ای از حرکت‌ها را می‌خواند (از ابتدا یا ادامه).
   Future<void> _load() async {
     if (!mounted) return;
     setState(() {
@@ -97,6 +107,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     }
   }
 
+  /// شمارهٔ ترتیبِ انتخابِ یک حرکت (۰ ⇒ انتخاب نشده).
   int _selectionNumber(CoachExercise exercise) {
     return _selected.indexWhere(
           (item) => item.externalId == exercise.externalId,
@@ -104,6 +115,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
         1;
   }
 
+  /// حرکت را به انتخاب‌ها اضافه یا از آن‌ها برمی‌دارد.
   void _toggle(CoachExercise exercise) {
     final index = _selected.indexWhere(
       (item) => item.externalId == exercise.externalId,
@@ -117,6 +129,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     });
   }
 
+  /// قابِ دیالوگ با نوارِ جست‌وجو، بدنه و دکمهٔ تأیید.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -213,6 +226,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     );
   }
 
+  /// حالتِ خطا/خالی یا شبکهٔ کارت‌ها با «نمایشِ بیشتر».
   Widget _buildBody() {
     if (_error != null && _items.isEmpty) {
       return CoachErrorState(message: _error!, onRetry: _load);
@@ -262,6 +276,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
   }
 }
 
+/// کارتِ یک حرکت با نشانِ شمارهٔ انتخاب.
 class _ExercisePickerCard extends StatelessWidget {
   const _ExercisePickerCard({
     required this.exercise,
@@ -273,6 +288,7 @@ class _ExercisePickerCard extends StatelessWidget {
   final int selectionNumber;
   final VoidCallback onTap;
 
+  /// کارتِ کلیک‌پذیرِ تصویر/نام و حلقهٔ انتخاب.
   @override
   Widget build(BuildContext context) {
     final selected = selectionNumber > 0;

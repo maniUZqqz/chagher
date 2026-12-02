@@ -14,6 +14,7 @@ class IsCoach(BasePermission):
     message = 'این بخش مخصوص حساب مربی/باشگاه است.'
 
     def has_permission(self, request, view):
+        """فقط حسابِ نوعِ «مربی» (coach) اجازه دارد."""
         user = request.user
         return bool(
             user and user.is_authenticated
@@ -26,6 +27,7 @@ class IsGymClient(BasePermission):
     message = 'این بخش مخصوص ورزشکاران متصل به باشگاه است.'
 
     def has_permission(self, request, view):
+        """فقط حسابِ نوعِ «مشتریِ باشگاه» (gym_client) اجازه دارد."""
         user = request.user
         return bool(
             user and user.is_authenticated
@@ -44,6 +46,7 @@ class IsCoachOrPersonal(BasePermission):
     message = 'این بخش مخصوص حسابِ مربی یا کاربرِ شخصی است.'
 
     def has_permission(self, request, view):
+        """حسابِ مربی یا کاربرِ شخصی اجازه دارد."""
         user = request.user
         return bool(
             user and user.is_authenticated

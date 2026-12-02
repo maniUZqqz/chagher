@@ -1,3 +1,5 @@
+// صفحهٔ «تاریخچهٔ برنامه‌ها» (HistoryPrograms): مشاهده، دانلودِ PDF و ساختِ کدِ اشتراک. فراخوان: dashboard.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,7 +14,9 @@ import '../rigester-login/token_manegment.dart' hide LoggerService;
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -28,6 +32,7 @@ extension SafeSnackBar on BuildContext {
 // ============================================================
 // تابع تشخیص نوع دستگاه
 // ============================================================
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -38,6 +43,7 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // ============================================================
 // مدل داده برنامه
 // ============================================================
+/// یک برنامهٔ تاریخچه (نام، نوع، تاریخ، محتوا).
 class ProgramHistory {
   final int id;
   final String name;
@@ -64,6 +70,7 @@ class ProgramHistory {
   bool get hasWorkout =>
       generatedWorkout != null && generatedWorkout!.trim().isNotEmpty;
 
+  /// آیا برنامهٔ غذایی دارد؟
   bool get hasMealPlan =>
       generatedMealPlan != null && generatedMealPlan!.trim().isNotEmpty;
 
@@ -71,6 +78,7 @@ class ProgramHistory {
   /// اگر نه، باید قبل از تصمیم‌گیری، جزئیات را از سرور گرفت.
   bool get hasAnyContent => hasWorkout || hasMealPlan;
 
+  /// از JSONِ سرور می‌سازد.
   factory ProgramHistory.fromJson(Map<String, dynamic> json) {
     final rawType = json['program_type']?.toString();
 
@@ -113,13 +121,16 @@ class ProgramHistory {
 // ============================================================
 // صفحه اصلی History Programs
 // ============================================================
+/// صفحهٔ «تاریخچهٔ برنامه‌ها»: جدول/کارت‌ها با جست‌وجو، صفحه‌بندی، مشاهده، دانلودِ PDF و ساختِ کدِ اشتراک.
 class HistoryPrograms extends StatefulWidget {
   const HistoryPrograms({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<HistoryPrograms> createState() => _HistoryProgramsState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ HistoryPrograms: داده‌ها، رویدادها و ساختِ صفحه.
 class _HistoryProgramsState extends State<HistoryPrograms> {
   final ApiService _apiService = ApiService();
 
@@ -143,6 +154,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   /// (برای دکمه‌ی اشتراک/سپر).
   final Set<int> _resolvingIds = <int>{};
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -150,6 +162,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     _loadHistory();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -161,6 +174,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   // ============================================================
   // بارگذاری تاریخچه از سرور -> GET /api/programs/history/
   // ============================================================
+  /// تاریخچه را از سرور می‌خواند.
   Future<void> _loadHistory() async {
     if (!mounted) return;
 
@@ -281,6 +295,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   // ============================================================
   // مشاهده متن برنامه -> GET /api/programs/{id}/
   // ============================================================
+  /// متنِ برنامه را (در صورتِ نیاز می‌گیرد و) در دیالوگ نشان می‌دهد.
   Future<void> _onView(ProgramHistory program) async {
     showDialog(
       context: context,
@@ -382,6 +397,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   // بخش موردنیاز از روی محتوای خود برنامه تعیین می‌شود و اگر محتوا در
   // لیست تاریخچه نبود، اول از سرور گرفته می‌شود.
   // ============================================================
+  /// PDFِ برنامه (بخشِ پیش‌فرض یا انتخابی) را می‌گیرد و ذخیره می‌کند.
   Future<void> _onDownload(ProgramHistory program) async {
     // نگهبان تک‌درخواستی
     if (_downloadingIds.contains(program.id)) return;
@@ -468,6 +484,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     return null;
   }
 
+  /// مسیرِ API ِ PDFِ برنامه برای بخشِ section.
   static String _pdfEndpoint(int programId, String section) {
     switch (section) {
       case 'workout':
@@ -479,6 +496,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     }
   }
 
+  /// نامِ امنِ فایلِ PDF (حذفِ نویسه‌های ممنوع).
   static String _pdfFileName(ProgramHistory program, String section) {
     final safeName = program.name
         .trim()
@@ -491,6 +509,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   // ============================================================
   // کد یکبارمصرف دانلود برای ورزشکار
   // ============================================================
+  /// کارتِ کدِ یک‌بارمصرفِ دانلود را برای برنامه باز می‌کند.
   Future<void> _onShare(ProgramHistory program) async {
     if (_resolvingIds.contains(program.id)) return;
     setState(() => _resolvingIds.add(program.id));
@@ -533,16 +552,19 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   }
 
   // محاسبه آیتم‌های صفحه جاری
+  /// موردهای صفحهٔ جاری.
   List<ProgramHistory> _getCurrentPageItems() {
     final start = (_currentPage - 1) * _itemsPerPage;
     final end = (start + _itemsPerPage).clamp(0, _filteredPrograms.length);
     return _filteredPrograms.sublist(start, end);
   }
 
+  /// تعدادِ کلِ صفحه‌ها.
   int get _totalPages => _filteredPrograms.isEmpty
       ? 1
       : (_filteredPrograms.length / _itemsPerPage).ceil();
 
+  /// به صفحهٔ page می‌رود.
   void _goToPage(int page) {
     if (page < 1 || page > _totalPages) return;
     setState(() => _currentPage = page);
@@ -554,6 +576,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     _searchDebounce = Timer(const Duration(milliseconds: 180), _applySearch);
   }
 
+  /// فهرست را با جست‌وجوی نام فیلتر می‌کند و به صفحهٔ ۱ برمی‌گردد.
   void _applySearch() {
     if (!mounted) return;
     final query = _searchController.text.trim().toLowerCase();
@@ -569,6 +592,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     });
   }
 
+  /// قابِ صفحه (جدول در دسکتاپ، کارت در موبایل).
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -625,6 +649,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// عنوانِ صفحه.
   Widget _buildTitle(_HistorySizes sizes) {
     return Center(
       child: Container(
@@ -645,6 +670,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// نوارِ جست‌وجو.
   Widget _buildSearchBar(_HistorySizes sizes) {
     return Container(
       height: sizes.searchHeight,
@@ -688,6 +714,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// جدولِ برنامه‌ها (نام، نوع، تاریخ، عملیات).
   Widget _buildTable(_HistorySizes sizes) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -755,6 +782,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// کارت‌های موبایل.
   Widget _buildMobileCards(_HistorySizes sizes) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -795,6 +823,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// حالتِ خطا با «تلاش دوباره».
   Widget _buildErrorState(_HistorySizes sizes) {
     return Center(
       child: Column(
@@ -815,6 +844,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// نوارِ صفحه‌بندی.
   Widget _buildPagination(_HistorySizes sizes) {
     if (_filteredPrograms.isEmpty) return const SizedBox.shrink();
 
@@ -850,6 +880,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// شماره‌های صفحه با «…».
   List<Widget> _buildPageNumbers(_HistorySizes sizes) {
     const maxVisible = 5;
     final total = _totalPages;
@@ -888,6 +919,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     }).toList();
   }
 
+  /// دکمهٔ شمارهٔ یک صفحه.
   Widget _buildPageNumber({
     required int number,
     required bool isActive,
@@ -917,6 +949,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     );
   }
 
+  /// دکمهٔ قبلی/بعدی.
   Widget _buildPageButton({
     required IconData icon,
     VoidCallback? onPressed,
@@ -942,10 +975,12 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
 // ============================================================
 // Table Header
 // ============================================================
+/// سرِ جدول.
 class _TableHeader extends StatelessWidget {
   final _HistorySizes sizes;
   const _TableHeader({required this.sizes});
 
+  /// سطرِ عنوان ستون‌ها.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1016,6 +1051,7 @@ class _TableHeader extends StatelessWidget {
 // ============================================================
 // Table Row
 // ============================================================
+/// یک سطرِ جدولِ تاریخچه.
 class _TableRow extends StatelessWidget {
   final ProgramHistory program;
   final _HistorySizes sizes;
@@ -1035,6 +1071,7 @@ class _TableRow extends StatelessWidget {
     required this.isResolving,
   });
 
+  /// سطر با نوع، تاریخ و دکمه‌های مشاهده/دانلود/اشتراک.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1123,11 +1160,13 @@ class _TableRow extends StatelessWidget {
 // ============================================================
 // Type Badge
 // ============================================================
+/// نشانِ نوعِ برنامه (ورزشی / ورزشی و غذایی …).
 class _TypeBadge extends StatelessWidget {
   final String type;
   final _HistorySizes sizes;
   const _TypeBadge({required this.type, required this.sizes});
 
+  /// برچسبِ رنگی.
   @override
   Widget build(BuildContext context) {
     final isWorkout = type == 'ورزشی';
@@ -1171,11 +1210,13 @@ class _TypeBadge extends StatelessWidget {
 // ============================================================
 // Type Icon
 // ============================================================
+/// آیکنِ نوعِ برنامه.
 class _TypeIcon extends StatelessWidget {
   final String type;
   final double size;
   const _TypeIcon({required this.type, required this.size});
 
+  /// آیکنِ گرد.
   @override
   Widget build(BuildContext context) {
     final isWorkout = type == 'ورزشی';
@@ -1209,6 +1250,7 @@ class _TypeIcon extends StatelessWidget {
 // ============================================================
 // Operation Button
 // ============================================================
+/// دکمهٔ آیکنیِ عملیات (با حالتِ بارگذاری).
 class _OperationButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onPressed;
@@ -1230,6 +1272,7 @@ class _OperationButton extends StatelessWidget {
     this.highlighted = false,
   });
 
+  /// دکمه گرد.
   @override
   Widget build(BuildContext context) {
     final Color fg = highlighted ? primeColor : textSecondaryColor;
@@ -1276,6 +1319,7 @@ class _OperationButton extends StatelessWidget {
 // ============================================================
 // History Card (Mobile)
 // ============================================================
+/// کارتِ موبایلِ یک برنامه.
 class _HistoryCard extends StatelessWidget {
   final ProgramHistory program;
   final _HistorySizes sizes;
@@ -1295,6 +1339,7 @@ class _HistoryCard extends StatelessWidget {
     required this.isResolving,
   });
 
+  /// کارت با اطلاعات و دکمه‌ها.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1381,6 +1426,7 @@ class _HistoryCard extends StatelessWidget {
 // ============================================================
 // اندازه‌های ریسپانسیو
 // ============================================================
+/// اندازه‌های واکنش‌گرای صفحهٔ تاریخچه.
 class _HistorySizes {
   const _HistorySizes({
     required this.outerMargin,
@@ -1436,6 +1482,7 @@ class _HistorySizes {
   final double mobileCardNameSize;
   final double mobileCardDateSize;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _HistorySizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.desktop:

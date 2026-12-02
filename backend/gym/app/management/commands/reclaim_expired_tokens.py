@@ -23,15 +23,18 @@ logger = logging.getLogger(__name__)
 
 
 class Command(Utf8Command):
+    """دستورِ manage.py reclaim_expired_tokens: توکنِ رزروشدهٔ کدهای فعال‌نشدهٔ منقضی را به مربی برمی‌گرداند (cron روزانه)."""
     help = 'بازگرداندن توکن‌های رزروشده منقضی روی کدهای دسترسی استفاده‌نشده به مربی'
 
     def add_arguments(self, parser):
+        """گزینه‌های --dry-run و --days (مهلتِ دلخواه به‌جای تنظیمِ ادمین)."""
         parser.add_argument('--dry-run', action='store_true',
                             help='فقط گزارش بده، چیزی تغییر نده')
         parser.add_argument('--days', type=int, default=None,
                             help='مهلت دلخواه (روز) به‌جای مقدار تنظیم‌شده در ادمین')
 
     def handle(self, *args, **options):
+        """مهلت را از گزینه یا تنظیماتِ پلتفرم می‌خواند و مشتریانِ منقضی را بازمی‌گرداند؛ مهلتِ ۰ = غیرفعال."""
         dry_run = options['dry_run']
         expiry_days = options['days']
 

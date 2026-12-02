@@ -26,6 +26,7 @@ def pct(d):
 
 
 def money(n):
+    """عددِ مبلغ را با جداکنندهٔ هزارگان برمی‌گرداند؛ منفی داخلِ پرانتز: (1,000)."""
     n = int(n or 0)
     return '(%s)' % format(-n, ',') if n < 0 else format(n, ',')
 
@@ -34,6 +35,7 @@ class Line:
     """ردیفِ سندِ در حالِ ساخت."""
 
     def __init__(self, account, debit=0, credit=0, partner=None, note=''):
+        """یک ردیفِ سندِ هنوز-ذخیره‌نشده: حساب، بدهکار، بستانکار، شریک و یادداشت."""
         self.account = account
         self.debit = int(debit or 0)
         self.credit = int(credit or 0)
@@ -42,18 +44,22 @@ class Line:
 
     @property
     def partner_id(self):
+        """شناسهٔ شریکِ ردیف (یا None)."""
         return self.partner.pk if self.partner is not None else None
 
 
 def Dr(account, amount, partner=None, note=''):
+    """ردیفِ بدهکارِ account به مبلغِ amount می‌سازد."""
     return Line(account, debit=amount, partner=partner, note=note)
 
 
 def Cr(account, amount, partner=None, note=''):
+    """ردیفِ بستانکارِ account به مبلغِ amount می‌سازد."""
     return Line(account, credit=amount, partner=partner, note=note)
 
 
 def _user(user):
+    """کاربرِ معتبر را برمی‌گرداند؛ کاربرِ ناشناس/None ⇒ None (برای ثبتِ «چه کسی»)."""
     return user if (user is not None and getattr(user, 'pk', None)) else None
 
 
@@ -92,6 +98,7 @@ def check_lines(lines):
 
 
 def open_year_for(d):
+    """سالِ مالیِ باز برای تاریخِ d را برمی‌گرداند؛ نبود یا بسته‌بودن ⇒ ValidationError فارسی."""
     if d is None:
         raise ValidationError('تاریخ لازم است.')
     fy = FiscalYear.for_date(d)
@@ -106,6 +113,7 @@ def open_year_for(d):
 # ─────────────────────────────── ساخت و ثبتِ قطعی ───────────────────────────────
 @transaction.atomic
 def post_entry(entry, user):
+    """سندِ پیش‌نویس را «ثبتِ قطعی» می‌کند: تراز بودن و سالِ باز را می‌سنجد، شماره و زمانِ ثبت می‌گذارد (داخلِ تراکنش)."""
     entry = JournalEntry.objects.select_for_update().get(pk=entry.pk)
     if entry.status == JournalEntry.POSTED:
         raise ValidationError('این سند قبلاً ثبتِ قطعی شده است.')
@@ -128,6 +136,7 @@ def post_entry(entry, user):
 @transaction.atomic
 def create_entry(*, date, description, lines, user=None, kind=JournalEntry.KIND_MANUAL,
                  post=True, attachment=None, source_ref=None, reversal_of=None):
+    """سند + ردیف‌ها را می‌سازد و پس‌ازآن (اگر post=True) قطعی می‌کند؛ تراز نبودنِ ردیف‌ها ⇒ ValidationError."""
     open_year_for(date)
     lines = list(lines)
     total = check_lines(lines)
@@ -149,6 +158,7 @@ def create_entry(*, date, description, lines, user=None, kind=JournalEntry.KIND_
 
 @transaction.atomic
 def reverse_entry(entry, user, date=None, description=''):
+    """برای سندِ قطعی «سندِ برگشتی» (جهتِ ردیف‌ها وارونه) می‌سازد و قطعی می‌کند؛ هر سند فقط یک بار برگشت می‌خورد."""
     entry = JournalEntry.objects.select_for_update().get(pk=entry.pk)
     if entry.status != JournalEntry.POSTED:
         raise ValidationError('فقط سندِ ثبتِ قطعی برگشت می‌خورد؛ پیش‌نویس را ویرایش یا پاک کنید.')
@@ -182,16 +192,19 @@ def copy_as_draft(entry, user, date=None):
 
 # ─────────────────────────────── فرم‌های ساده ───────────────────────────────
 def _need(cond, msg):
+    """اگر شرط cond درست نباشد ValidationError با پیامِ msg می‌دهد."""
     if not cond:
         raise ValidationError(msg)
 
 
 def _cash(acc):
+    """تأیید می‌کند acc یک حسابِ نقد/بانکِ قابلِ ثبت است و همان را برمی‌گرداند."""
     _need(acc is not None and acc.is_cash and acc.is_postable, 'حسابِ نقد/بانکِ معتبر انتخاب کنید.')
     return acc
 
 
 def _partner_acc(partner, role):
+    """حسابِ نقشِ role از شریک را برمی‌گرداند؛ شریک/حساب نبود ⇒ ValidationError."""
     _need(partner is not None, 'شریک را انتخاب کنید.')
     acc = partner.account(role)
     _need(acc is not None, 'حساب‌های شریکِ «%s» ساخته نشده است.' % partner)
@@ -200,6 +213,7 @@ def _partner_acc(partner, role):
 
 def record_expense(*, date, amount, expense_account, paid_from=None, partner=None,
                    description='', user=None, attachment=None, post=True):
+    """ثبتِ هزینه: بدهکارِ حسابِ هزینه، بستانکارِ نقد/بانک یا جاریِ شریک (اگر از جیبِ او پرداخت شده)."""
     _need(expense_account is not None and expense_account.account_type == Account.EXPENSE,
           'نوعِ هزینه باید یک حسابِ هزینه باشد.')
     if partner is not None:
@@ -215,6 +229,7 @@ def record_expense(*, date, amount, expense_account, paid_from=None, partner=Non
 
 def record_income(*, date, amount, income_account, received_in=None, partner=None,
                   description='', user=None, attachment=None, post=True):
+    """ثبتِ درآمد: بدهکارِ نقد/بانک یا جاریِ شریک، بستانکارِ حسابِ درآمد."""
     _need(income_account is not None and income_account.account_type == Account.INCOME,
           'نوعِ درآمد باید یک حسابِ درآمد باشد.')
     if partner is not None:
@@ -230,6 +245,7 @@ def record_income(*, date, amount, income_account, received_in=None, partner=Non
 
 def record_contribution(*, date, amount, partner, into, description='', user=None,
                         attachment=None, post=True):
+    """آوردهٔ سرمایهٔ شریک: بدهکارِ نقد/بانک، بستانکارِ حسابِ سرمایهٔ او."""
     cap = _partner_acc(partner, 'partner_capital')
     return create_entry(
         date=date, description=description or 'آوردهٔ سرمایهٔ %s' % partner,
@@ -239,6 +255,7 @@ def record_contribution(*, date, amount, partner, into, description='', user=Non
 
 def record_drawing(*, date, amount, partner, from_account, description='', user=None,
                    attachment=None, post=True):
+    """برداشتِ شریک: بدهکارِ حسابِ برداشت، بستانکارِ نقد/بانک."""
     drw = _partner_acc(partner, 'partner_drawing')
     return create_entry(
         date=date, description=description or 'برداشتِ %s' % partner,
@@ -248,6 +265,7 @@ def record_drawing(*, date, amount, partner, from_account, description='', user=
 
 def record_transfer(*, date, amount, from_account, to_account, description='', user=None,
                     attachment=None, post=True):
+    """انتقالِ پول بینِ دو حسابِ نقد/بانک (مبدأ و مقصد باید فرق کنند)."""
     _cash(from_account)
     _cash(to_account)
     _need(from_account.pk != to_account.pk, 'مبدأ و مقصد یکی است.')
@@ -276,6 +294,7 @@ def split_by_share(amount, shares):
 
 
 def _year_income_expense(fy):
+    """جمعِ درآمد و هزینهٔ سندهای قطعیِ یک سالِ مالی را به تفکیکِ حساب برمی‌گرداند."""
     rows = (JournalLine.objects
             .filter(entry__status=JournalEntry.POSTED, entry__fiscal_year=fy,
                     account__account_type__in=[Account.INCOME, Account.EXPENSE])
@@ -296,6 +315,7 @@ def _year_income_expense(fy):
 
 
 def closing_preview(fy, today=None):
+    """پیش‌نمایشِ بستنِ سال: سود/زیان، سهمِ شرکا و فهرستِ مشکلاتِ مانعِ بستن (پیش‌نویسِ باز، تاریخِ زود…)."""
     today = today or timezone.localdate()
     problems = []
     if fy.is_closed:
@@ -337,6 +357,7 @@ def closing_preview(fy, today=None):
 
 @transaction.atomic
 def close_year(fy, user, today=None):
+    """سالِ مالی را می‌بندد: سندهای بستنِ درآمد/هزینه و انتقالِ سود به شرکا می‌سازد و سال را قفل می‌کند؛ مشکل ⇒ ValidationError."""
     fy = FiscalYear.objects.select_for_update().get(pk=fy.pk)
     p = closing_preview(fy, today=today)
     if p['problems']:
@@ -397,6 +418,7 @@ PAYMENT_REF = 'tokenpurchase:%s'
 
 
 def _paid_at(purchase):
+    """زمانِ واقعیِ پرداختِ یک خریدِ توکن (از دفترِ LedgerEntry یا زمانِ بازبینی/ساخت)."""
     from app.models import LedgerEntry
     t = (LedgerEntry.objects.filter(entry_type='purchase', reference='purchase#%s' % purchase.pk)
          .order_by('created_at').values_list('created_at', flat=True).first())
@@ -404,6 +426,7 @@ def _paid_at(purchase):
 
 
 def _receiving_account(purchase, conf):
+    """حسابِ نقد/بانکی که پولِ این خرید به آن رسیده (درگاه یا کارتِ مشخص) از روی تنظیماتِ حسابداری."""
     if purchase.payment_method == 'card':
         if purchase.card_account_id:
             acc = Account.objects.filter(card_payment_account_id=purchase.card_account_id,

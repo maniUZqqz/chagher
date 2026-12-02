@@ -12,51 +12,63 @@ from .utils import create_user
 
 
 class CustomUserManagerTests(TestCase):
+    """آزمونِ مدیرِ کاربر."""
     def test_create_user_requires_phone(self):
+        """create_user بدونِ شماره ValueError."""
         with self.assertRaises(ValueError):
             CustomUser.objects.create_user(phone_number='', password='x')
 
     def test_create_superuser_sets_flags(self):
+        """superuser پرچم‌ها را می‌گیرد."""
         admin = CustomUser.objects.create_superuser(phone_number='09121111111', password='AdminPass123')
         self.assertTrue(admin.is_staff)
         self.assertTrue(admin.is_superuser)
         self.assertTrue(admin.is_active)
 
     def test_str_contains_phone(self):
+        """نمایشِ متنیِ کاربر شمارهٔ تلفن را دارد."""
         user = create_user(gym_name='باشگاه تست')
         self.assertIn(user.phone_number, str(user))
 
 
 class TokenWalletTests(TestCase):
+    """آزمونِ کیفِ توکن."""
     def setUp(self):
+        """مربی و برندِ باشگاه را می‌سازد."""
         self.user = create_user()
         self.user.token_balance = 100
         self.user.save()
 
     def test_has_enough_tokens(self):
+        """سنجشِ کفایتِ توکن."""
         self.assertTrue(self.user.has_enough_tokens(100))
         self.assertFalse(self.user.has_enough_tokens(101))
 
     def test_deduct_tokens_success(self):
+        """کسرِ موفق."""
         self.assertTrue(self.user.deduct_tokens(40))
         self.user.refresh_from_db()
         self.assertEqual(self.user.token_balance, 60)
 
     def test_deduct_tokens_insufficient(self):
+        """کسرِ ناکافی رد می‌شود."""
         self.assertFalse(self.user.deduct_tokens(150))
         self.user.refresh_from_db()
         self.assertEqual(self.user.token_balance, 100)
 
     def test_add_tokens(self):
+        """افزودنِ توکن."""
         self.user.add_tokens(50)
         self.user.refresh_from_db()
         self.assertEqual(self.user.token_balance, 150)
 
     def test_gym_brand_copies_initial_balance(self):
+        """برند موجودیِ اولیه را کپی می‌کند."""
         brand = GymBrand.objects.create(user=self.user, gym_name='باشگاه تست')
         self.assertEqual(brand.token_balance, 100)
 
     def test_deduct_syncs_user_and_brand(self):
+        """کسر کاربر و برند را هم‌گام می‌کند."""
         brand = GymBrand.objects.create(user=self.user, gym_name='باشگاه تست')
         self.assertTrue(self.user.deduct_tokens(30))
         brand.refresh_from_db()
@@ -65,12 +77,14 @@ class TokenWalletTests(TestCase):
         self.assertEqual(self.user.token_balance, 70)
 
     def test_add_syncs_user_and_brand(self):
+        """افزودن کاربر و برند را هم‌گام می‌کند."""
         brand = GymBrand.objects.create(user=self.user, gym_name='باشگاه تست')
         self.user.add_tokens(25)
         brand.refresh_from_db()
         self.assertEqual(brand.token_balance, 125)
 
     def test_effective_balance_uses_brand_wallet(self):
+        """موجودیِ مؤثر از کیفِ برند می‌آید."""
         brand = GymBrand.objects.create(user=self.user, gym_name='باشگاه تست')
         brand.token_balance = 500
         brand.save()
@@ -80,7 +94,9 @@ class TokenWalletTests(TestCase):
 
 
 class DiscountCodeTests(TestCase):
+    """آزمونِ کدِ تخفیف."""
     def setUp(self):
+        """کد و کاربر را می‌سازد."""
         self.creator = create_user(phone='09122222222')
         self.buyer = create_user(phone='09123333333')
         self.code = DiscountCode.objects.create(
@@ -88,17 +104,20 @@ class DiscountCodeTests(TestCase):
         )
 
     def test_apply_discount_math(self):
+        """محاسبهٔ تخفیف."""
         final_price, discount = self.code.apply_discount(Decimal('1000'))
         self.assertEqual(final_price, Decimal('800'))
         self.assertEqual(discount, Decimal('200'))
 
     def test_inactive_code_rejected(self):
+        """کدِ غیرفعال رد می‌شود."""
         self.code.is_active = False
         self.code.save()
         can_use, _ = self.code.can_use(self.buyer)
         self.assertFalse(can_use)
 
     def test_single_use_per_user(self):
+        """هر کاربر فقط یک بار."""
         DiscountCodeUsage.objects.create(
             discount_code=self.code, user=self.buyer,
             purchase_amount=Decimal('1000'), discount_amount=Decimal('200'),
@@ -113,7 +132,9 @@ class DiscountCodeTests(TestCase):
 
 
 class TokenPackageTests(TestCase):
+    """آزمونِ بستهٔ توکن."""
     def test_calculate_price(self):
+        """محاسبهٔ قیمت."""
         package = TokenPackage.objects.create(
             name='پایه', token_amount=100, price_per_50_tokens=Decimal('50000')
         )
@@ -122,7 +143,9 @@ class TokenPackageTests(TestCase):
 
 
 class GymClientModelTests(TestCase):
+    """آزمونِ مدلِ مشتریِ باشگاه."""
     def setUp(self):
+        """مربی را می‌سازد."""
         self.owner = create_user(gym_name='باشگاه تست')
 
     def test_access_code_generated_automatically(self):
@@ -142,6 +165,7 @@ class GymClientModelTests(TestCase):
         self.assertEqual(len(client.access_code), 8)
 
     def test_access_codes_are_unique(self):
+        """کدهای دسترسی یکتا هستند."""
         codes = {GymClient.objects.create(gym_owner=self.owner).access_code for _ in range(20)}
         self.assertEqual(len(codes), 20)
 
@@ -159,18 +183,22 @@ class GymClientModelTests(TestCase):
 
 
 class TokenRequestTests(TestCase):
+    """آزمونِ درخواستِ توکن."""
     def setUp(self):
+        """مربی و مشتری را می‌سازد."""
         self.owner = create_user(gym_name='باشگاه تست')
         self.owner.token_balance = 200
         self.owner.save()
         self.gym_client = GymClient.objects.create(gym_owner=self.owner, name='مشتری تست')
 
     def _make_request(self, tokens=50):
+        """درخواستِ tokens توکن می‌سازد."""
         return TokenRequest.objects.create(
             client=self.gym_client, gym_owner=self.owner, requested_tokens=tokens
         )
 
     def test_approve_without_client_user_reserves_pending(self):
+        """تأیید بدونِ کاربرِ متصل توکن را رزرو می‌کند."""
         req = self._make_request(50)
         success, _ = req.approve('تایید شد')
         self.assertTrue(success)
@@ -181,6 +209,7 @@ class TokenRequestTests(TestCase):
         self.assertEqual(self.gym_client.pending_tokens, 50)
 
     def test_approve_with_client_user_adds_directly(self):
+        """تأیید با کاربرِ متصل مستقیم اضافه می‌کند."""
         client_user = create_user(phone='09990000001')
         self.gym_client.client_user = client_user
         self.gym_client.save()
@@ -191,6 +220,7 @@ class TokenRequestTests(TestCase):
         self.assertEqual(client_user.token_balance, 50)
 
     def test_approve_insufficient_owner_balance(self):
+        """موجودیِ ناکافیِ مربی رد می‌شود."""
         self.owner.token_balance = 10
         self.owner.save()
         req = self._make_request(50)
@@ -199,6 +229,7 @@ class TokenRequestTests(TestCase):
         self.assertEqual(req.status, 'pending')
 
     def test_double_approve_blocked(self):
+        """تأییدِ دوباره ممنوع است."""
         req = self._make_request(50)
         req.approve()
         success, _ = req.approve()
@@ -207,6 +238,7 @@ class TokenRequestTests(TestCase):
         self.assertEqual(self.owner.token_balance, 150)  # فقط یکبار کسر شده
 
     def test_reject(self):
+        """رد کردنِ درخواست."""
         req = self._make_request(50)
         success, _ = req.reject('رد شد')
         self.assertTrue(success)
@@ -223,11 +255,13 @@ class APIConfigTests(TestCase):
     """
 
     def test_multiple_providers_can_be_active(self):
+        """چند ارائه‌دهنده هم‌زمان فعال‌اند."""
         APIConfig.objects.create(name='اول', api_key='k1', priority=1, is_active=True)
         APIConfig.objects.create(name='دوم', api_key='k2', priority=2, is_active=True)
         self.assertEqual(APIConfig.objects.filter(is_active=True).count(), 2)
 
     def test_chain_is_ordered_by_priority(self):
+        """زنجیره به ترتیبِ اولویت است."""
         APIConfig.objects.create(name='سوم', api_key='k3', priority=3, is_active=True)
         APIConfig.objects.create(name='اول', api_key='k1', priority=1, is_active=True)
         APIConfig.objects.create(name='دوم', api_key='k2', priority=2, is_active=True)
@@ -237,6 +271,7 @@ class APIConfigTests(TestCase):
         )
 
     def test_chain_excludes_inactive(self):
+        """غیرفعال‌ها در زنجیره نیستند."""
         APIConfig.objects.create(name='فعال', api_key='k1', priority=1, is_active=True)
         APIConfig.objects.create(name='خاموش', api_key='k2', priority=2, is_active=False)
 
@@ -253,11 +288,13 @@ class APIConfigTests(TestCase):
             )
 
     def test_get_active_config_default_when_empty(self):
+        """بدونِ ارائه‌دهنده پیش‌فرض برمی‌گردد."""
         config = APIConfig.get_active_config()
         self.assertEqual(config['api_key'], '')
         self.assertIn('base_url', config)
 
     def test_get_active_config_returns_highest_priority(self):
+        """اولین اولویت برمی‌گردد."""
         APIConfig.objects.create(
             name='پشتیبان', api_key='backup', priority=5, is_active=True
         )
@@ -273,6 +310,7 @@ class LocalProviderTests(TestCase):
     """مدل محلی (اولاما و مشابه) بدون کلید API باید کار کند."""
 
     def test_local_provider_needs_no_api_key(self):
+        """ارائه‌دهندهٔ محلی کلیدِ API نمی‌خواهد."""
         provider = APIConfig.objects.create(
             name='اولامای سرور خودم',
             provider_type=APIConfig.TYPE_LOCAL,
@@ -287,6 +325,7 @@ class LocalProviderTests(TestCase):
         self.assertEqual(provider.as_config()['api_key'], 'local')
 
     def test_local_provider_keeps_explicit_key_if_given(self):
+        """کلیدِ صریح حفظ می‌شود."""
         provider = APIConfig.objects.create(
             name='سرور با کلید',
             provider_type=APIConfig.TYPE_LOCAL,
@@ -306,6 +345,7 @@ class LocalProviderTests(TestCase):
         self.assertEqual(provider.resolved_api_key, '')
 
     def test_config_carries_timeout(self):
+        """پیکربندی مهلتِ پاسخ را همراه دارد."""
         provider = APIConfig.objects.create(
             name='کند', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://localhost:11434/v1', model_name='llama3.2',

@@ -18,12 +18,15 @@ from app.models import ClientProgram, CustomUser
 
 
 class Command(BaseCommand):
+    """دستورِ manage.py backfill_athlete_profiles: برای مشتریانِ قدیمیِ هر مربی پروفایلِ ورزشکار می‌سازد/وصل می‌کند."""
     help = 'وصل‌کردنِ برنامه‌های قدیمیِ مربی‌ها به پروفایلِ ورزشکار (از روی نام)'
 
     def add_arguments(self, parser):
+        """گزینهٔ --dry-run (فقط گزارش)."""
         parser.add_argument('--dry-run', action='store_true', help='فقط گزارش؛ چیزی ذخیره نشود')
 
     def handle(self, *args, **opts):
+        """مشتری‌ها را با نام تطبیق می‌دهد، پروفایل‌های نبود را می‌سازد و شمارِ ساخته/وصل‌شده را چاپ می‌کند (dry-run: بدونِ ذخیره)."""
         dry = opts['dry_run']
         made = linked = 0
         coaches = CustomUser.objects.filter(account_type=CustomUser.ACCOUNT_TYPE_COACH)

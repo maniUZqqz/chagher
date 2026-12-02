@@ -14,9 +14,11 @@ from .utils import BaseAPITestCase, create_user
 
 
 class RegisterAPITests(BaseAPITestCase):
+    """آزمونِ ثبت‌نامِ مربی."""
     url = '/api/auth/register/'
 
     def test_register_success(self):
+        """ثبت‌نام با کدِ پیامکی موفق است."""
         # ثبت‌نام از زمانی که کدِ پیامکی اجباری شد، بدونِ کد رد می‌شود؛
         # کد را همان‌جایی می‌گیریم که خودِ سامانه می‌سازد.
         from app.sms_hook import issue_registration_code
@@ -33,6 +35,7 @@ class RegisterAPITests(BaseAPITestCase):
         self.assertTrue(CustomUser.objects.filter(phone_number='09121234567').exists())
 
     def test_register_duplicate_phone(self):
+        """شمارهٔ تکراری رد می‌شود."""
         create_user(phone='09121234567')
         response = self.client.post(self.url, {
             'phone_number': '09121234567',
@@ -42,6 +45,7 @@ class RegisterAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_register_password_mismatch(self):
+        """رمز و تکرار نامطابق رد می‌شود."""
         response = self.client.post(self.url, {
             'phone_number': '09121234567',
             'password': 'StrongPass123',
@@ -50,6 +54,7 @@ class RegisterAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_register_short_password(self):
+        """رمزِ کوتاه رد می‌شود."""
         response = self.client.post(self.url, {
             'phone_number': '09121234567',
             'password': 'short',
@@ -59,12 +64,15 @@ class RegisterAPITests(BaseAPITestCase):
 
 
 class LoginAPITests(BaseAPITestCase):
+    """آزمونِ ورود و خروج."""
     url = '/api/auth/login/'
 
     def setUp(self):
+        """کاربرِ نمونه می‌سازد."""
         self.user = create_user(phone='09121234567', password='StrongPass123')
 
     def test_login_success(self):
+        """ورودِ درست توکن می‌دهد."""
         response = self.client.post(self.url, {
             'phone_number': '09121234567',
             'password': 'StrongPass123',
@@ -73,6 +81,7 @@ class LoginAPITests(BaseAPITestCase):
         self.assertIn('token', response.data)
 
     def test_login_wrong_password(self):
+        """رمزِ غلط ۴۰۰ می‌دهد."""
         response = self.client.post(self.url, {
             'phone_number': '09121234567',
             'password': 'WrongPass123',
@@ -80,12 +89,14 @@ class LoginAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_logout_deletes_token(self):
+        """خروج توکن را حذف می‌کند."""
         self.auth(self.user)
         response = self.client.post('/api/auth/logout/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(Token.objects.filter(user=self.user).exists())
 
     def test_logout_requires_auth(self):
+        """خروج بدونِ ورود ۴۰۱ است."""
         response = self.client.post('/api/auth/logout/')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
@@ -96,12 +107,15 @@ class PasswordResetAPITests(BaseAPITestCase):
     confirm_url = '/api/auth/password-reset/confirm/'
 
     def setUp(self):
+        """کاربر و آدرس‌های بازیابی را آماده می‌کند."""
         self.user = create_user(phone='09121234567', password='OldPass1234')
 
     def _request_code(self, phone='09121234567'):
+        """درخواستِ کدِ بازیابی برای یک شماره."""
         return self.client.post(self.request_url, {'phone_number': phone})
 
     def test_full_reset_flow_with_otp(self):
+        """چرخهٔ کاملِ بازیابی با کدِ OTP."""
         response = self._request_code()
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
@@ -117,6 +131,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertTrue(self.user.check_password('NewPass1234'))
 
     def test_code_is_single_use(self):
+        """کد فقط یک بار مصرف می‌شود."""
         self._request_code()
         otp = PasswordResetOTP.objects.get(user=self.user, is_used=False)
         payload = {
@@ -131,6 +146,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_wrong_code_rejected_and_password_unchanged(self):
+        """کدِ غلط رد و رمز دست‌نخورده می‌ماند."""
         self._request_code()
         response = self.client.post(self.confirm_url, {
             'phone_number': '09121234567',
@@ -143,6 +159,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertTrue(self.user.check_password('OldPass1234'))
 
     def test_code_blocked_after_max_attempts(self):
+        """بعد از حداکثر تلاش کد بسته می‌شود."""
         self._request_code()
         otp = PasswordResetOTP.objects.get(user=self.user, is_used=False)
         wrong = '0000' if otp.code != '0000' else '1111'
@@ -161,6 +178,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertTrue(self.user.check_password('OldPass1234'))
 
     def test_expired_code_rejected(self):
+        """کدِ منقضی رد می‌شود."""
         self._request_code()
         otp = PasswordResetOTP.objects.get(user=self.user, is_used=False)
         expired_time = timezone.now() - timedelta(minutes=PasswordResetOTP.OTP_EXPIRY_MINUTES + 1)
@@ -190,6 +208,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertTrue(self.user.check_password('OldPass1234'))
 
     def test_reset_invalidates_existing_tokens(self):
+        """بازیابیِ رمز توکن‌های قبلی را باطل می‌کند."""
         token = Token.objects.create(user=self.user)
         self._request_code()
         otp = PasswordResetOTP.objects.get(user=self.user, is_used=False)
@@ -200,6 +219,7 @@ class PasswordResetAPITests(BaseAPITestCase):
         self.assertFalse(Token.objects.filter(key=token.key).exists())
 
     def test_new_request_invalidates_previous_code(self):
+        """درخواستِ تازه کدِ قبلی را باطل می‌کند."""
         self._request_code()
         first = PasswordResetOTP.objects.get(user=self.user, is_used=False)
         self._request_code()
@@ -213,13 +233,16 @@ class AuthThrottleTests(APITestCase):
     """محدودسازی نرخ روی endpoint های حساس (ضد brute-force)"""
 
     def setUp(self):
+        """rate-limit را برای این آزمون‌ها روشن می‌کند."""
         cache.clear()
         create_user(phone='09121234567', password='StrongPass123')
 
     def tearDown(self):
+        """rate-limit را به حالتِ آزمون برمی‌گرداند."""
         cache.clear()
 
     def test_login_throttled_after_limit(self):
+        """بعد از ۱۰ تلاشِ ورود در دقیقه ۴۲۹."""
         # نرخ login: 10/min — درخواست یازدهم باید 429 بگیرد
         for _ in range(10):
             response = self.client.post('/api/auth/login/', {
@@ -232,6 +255,7 @@ class AuthThrottleTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
 
     def test_client_access_throttled(self):
+        """ورودِ مشتری با کد بعد از ۳۰ تلاش در ساعت ۴۲۹."""
         # نرخ client-access: 30/hour — جلوی حدس زدن کد را می‌گیرد
         for _ in range(30):
             self.client.post('/api/client-access/', {'access_code': '123456'})
@@ -240,12 +264,15 @@ class AuthThrottleTests(APITestCase):
 
 
 class ChangePasswordAPITests(BaseAPITestCase):
+    """آزمونِ تغییرِ رمز."""
     url = '/api/auth/change-password/'
 
     def setUp(self):
+        """کاربرِ نمونه می‌سازد."""
         self.user = create_user(phone='09121234567', password='OldPass1234')
 
     def test_requires_auth(self):
+        """بدونِ ورود ۴۰۱."""
         response = self.client.post(self.url, {
             'old_password': 'OldPass1234',
             'new_password': 'NewPass1234',
@@ -254,6 +281,7 @@ class ChangePasswordAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_change_success_rotates_token(self):
+        """تغییرِ موفق توکنِ ورود را عوض می‌کند."""
         self.auth(self.user)
         old_token = Token.objects.get(user=self.user).key
 
@@ -283,6 +311,7 @@ class ChangePasswordAPITests(BaseAPITestCase):
         )
 
     def test_wrong_old_password(self):
+        """رمزِ فعلیِ غلط رد می‌شود."""
         self.auth(self.user)
         response = self.client.post(self.url, {
             'old_password': 'WrongPass1234',
@@ -295,6 +324,7 @@ class ChangePasswordAPITests(BaseAPITestCase):
         self.assertTrue(self.user.check_password('OldPass1234'))
 
     def test_new_password_mismatch(self):
+        """رمزِ تازه و تکرار نامطابق رد می‌شود."""
         self.auth(self.user)
         response = self.client.post(self.url, {
             'old_password': 'OldPass1234',
@@ -304,6 +334,7 @@ class ChangePasswordAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_new_password_same_as_old(self):
+        """رمزِ تازهٔ برابرِ قدیمی رد می‌شود."""
         self.auth(self.user)
         response = self.client.post(self.url, {
             'old_password': 'OldPass1234',
@@ -313,6 +344,7 @@ class ChangePasswordAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_new_password_too_short(self):
+        """رمزِ تازهٔ کوتاه رد می‌شود."""
         self.auth(self.user)
         response = self.client.post(self.url, {
             'old_password': 'OldPass1234',
@@ -323,18 +355,22 @@ class ChangePasswordAPITests(BaseAPITestCase):
 
 
 class UserProfileAPITests(BaseAPITestCase):
+    """آزمونِ پروفایلِ کاربر."""
     url = '/api/user/profile/'
 
     def setUp(self):
+        """کاربرِ نمونه می‌سازد."""
         self.user = create_user(phone='09121234567', gym_name='باشگاه تست')
         self.user.token_balance = 75
         self.user.save()
 
     def test_profile_requires_auth(self):
+        """پروفایل بدونِ ورود ۴۰۱."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_get_profile(self):
+        """خواندنِ پروفایل."""
         self.auth(self.user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -342,6 +378,7 @@ class UserProfileAPITests(BaseAPITestCase):
         self.assertEqual(response.data['token_balance'], 75)
 
     def test_patch_profile(self):
+        """ویرایشِ جزئیِ پروفایل."""
         self.auth(self.user)
         response = self.client.patch(self.url, {'gym_name': 'باشگاه جدید'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)

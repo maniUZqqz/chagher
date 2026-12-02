@@ -19,9 +19,11 @@ from .models import (AthleteProfile, ClientProgram, Equipment, EquipmentScan,
 
 
 class AthleteProfileSerializer(serializers.ModelSerializer):
+    """سریالایزرِ پروفایلِ ورزشکارِ شخصی (B2C)."""
     is_complete = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = AthleteProfile
         fields = [
             'full_name', 'age', 'gender', 'height', 'weight', 'goal',
@@ -32,6 +34,7 @@ class AthleteProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ['is_complete', 'updated_at']
 
     def validate_program_days(self, value):
+        """روزهای تمرین باید ۱ تا ۷ باشد."""
         if not 1 <= value <= 7:
             raise serializers.ValidationError('روزهای تمرین باید بینِ ۱ تا ۷ باشد.')
         return value
@@ -43,6 +46,7 @@ class AthleteProfileView(APIView):
     serializer_class = AthleteProfileSerializer
 
     def _profile(self, request):
+        """پروفایلِ کاربر را برمی‌گرداند (اگر نبود می‌سازد)."""
         profile, _ = AthleteProfile.objects.get_or_create(
             user=request.user,
             defaults={'full_name': request.user.first_name or ''},
@@ -50,6 +54,7 @@ class AthleteProfileView(APIView):
         return profile
 
     def get(self, request):
+        """پروفایلِ ورزشکار + پیش‌فرض‌های فرمِ ساختِ برنامه."""
         profile = self._profile(request)
         return Response({
             'profile': AthleteProfileSerializer(profile).data,
@@ -57,12 +62,15 @@ class AthleteProfileView(APIView):
         })
 
     def patch(self, request):
+        """ویرایشِ جزئیِ پروفایل."""
         return self._save(request, partial=True)
 
     def put(self, request):
+        """ویرایشِ کاملِ پروفایل."""
         return self._save(request, partial=False)
 
     def _save(self, request, partial):
+        """اعتبارسنجی و ذخیرهٔ پروفایل؛ خروجی: پروفایلِ تازه و پیش‌فرض‌های برنامه."""
         profile = self._profile(request)
         serializer = AthleteProfileSerializer(profile, data=request.data, partial=partial)
         if not serializer.is_valid():
@@ -86,6 +94,7 @@ class MyStatusView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """وضعیتِ حسابِ ورزشکار برای اپ: پروفایل کامل است؟ تجهیزات، موجودیِ توکن، سهمیهٔ رایگان و گام بعدیِ پیشنهادی."""
         user = request.user
         profile = AthleteProfile.objects.filter(user=user).first()
         equipment_count = Equipment.objects.filter(user=user).count()
@@ -200,6 +209,7 @@ class MyFeaturesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """قابلیت‌های فعال و قیمتِ هر کار برای کاربرِ جاری (برنامه‌سازِ دستی، اسکن، فرم‌چک، هوش مصنوعی…) تا اپ منو و دکمه‌ها را نشان بدهد."""
         from django.urls import reverse
 
         settings_obj = PlatformSettings.get_solo()

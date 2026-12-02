@@ -94,10 +94,13 @@ def count_pdf_pages(pdf_bytes):
 
 
 class _FakeUser:
+    """کاربرِ ساختگی برای PDF (بدونِ باشگاه)."""
     gym_name = 'باشگاه نمونه'
 
     class _Rel:
+        """رابطهٔ client_profile ساختگی."""
         def first(self):
+            """همیشه None."""
             return None
 
     client_profile = _Rel()
@@ -109,6 +112,7 @@ class _FakeProgram:
     GENDER_CHOICES = [('M', 'مرد'), ('F', 'زن')]
 
     def __init__(self, workout='', meal='', days=4):
+        """برنامهٔ ساختگی با متنِ ورزشی/غذایی و روزها."""
         self.name = 'علی رضایی'
         self.age = 28
         self.gender = 'M'
@@ -123,7 +127,9 @@ class _FakeProgram:
 
 
 class WorkoutParsingTests(TestCase):
+    """آزمونِ تجزیهٔ برنامهٔ ورزشی."""
     def test_sessions_and_rest_line_are_parsed(self):
+        """جلسه‌ها و خطِ استراحت تجزیه می‌شوند."""
         intro, sessions = parse_workout(WORKOUT_MD)
         self.assertEqual(len(sessions), 4)
         self.assertTrue(intro)
@@ -135,22 +141,27 @@ class WorkoutParsingTests(TestCase):
         self.assertEqual([len(s['blocks']) for s in sessions], [2, 3, 2, 2])
 
     def test_session_numbers_follow_the_program(self):
+        """شماره‌ی جلسه‌ها با برنامه می‌خواند."""
         _, sessions = parse_workout(WORKOUT_MD)
         self.assertEqual([s['number'] for s in sessions], [1, 2, 3, 4])
 
     def test_section_heading_is_not_treated_as_content(self):
+        """عنوانِ بخش محتوا حساب نمی‌شود."""
         intro, _ = parse_workout(WORKOUT_MD)
         self.assertFalse(any('برنامه ورزشی' in line for line in intro))
 
 
 class MealParsingTests(TestCase):
+    """آزمونِ تجزیهٔ برنامهٔ غذایی."""
     def test_days_summary_and_supplements(self):
+        """روزها، خلاصه و مکمل‌ها."""
         summary, days, supplements = parse_meal(MEAL_MD)
         self.assertEqual(len(days), 4)
         self.assertEqual(len(supplements), 2)
         self.assertTrue(any('انرژی روزانه' in line for line in summary))
 
     def test_supplements_are_not_mixed_into_last_day(self):
+        """مکمل‌ها به آخرین روز نمی‌چسبند."""
         _, days, _ = parse_meal(MEAL_MD)
         self.assertFalse(any('ویتامین D' in line for line in days[-1]['lines']))
 
@@ -159,6 +170,7 @@ class ColumnChunkingTests(TestCase):
     """سقف صفحه نباید نقض شود و هیچ جلسه/روزی نباید گم شود."""
 
     def test_workout_never_exceeds_two_pages(self):
+        """برنامهٔ ورزشی از ۲ صفحه بیشتر نمی‌شود."""
         for count in range(1, 8):
             groups = _chunk_columns(
                 list(range(count)), WORKOUT_COLS_PER_PAGE, WORKOUT_MAX_PAGES
@@ -167,6 +179,7 @@ class ColumnChunkingTests(TestCase):
             self.assertEqual(sum(len(g) for g in groups), count, f'{count} جلسه')
 
     def test_meal_never_exceeds_its_page_budget(self):
+        """غذایی از بودجهٔ صفحه فراتر نمی‌رود."""
         for count in range(1, 8):
             groups = _chunk_columns(
                 list(range(count)), MEAL_BOXES_PER_PAGE, MEAL_MAX_PAGES
@@ -175,6 +188,7 @@ class ColumnChunkingTests(TestCase):
             self.assertEqual(sum(len(g) for g in groups), count, f'{count} روز')
 
     def test_normal_case_uses_three_columns_and_two_meal_boxes(self):
+        """حالتِ عادی سه ستون و دو کادرِ غذا."""
         self.assertEqual(
             [len(g) for g in _chunk_columns(list(range(6)), WORKOUT_COLS_PER_PAGE, WORKOUT_MAX_PAGES)],
             [3, 3],
@@ -186,12 +200,15 @@ class ColumnChunkingTests(TestCase):
 
 
 class PdfRenderingTests(TestCase):
+    """آزمونِ رندرِ PDF."""
     def test_workout_pdf_fits_two_pages(self):
+        """PDFِ ورزشی دو صفحه است."""
         content, _ = generate_pdf(_FakeProgram(WORKOUT_MD, MEAL_MD), section='workout')
         self.assertTrue(content.startswith(b'%PDF'))
         self.assertLessEqual(count_pdf_pages(content), WORKOUT_MAX_PAGES)
 
     def test_meal_pdf_fits_three_pages(self):
+        """PDFِ غذایی سه صفحه است."""
         content, _ = generate_pdf(_FakeProgram(WORKOUT_MD, MEAL_MD), section='meal')
         self.assertTrue(content.startswith(b'%PDF'))
         self.assertLessEqual(count_pdf_pages(content), MEAL_MAX_PAGES)
@@ -218,6 +235,7 @@ class PdfRenderingTests(TestCase):
         self.assertTrue(content.startswith(b'%PDF'))
 
     def test_empty_program_still_renders(self):
+        """برنامهٔ خالی هم ساخته می‌شود."""
         content, _ = generate_pdf(_FakeProgram('', ''), section='both')
         self.assertTrue(content.startswith(b'%PDF'))
 
@@ -230,6 +248,7 @@ class PdfRenderingTests(TestCase):
             self.assertNotIn(label, html, f'«{label}» نباید در PDF بیاید')
 
     def test_header_and_footer_present(self):
+        """سرصفحه و پاصفحه هست."""
         from pdf_generator.pdf_gen import (
             COACH_NOTE_TEXT, DISCLAIMER_TEXT, _build_html,
         )
@@ -258,11 +277,13 @@ class BidiProtectionTests(TestCase):
     POP = chr(0x202C)
 
     def test_sets_reps_are_wrapped(self):
+        """«ست×تکرار» از آشفتگیِ راست‌به‌چپ محافظت می‌شود."""
         out = _protect_sets_reps('اسکات — 4×8')
         self.assertIn(self.LRE, out)
         self.assertIn(self.POP, out)
 
     def test_persian_digits_are_handled(self):
+        """ارقامِ فارسی هم کار می‌کند."""
         self.assertIn(self.LRE, _protect_sets_reps('پرس سینه — ۳×۱۲'))
 
     def test_superset_separator_is_not_wrapped(self):
@@ -271,6 +292,7 @@ class BidiProtectionTests(TestCase):
         self.assertNotIn(self.LRE, out)
 
     def test_is_idempotent(self):
+        """اجرای دوباره چیزی را عوض نمی‌کند."""
         once = _protect_sets_reps('4×8')
         self.assertEqual(_protect_sets_reps(once), once)
 
@@ -284,6 +306,7 @@ class BidiProtectionTests(TestCase):
         self.assertIn(f'{self.LRE}۳×۸-۱۰{self.POP}', out)
 
     def test_a_range_on_the_sets_side_is_covered_too(self):
+        """بازه در سمتِ ست هم پوشش داده می‌شود."""
         out = _protect_sets_reps('پرس — ۲-۳×۱۰')
         self.assertIn(f'{self.LRE}۲-۳×۱۰{self.POP}', out)
 
@@ -317,15 +340,20 @@ WORKOUT_WITH_STRATEGY = """## برنامه ورزشی
 
 
 class _FakeLogo:
+    """لوگوی ساختگی (مسیرِ فایل)."""
     def __init__(self, path):
+        """مسیرِ فایل را نگه می‌دارد."""
         self.path = path
 
     def __bool__(self):
+        """درست یعنی مسیر خالی نیست."""
         return bool(self.path)
 
 
 class _FakeBrand:
+    """برندِ ساختگی دارای لوگو."""
     def __init__(self, path):
+        """لوگو را از مسیر می‌سازد."""
         self.logo = _FakeLogo(path)
 
 
@@ -335,12 +363,15 @@ class _CoachUser:
     gym_name = 'باشگاه نمونه'
 
     class _Rel:
+        """رابطهٔ client_profile ساختگی."""
         def first(self):
+            """همیشه None."""
             return None
 
     client_profile = _Rel()
 
     def __init__(self, logo_path):
+        """مربیِ ساختگی با برندِ دارای لوگو."""
         self.gym_brand = _FakeBrand(logo_path)
 
 
@@ -350,21 +381,28 @@ class _AthleteUser:
     gym_name = 'باشگاه نمونه'
 
     class _Membership:
+        """عضویتِ ساختگیِ ورزشکار در باشگاهِ یک مربی."""
         def __init__(self, coach):
+            """مربیِ مالک را نگه می‌دارد."""
             self.gym_owner = coach
 
     class _Rel:
+        """رابطهٔ client_profile ساختگی."""
         def __init__(self, membership):
+            """عضویت را نگه می‌دارد."""
             self._membership = membership
 
         def first(self):
+            """عضویت را برمی‌گرداند."""
             return self._membership
 
     def __init__(self, logo_path):
+        """ورزشکارِ ساختگی که عضوِ باشگاهِ مربیِ دارای لوگو است."""
         self.client_profile = self._Rel(self._Membership(_CoachUser(logo_path)))
 
 
 def _branded_program(logo_path, user_class=_CoachUser, **kwargs):
+    """برنامهٔ ساختگی با کاربرِ user_class و لوگوی logo_path."""
     program = _FakeProgram(**kwargs)
     program.user = user_class(logo_path)
     return program
@@ -374,10 +412,12 @@ class HeaderAndLogoTests(TestCase):
     """لوگوی ثابت ما و لوگوی همان باشگاه، بالای هر صفحه."""
 
     def setUp(self):
+        """لوگوی موقت را می‌سازد."""
         # از خود فایل لوگوی پروژه استفاده می‌شود تا تست به فایل موقت وابسته نباشد
         self.logo_path = LOGO_FILE
 
     def test_both_logos_are_placed_at_the_top(self):
+        """هر دو لوگو بالای صفحه می‌نشینند."""
         html = _build_html(
             _branded_program(self.logo_path, workout=WORKOUT_WITH_STRATEGY),
             section='workout',
@@ -386,6 +426,7 @@ class HeaderAndLogoTests(TestCase):
         self.assertIn('@top-right', html, 'لوگوی باشگاه باید بالای صفحه باشد')
 
     def test_without_a_gym_logo_only_ours_is_drawn(self):
+        """بدونِ لوگوی باشگاه فقط لوگوی ما."""
         html = _build_html(
             _FakeProgram(WORKOUT_WITH_STRATEGY), section='workout'
         )
@@ -400,6 +441,7 @@ class HeaderAndLogoTests(TestCase):
         self.assertEqual(_gym_logo_path(program), self.logo_path)
 
     def test_a_missing_logo_file_does_not_break_the_pdf(self):
+        """نبودنِ فایلِ لوگو PDF را خراب نمی‌کند."""
         program = _branded_program(
             r'/no/such/logo.png', workout=WORKOUT_WITH_STRATEGY
         )
@@ -414,6 +456,7 @@ class HeaderAndLogoTests(TestCase):
         self.assertGreaterEqual(NOTE_FONT_PT, 11)
 
     def test_the_header_line_keeps_its_distance_from_the_content(self):
+        """خطِ سرصفحه فاصله‌اش را از محتوا حفظ می‌کند."""
         self.assertGreaterEqual(HEADER_GAP_BELOW_MM, 6)
         self.assertGreater(PAGE_MARGIN_TOP_MM, LOGO_HEIGHT_MM)
 
@@ -422,6 +465,7 @@ class NoteBoxTests(TestCase):
     """استراتژی و استراحت بین ست‌ها: دو متن، یک کادر."""
 
     def test_strategy_and_rest_share_a_single_box(self):
+        """استراتژی و استراحت یک کادرند."""
         html = _build_html(
             _FakeProgram(WORKOUT_WITH_STRATEGY), section='workout'
         )
@@ -433,6 +477,7 @@ class NoteBoxTests(TestCase):
         )
 
     def test_the_box_breathes_from_the_page_and_from_the_columns(self):
+        """کادر از لبهٔ صفحه و ستون‌ها فاصله دارد."""
         html = _build_html(
             _FakeProgram(WORKOUT_WITH_STRATEGY), section='workout'
         )
@@ -440,11 +485,13 @@ class NoteBoxTests(TestCase):
         self.assertGreater(NOTE_LINE_GAP_MM, 0)
 
     def test_supplements_get_the_same_box_as_the_strategy(self):
+        """مکمل‌ها همان کادرِ استراتژی را دارند."""
         html = _build_html(_FakeProgram(meal=MEAL_MD), section='meal')
         self.assertIn('class="note note-supp"', html)
         self.assertIn('مکمل‌ها', html)
 
     def test_the_old_borderless_intro_is_gone(self):
+        """مقدمهٔ قدیمیِ بدونِ کادر حذف شده."""
         html = _build_html(
             _FakeProgram(WORKOUT_WITH_STRATEGY), section='workout'
         )
@@ -460,20 +507,24 @@ class MealStackingTests(TestCase):
         return html.split('</style>')[1]
 
     def test_days_are_stacked_not_placed_side_by_side(self):
+        """روزهای غذایی زیرِ هم‌اند نه کنارِ هم."""
         body = self._body(_build_html(_FakeProgram(meal=MEAL_MD), section='meal'))
         self.assertNotIn('--cols', body, 'کادر روز نباید ستونی چیده شود')
         self.assertIn('<div class="grid">', body)
 
     def test_the_stacked_grid_is_a_single_full_width_column(self):
+        """شبکهٔ غذایی یک ستونِ تمام‌عرض است."""
         html = _build_html(_FakeProgram(meal=MEAL_MD), section='meal')
         self.assertIn('.meal .grid', html)
         self.assertIn('grid-template-columns: 1fr;', html)
 
     def test_meal_text_breathes_more_than_the_workout_columns(self):
+        """متنِ غذایی بازتر از ستون‌های ورزشی است."""
         self.assertGreater(MEAL_PAD_Y_MM, COLUMN_PAD_Y_MM)
         self.assertGreater(MEAL_PAD_X_MM, COLUMN_PAD_X_MM)
 
     def test_workout_still_uses_side_by_side_columns(self):
+        """برنامهٔ ورزشی همچنان کنارِ هم است."""
         body = self._body(
             _build_html(_FakeProgram(WORKOUT_WITH_STRATEGY), section='workout')
         )
@@ -503,6 +554,7 @@ class GeneratedCssTests(TestCase):
     """خروجی HTML باید معتبر بماند — این فایل یک f-string بزرگ است."""
 
     def test_the_style_block_has_balanced_braces(self):
+        """آکولادهای CSSِ تولیدی متوازن‌اند."""
         html = _build_html(
             _branded_program(LOGO_FILE, workout=WORKOUT_WITH_STRATEGY, meal=MEAL_MD),
             section='both',
@@ -547,6 +599,7 @@ class MealRowGroupingTests(TestCase):
     ]
 
     def test_each_meal_becomes_one_row(self):
+        """هر وعده یک ردیف است."""
         rows = group_meal_rows(self.DAY)
         self.assertEqual(
             [row['label'] for row in rows],
@@ -554,6 +607,7 @@ class MealRowGroupingTests(TestCase):
         )
 
     def test_items_of_a_meal_are_joined_on_one_line(self):
+        """اقلامِ یک وعده در یک خط می‌آیند."""
         rows = group_meal_rows(self.DAY)
         breakfast = rows[0]
         self.assertEqual(
@@ -570,6 +624,7 @@ class MealRowGroupingTests(TestCase):
         self.assertIn('نان سنگک ۶۰ گرم', pre_workout['text'])
 
     def test_a_self_contained_line_becomes_its_own_row(self):
+        """خطِ مستقل ردیفِ جدا می‌شود."""
         rows = group_meal_rows(self.DAY)
         total = rows[-1]
         self.assertEqual(total['label'], 'جمع روز ۱')
@@ -592,12 +647,14 @@ class MealRowGroupingTests(TestCase):
         self.assertEqual(len(rows), 4)
 
     def test_lines_before_any_meal_label_are_kept(self):
+        """خط‌های قبل از اولین وعده حفظ می‌شوند."""
         rows = group_meal_rows(['یادداشت آزاد بدون عنوان'])
         self.assertEqual(len(rows), 1)
         self.assertIsNone(rows[0]['label'])
         self.assertEqual(rows[0]['text'], 'یادداشت آزاد بدون عنوان')
 
     def test_the_html_meal_row_carries_the_label_and_the_items(self):
+        """ردیفِ HTML برچسب و اقلام را دارد."""
         meal = (
             '## برنامه غذایی\n\n### روز ۱\n'
             '**صبحانه:**\nجو دوسر ۶۰ گرم\nشیر ۳۰۰ میلی‌لیتر\n'

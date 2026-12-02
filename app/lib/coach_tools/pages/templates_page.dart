@@ -1,3 +1,5 @@
+// صفحهٔ مدیریتِ تمپلیت‌ها (TemplatesPage) و ویرایشگرِ تمپلیت (TemplateEditorView). فراخوان: coach_tools_page.dart.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -9,15 +11,18 @@ import '../widgets/nutrition_editor.dart';
 import '../widgets/optional_plan_editor.dart';
 import '../widgets/training_editor.dart';
 
+/// صفحهٔ مدیریتِ تمپلیت‌ها: فهرستِ درختیِ دسته‌ها، مشاهده، ساخت، ویرایش و حذف.
 class TemplatesPage extends StatefulWidget {
   const TemplatesPage({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<TemplatesPage> createState() => _TemplatesPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ TemplatesPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _TemplatesPageState extends State<TemplatesPage> {
   final CoachToolsApi _api = CoachToolsApi();
   TemplateCatalogResult? _catalog;
@@ -25,12 +30,14 @@ class _TemplatesPageState extends State<TemplatesPage> {
   bool _loading = true;
   String? _error;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  /// تمپلیت‌ها را از سرور می‌خواند.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -48,6 +55,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
     }
   }
 
+  /// تمپلیتِ تازهٔ خالی (با یک جلسه، یک روز و آیتم‌های خالی).
   CoachTemplate _freshTemplate() {
     return CoachTemplate(
       id: '',
@@ -82,6 +90,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
     return template;
   }
 
+  /// با تأیید، تمپلیتِ شخصی را حذف و فهرست را تازه می‌کند.
   Future<void> _deleteTemplate(CoachTemplate template) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -112,6 +121,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
     if (result.success) _load();
   }
 
+  /// ویرایشگر یا قابِ فهرست با دکمهٔ «ساخت تمپلیت جدید».
   @override
   Widget build(BuildContext context) {
     if (_editing != null) {
@@ -139,6 +149,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
     );
   }
 
+  /// فهرستِ درختیِ تمپلیت‌ها بر پایهٔ دسته.
   Widget _buildCatalog() {
     if (_loading) {
       return const CoachLoadingState(label: 'در حال دریافت تمپلیت‌ها...');
@@ -198,6 +209,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
     );
   }
 
+  /// جزئیاتِ تمپلیت را در دیالوگ نشان می‌دهد.
   void _showTemplateDetails(CoachTemplate template) {
     showDialog<void>(
       context: context,
@@ -277,6 +289,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
   }
 }
 
+/// گره‌ای در درختِ دسته‌ها (زیرگره‌ها و تمپلیت‌ها).
 class _TemplateNode {
   _TemplateNode(this.title);
 
@@ -285,6 +298,7 @@ class _TemplateNode {
   final List<CoachTemplate> templates = [];
 }
 
+/// نمایشِ یک گرهٔ دسته با ExpansionTile.
 class _TemplateCatalogNode extends StatelessWidget {
   const _TemplateCatalogNode({
     required this.node,
@@ -298,6 +312,7 @@ class _TemplateCatalogNode extends StatelessWidget {
   final ValueChanged<CoachTemplate> onEdit;
   final ValueChanged<CoachTemplate> onDelete;
 
+  /// دسته و تمپلیت‌های داخلش را (بازگشتی) می‌سازد.
   @override
   Widget build(BuildContext context) {
     return CoachSurface(
@@ -377,6 +392,7 @@ class _TemplateCatalogNode extends StatelessWidget {
   }
 }
 
+/// صفحهٔ ساخت/ویرایشِ یک تمپلیت (عنوان، دسته، شیوهٔ اعمال و بخش‌ها).
 class TemplateEditorView extends StatefulWidget {
   const TemplateEditorView({
     super.key,
@@ -389,12 +405,15 @@ class TemplateEditorView extends StatefulWidget {
   final VoidCallback onCancel;
   final VoidCallback onSaved;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<TemplateEditorView> createState() => _TemplateEditorViewState();
 }
 
+/// بخش‌های ویرایشگرِ تمپلیت.
 enum _TemplateEditorSection { workout, nutrition, supplements, medications }
 
+/// حالتِ (State) و منطقِ ویجتِ TemplateEditorView: داده‌ها، رویدادها و ساختِ صفحه.
 class _TemplateEditorViewState extends State<TemplateEditorView> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -403,6 +422,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
   bool _saving = false;
   _TemplateEditorSection _activeSection = _TemplateEditorSection.workout;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -412,6 +432,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     );
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _titleController.dispose();
@@ -419,6 +440,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     super.dispose();
   }
 
+  /// تمپلیت را اعتبارسنجی و ذخیره می‌کند (مسیرِ دسته با / ، > شکسته می‌شود).
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) return;
     setState(() => _saving = true);
@@ -452,6 +474,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     }
   }
 
+  /// فرمِ عنوان/دسته/شیوهٔ اعمال و بخش‌ها.
   @override
   Widget build(BuildContext context) {
     return CoachPageFrame(
@@ -556,6 +579,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     );
   }
 
+  /// تب‌های تمرین/تغذیه/مکمل.
   Widget _buildSectionTabs() {
     final tabs =
         <
@@ -611,6 +635,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     );
   }
 
+  /// ویرایشگرِ بخشِ فعال.
   Widget _buildActiveSection() {
     switch (_activeSection) {
       case _TemplateEditorSection.workout:
@@ -654,12 +679,14 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
   }
 }
 
+/// انتخابِ شیوهٔ اعمالِ تمپلیت.
 class _ApplyModeSelector extends StatelessWidget {
   const _ApplyModeSelector({required this.value, required this.onChanged});
 
   final TemplateApplyMode value;
   final ValueChanged<TemplateApplyMode> onChanged;
 
+  /// دکمه‌های انتخابِ «ابتدای جلسه / انتها / جایگزینی».
   @override
   Widget build(BuildContext context) {
     const items = [
@@ -732,6 +759,7 @@ class _ApplyModeSelector extends StatelessWidget {
   }
 }
 
+/// قابِ یک بخش در ویرایشگرِ تمپلیت.
 class _TemplateSection extends StatelessWidget {
   const _TemplateSection({
     required this.title,
@@ -741,6 +769,7 @@ class _TemplateSection extends StatelessWidget {
   final String title;
   final Widget child;
 
+  /// قابِ عنوان‌دار.
   @override
   Widget build(BuildContext context) {
     return CoachSurface(

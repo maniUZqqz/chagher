@@ -1,3 +1,5 @@
+"""⚠ نسخهٔ قدیمیِ ai_generator.py (پیش از زنجیرهٔ ارائه‌دهنده و تولیدِ موازی). هیچ‌جای پروژه آن را import نمی‌کند؛ فقط برای مرجع مانده. برنامه‌نویسِ تازه روی ai_generator.py کار کند."""
+
 # ai_engine/ai_generator.py
 # تولید برنامه بر اساس نوع درخواستی (workout / meal / both) — فقط بخش خواسته‌شده
 # تولید می‌شود تا توکن پلتفرم و هزینه API هوش مصنوعی هدر نرود.
@@ -19,6 +21,7 @@ class AllProvidersFailed(RuntimeError):
     """هیچ‌کدام از ارائه‌دهنده‌های زنجیره پاسخ ندادند."""
 
     def __init__(self, attempts):
+        """فهرستِ (نامِ ارائه‌دهنده، خطا) را نگه می‌دارد و پیامِ خطای فارسیِ تجمیعی می‌سازد."""
         self.attempts = attempts
         detail = ' | '.join(f'{name}: {err}' for name, err in attempts) or 'بدون ارائه‌دهنده'
         super().__init__(f'هیچ ارائه‌دهنده هوش مصنوعی پاسخ نداد ({detail})')
@@ -36,6 +39,7 @@ class AIUsage:
 
     def __init__(self, model_name='', input_tokens=0, output_tokens=0,
                  provider_config=None):
+        """مصرفِ یک فراخوانی (نامِ مدل، توکنِ ورودی/خروجی، ارائه‌دهنده) را ذخیره می‌کند."""
         self.model_name = model_name
         self.input_tokens = int(input_tokens or 0)
         self.output_tokens = int(output_tokens or 0)
@@ -43,6 +47,7 @@ class AIUsage:
 
     @classmethod
     def from_response(cls, response, model_name, provider_config=None):
+        """(متدِ کلاسی) مصرف را از فیلدِ usage در پاسخِ OpenAI می‌سازد."""
         usage = getattr(response, 'usage', None)
         return cls(
             model_name=model_name,
@@ -52,6 +57,7 @@ class AIUsage:
         )
 
     def __repr__(self):
+        """نمایشِ خوانا برای لاگ: ارائه‌دهنده، مدل و توکن‌ها."""
         provider = (self.provider_config or {}).get('name', '-')
         return (
             f"AIUsage(provider={provider!r}, model={self.model_name!r}, "

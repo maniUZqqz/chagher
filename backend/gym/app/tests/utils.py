@@ -19,8 +19,10 @@ class BaseAPITestCase(APITestCase):
     """کلاس پایه تست‌های API — احراز هویت با توکن DRF"""
 
     def auth(self, user):
+        """کاربر را با توکنِ DRF «وارد» می‌کند (هدرِ Authorization برای درخواست‌های بعدیِ کلاینتِ آزمون)."""
         token, _ = Token.objects.get_or_create(user=user)
         self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
 
     def unauth(self):
+        """هدرِ احراز هویت را پاک می‌کند (درخواستِ ناشناس)."""
         self.client.credentials()

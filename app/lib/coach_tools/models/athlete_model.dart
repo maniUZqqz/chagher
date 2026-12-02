@@ -1,3 +1,7 @@
+// مدل‌های ورزشکارِ مربی: CoachAthlete، خلاصه/جزئیاتِ برنامه (AthleteProgramSummary/Detail)، AthleteWithPrograms و صفِ تمدید (RenewalItem) + کمکی‌های تبدیلِ JSON.
+// استفاده: coach_tools_api، athletes_page، coach_tools_dashboard_page، manual_program_editor_page.
+
+/// ورزشکارِ (مشتریِ باشگاهِ) مربی.
 class CoachAthlete {
   const CoachAthlete({
     required this.id,
@@ -31,8 +35,10 @@ class CoachAthlete {
   final bool autoCreated;
   final DateTime? createdAt;
 
+  /// نامِ نمایشی («ورزشکار بدون نام» اگر خالی).
   String get displayName => name.trim().isEmpty ? 'ورزشکار بدون نام' : name;
 
+  /// از JSONِ سرور می‌سازد.
   factory CoachAthlete.fromJson(Map<String, dynamic> json) {
     return CoachAthlete(
       id: _asInt(json['id']) ?? 0,
@@ -55,6 +61,7 @@ class CoachAthlete {
 /// وضعیتِ اعتبارِ یک برنامه — همان عددی که سرور حساب کرده.
 enum ProgramValidity { active, expired, none }
 
+/// خلاصهٔ یک برنامهٔ ورزشکار (نوع، تاریخ، اعتبار).
 class AthleteProgramSummary {
   const AthleteProgramSummary({
     required this.id,
@@ -84,6 +91,7 @@ class AthleteProgramSummary {
   final ProgramValidity validity;
   final String source;
 
+  /// برچسبِ فارسیِ نوعِ برنامه.
   String get typeLabel {
     switch (programType) {
       case 'meal':
@@ -95,6 +103,7 @@ class AthleteProgramSummary {
     }
   }
 
+  /// تاریخِ ساختِ برنامه.
   String get dateLabel => formatCoachDate(createdAt);
 
   /// «۱۲ روز مانده» / «تمام شده» / «بدون اعتبار».
@@ -109,12 +118,15 @@ class AthleteProgramSummary {
     }
   }
 
+  /// آیا بخشِ ورزشی دارد؟
   bool get hasWorkout => programType == 'workout' || programType == 'both';
+  /// آیا بخشِ غذایی دارد؟
   bool get hasMeal => programType == 'meal' || programType == 'both';
 
   /// تاریخِ پایان: از سرور؛ برنامه‌ای که اعتبار ندارد پایان ندارد.
   DateTime? get expiresAt => serverExpiresAt;
 
+  /// از JSON می‌سازد.
   factory AthleteProgramSummary.fromJson(Map<String, dynamic> json) {
     final status = _asText(json['validity_status']);
     return AthleteProgramSummary(
@@ -137,6 +149,7 @@ class AthleteProgramSummary {
   }
 }
 
+/// جزئیاتِ کاملِ یک برنامه (متنِ ورزشی و غذایی).
 class AthleteProgramDetail {
   const AthleteProgramDetail({
     required this.summary,
@@ -150,6 +163,7 @@ class AthleteProgramDetail {
   final String generatedMealPlan;
   final String source;
 
+  /// از JSON می‌سازد.
   factory AthleteProgramDetail.fromJson(Map<String, dynamic> json) {
     return AthleteProgramDetail(
       summary: AthleteProgramSummary.fromJson(json),
@@ -160,6 +174,7 @@ class AthleteProgramDetail {
   }
 }
 
+/// ورزشکار همراهِ فهرستِ برنامه‌هایش (برای صفحهٔ ورزشکاران).
 class AthleteWithPrograms {
   const AthleteWithPrograms({
     required this.athlete,
@@ -173,7 +188,9 @@ class AthleteWithPrograms {
   final bool programsLoading;
   final String? programsError;
 
+  /// تعدادِ برنامه‌ها.
   int get programCount => programs.length;
+  /// تاریخِ آخرین برنامه.
   DateTime? get lastProgramDate =>
       programs.isEmpty ? null : programs.first.createdAt;
 
@@ -181,6 +198,7 @@ class AthleteWithPrograms {
   AthleteProgramSummary? get latestProgram =>
       programs.isEmpty ? null : programs.first;
 
+  /// نسخهٔ تغییریافته (برای به‌روزرسانیِ حالت).
   AthleteWithPrograms copyWith({
     CoachAthlete? athlete,
     List<AthleteProgramSummary>? programs,
@@ -196,6 +214,7 @@ class AthleteWithPrograms {
     );
   }
 
+  /// از JSON می‌سازد.
   factory AthleteWithPrograms.fromJson(Map<String, dynamic> json) {
     final rawPrograms = json['programs'];
     return AthleteWithPrograms(
@@ -226,6 +245,7 @@ class RenewalItem {
   final AthleteProgramSummary program;
   final DateTime expiresAt;
 
+  /// یک موردِ صفِ تمدید را از JSON می‌سازد؛ نامعتبر ⇒ null.
   static RenewalItem? fromJson(Map<String, dynamic> json) {
     final rawAthlete = json['athlete'];
     final rawProgram = json['program'];
@@ -243,32 +263,38 @@ class RenewalItem {
   }
 }
 
+/// تاریخ را به‌صورتِ «سال/ماه/روز» برمی‌گرداند (خالی ⇒ «—»).
 String formatCoachDate(DateTime? value) {
   if (value == null) return '—';
   final local = value.toLocal();
   return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')}';
 }
 
+/// هر مقدار را به رشته تبدیل می‌کند (پیش‌فرض fallback).
 String _asText(dynamic value, {String fallback = ''}) {
   final text = value?.toString().trim() ?? '';
   return text.isEmpty ? fallback : text;
 }
 
+/// رشته یا null.
 String? _nullableText(dynamic value) {
   final text = _asText(value);
   return text.isEmpty ? null : text;
 }
 
+/// عدد صحیح یا null.
 int? _asInt(dynamic value) {
   if (value is int) return value;
   return int.tryParse(value?.toString() ?? '');
 }
 
+/// عدد اعشاری یا null.
 double? _asDouble(dynamic value) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '');
 }
 
+/// تاریخ (از رشتهٔ ISO) یا null.
 DateTime? _asDate(dynamic value) {
   if (value is DateTime) return value;
   return DateTime.tryParse(value?.toString() ?? '');

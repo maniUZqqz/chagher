@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+"""تگ و فیلترهای قالبِ نمونه‌کار: thumb (بندانگشتی) و fa (ارقامِ فارسی)."""
+
 from django import template
 
 from ..jalali import fa_digits

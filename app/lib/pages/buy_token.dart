@@ -1,3 +1,5 @@
+// صفحهٔ «خرید توکن» مربی: بسته‌ها، موجودی، کدِ تخفیف و پرداخت (درگاه یا کارت‌به‌کارت). فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 
 import '../colors.dart';
@@ -12,6 +14,7 @@ import 'card_payment_sheet.dart';
 /// زمینه‌ی باکس‌های آبی‌رنگ (اطلاعیه و نرخ) — در تم تاریک نسخه‌ی کم‌اشباع.
 Color get _highlightBg => infoBgColor;
 
+/// نوعِ دستگاه (موبایل/تبلت/دسکتاپ) از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -22,6 +25,7 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // ============================================================
 // مدل بسته‌ی توکن — نگاشت از /api/token-packages/
 // ============================================================
+/// بستهٔ توکنِ فعال با قیمتِ هر ۵۰ توکن.
 class TokenPackage {
   final int id;
   final String name;
@@ -37,6 +41,7 @@ class TokenPackage {
     required this.calculatedPrice,
   });
 
+  /// از JSONِ سرور می‌سازد.
   factory TokenPackage.fromJson(Map<String, dynamic> json) {
     num numFrom(dynamic v) {
       if (v == null) return 0;
@@ -54,13 +59,16 @@ class TokenPackage {
   }
 }
 
+/// صفحهٔ «خرید توکن»: موجودی، انتخابِ تعداد، کدِ تخفیف، خلاصهٔ قیمت و پرداخت (درگاه یا کارت‌به‌کارت).
 class BuyToken extends StatefulWidget {
   const BuyToken({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<BuyToken> createState() => _BuyTokenState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ BuyToken: داده‌ها، رویدادها و ساختِ صفحه.
 class _BuyTokenState extends State<BuyToken> {
   final ApiService _apiService = ApiService();
 
@@ -130,6 +138,7 @@ class _BuyTokenState extends State<BuyToken> {
   /// انتخاب روش فقط وقتی معنا دارد که هر دو در دسترس باشند.
   bool get _methodChoiceMatters => _cardEnabled && _gatewayEnabled;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -193,6 +202,7 @@ class _BuyTokenState extends State<BuyToken> {
     }
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _discountController.dispose();
@@ -203,6 +213,7 @@ class _BuyTokenState extends State<BuyToken> {
   // بارگذاری بسته‌ها -> GET /api/token-packages/
   // (بدون requiresAuth، دقیقاً مثل HTML مرجع که بدون هدر Authorization بود)
   // ==========================================================
+  /// بسته‌های توکن را از سرور می‌خواند و قیمتِ هر ۵۰ توکن را می‌گذارد.
   Future<void> _loadPackages({bool showLoading = true}) async {
     if (showLoading) {
       setState(() {
@@ -266,6 +277,7 @@ class _BuyTokenState extends State<BuyToken> {
   // ==========================================================
   // بارگذاری موجودی -> GET /api/user/profile/
   // ==========================================================
+  /// موجودیِ توکنِ کاربر را می‌خواند.
   Future<void> _loadBalance({bool showLoading = true}) async {
     if (showLoading) {
       setState(() {
@@ -320,6 +332,7 @@ class _BuyTokenState extends State<BuyToken> {
     }
   }
 
+  /// تعدادِ توکن را به‌اندازهٔ deltaSteps گام (×۵۰) در بازهٔ مجاز تغییر می‌دهد.
   void _changeTokens(int deltaSteps) {
     setState(() {
       // حداقل ۵۰ توکن، بدون محدودیت حداکثر
@@ -337,10 +350,13 @@ class _BuyTokenState extends State<BuyToken> {
   }
 
   // قیمت واقعی بر اساس بسته‌ی انتخاب‌شده (نه مقدار هاردکد قبلی)
+  /// قیمتِ هر ۵۰ توکن.
   num get _pricePer50 => _selectedPackage?.pricePer50Tokens ?? 0;
 
+  /// قیمتِ هر توکن.
   num get _pricePerToken => _pricePer50 / 50;
 
+  /// قیمتِ نهایی بعد از تخفیف.
   num get _finalPrice => (_tokenCount / 50) * _pricePer50;
 
   /// جداکننده‌ی هزارگان با ویرگول
@@ -361,6 +377,7 @@ class _BuyTokenState extends State<BuyToken> {
   // ساختار پاسخ سرور مشخص نیست (در HTML مرجع هم فقط JSON خام نمایش داده می‌شد)
   // پس فقط پیام/وضعیت رو نشون می‌دیم؛ تخفیف واقعی موقع خرید توسط سرور اعمال میشه.
   // ==========================================================
+  /// کدِ تخفیف را از سرور می‌سنجد و قیمتِ تخفیف‌خورده را می‌گذارد.
   Future<void> _validateDiscount() async {
     final code = _discountController.text.trim();
     if (code.isEmpty) {
@@ -450,6 +467,7 @@ class _BuyTokenState extends State<BuyToken> {
   // ۲) POST /api/payment-callback/ -> شبیه‌سازی پرداخت موفق (بدون auth، طبق HTML مرجع)
   // ۳) رفرش موجودی
   // ==========================================================
+  /// سفارشِ خرید را می‌سازد؛ با درگاه به payment_url می‌رود و با کارت‌به‌کارت دیالوگِ کارت را باز می‌کند.
   Future<void> _purchaseTokens() async {
     if (!_anyMethodAvailable) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -690,6 +708,7 @@ class _BuyTokenState extends State<BuyToken> {
     }
   }
 
+  /// قابِ صفحه (چیدمانِ عریض یا باریک).
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -722,6 +741,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// چیدمانِ دسکتاپ: سرصفحه، موجودی و کارتِ ترکیبیِ تعداد/قیمت.
   Widget _buildWideLayout() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -748,6 +768,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// چیدمانِ موبایل/تبلت.
   Widget _buildNarrowLayout(AppDeviceType deviceType) {
     final bool isMobile = deviceType == AppDeviceType.mobile;
     return Column(
@@ -770,6 +791,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// بنرِ خطای بارگذاریِ بسته‌ها با «تلاش دوباره».
   Widget _packagesErrorBanner() {
     return _Card(
       child: Column(
@@ -791,6 +813,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// عنوان و توضیحِ صفحه با آیکن.
   Widget _headerBlock({
     required double titleFontSize,
     required double iconBoxSize,
@@ -844,6 +867,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// کارتِ موجودیِ فعلی و دکمهٔ بازخوانی.
   Widget _balanceCard() {
     return _Card(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 1),
@@ -924,6 +948,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// کارتِ تعداد توکن و خلاصهٔ قیمت (کنارِ هم یا زیرِ هم).
   Widget _combinedCard({required bool isWide}) {
     if (_isLoadingPackages) {
       return const _Card(
@@ -978,6 +1003,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// بخشِ تعیینِ تعدادِ توکن با کدِ تخفیف.
   Widget _tokenCountContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1034,6 +1060,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// شمارندهٔ + و − برای تعدادِ توکن.
   Widget _tokenStepper() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1084,6 +1111,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// ورودیِ کدِ تخفیف و دکمهٔ اعمال.
   Widget _discountRow() {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -1174,6 +1202,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// خلاصهٔ قیمت، انتخابِ روشِ پرداخت و دکمهٔ پرداخت.
   Widget _priceSummaryContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1367,6 +1396,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// کادرِ اطلاع‌رسانی رنگی.
   Widget _noticeBox({
     required IconData icon,
     required Color background,
@@ -1401,6 +1431,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// گزینهٔ انتخابِ روشِ پرداخت (درگاه/کارت).
   Widget _methodOption({
     required String value,
     required String label,
@@ -1453,6 +1484,7 @@ class _BuyTokenState extends State<BuyToken> {
     );
   }
 
+  /// نوارِ توضیحِ «رسید توسطِ مدیر بررسی می‌شود».
   Widget _secureNoteBar() {
     return _Card(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
@@ -1484,12 +1516,14 @@ class _BuyTokenState extends State<BuyToken> {
 // ویجت‌های کوچیک کمکی (بدون تغییر)
 // ==========================================================
 
+/// کارتِ سفیدِ گرد.
 class _Card extends StatelessWidget {
   const _Card({required this.child, this.padding = const EdgeInsets.all(24)});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
 
+  /// Container گردِ دارای حاشیه.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1504,9 +1538,11 @@ class _Card extends StatelessWidget {
   }
 }
 
+/// خطِ جداکنندهٔ عمودی نیمه‌ارتفاع.
 class _VerticalHalfDivider extends StatelessWidget {
   const _VerticalHalfDivider();
 
+  /// خط عمودی.
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -1521,9 +1557,11 @@ class _VerticalHalfDivider extends StatelessWidget {
   }
 }
 
+/// خطِ جداکنندهٔ افقی نیمه‌عرض.
 class _HorizontalHalfDivider extends StatelessWidget {
   const _HorizontalHalfDivider();
 
+  /// خط افقی.
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -1535,6 +1573,7 @@ class _HorizontalHalfDivider extends StatelessWidget {
   }
 }
 
+/// دکمهٔ گردِ + / −.
 class _StepperButton extends StatelessWidget {
   const _StepperButton({
     required this.icon,
@@ -1546,6 +1585,7 @@ class _StepperButton extends StatelessWidget {
   final VoidCallback onTap;
   final bool enabled;
 
+  /// دکمه با حالتِ غیرفعال.
   @override
   Widget build(BuildContext context) {
     return Opacity(
@@ -1566,11 +1606,13 @@ class _StepperButton extends StatelessWidget {
   }
 }
 
+/// یادداشتِ اطلاعاتیِ کوچک.
 class _InfoNote extends StatelessWidget {
   const _InfoNote({required this.text});
 
   final String text;
 
+  /// کادرِ یادداشت با آیکن.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1602,11 +1644,13 @@ class _InfoNote extends StatelessWidget {
   }
 }
 
+/// جعبهٔ نرخ (عنوان و مقدار).
 class _RateBox extends StatelessWidget {
   const _RateBox({required this.text});
 
   final String text;
 
+  /// جعبهٔ نرخ.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1629,9 +1673,11 @@ class _RateBox extends StatelessWidget {
   }
 }
 
+/// خطِ‌چینِ جداکننده.
 class _DashedDivider extends StatelessWidget {
   const _DashedDivider();
 
+  /// CustomPaint ِ خط‌چین.
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
@@ -1641,12 +1687,14 @@ class _DashedDivider extends StatelessWidget {
   }
 }
 
+/// نقاشِ خطِ‌چین.
 class _DashedLinePainter extends CustomPainter {
   const _DashedLinePainter();
 
   static const double _dashWidth = 6;
   static const double _dashSpace = 5;
 
+  /// خط‌چین را در عرضِ size می‌کشد.
   @override
   void paint(Canvas canvas, Size size) {
     final Paint paint = Paint()
@@ -1664,6 +1712,7 @@ class _DashedLinePainter extends CustomPainter {
     }
   }
 
+  /// هرگز نیاز به نقاشیِ دوباره نیست (ثابت).
   @override
   bool shouldRepaint(covariant _DashedLinePainter oldDelegate) => false;
 }

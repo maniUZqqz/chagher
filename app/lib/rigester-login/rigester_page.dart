@@ -1,3 +1,5 @@
+// صفحهٔ ورود/ثبت‌نام/بازیابیِ رمز با کدِ پیامکی (AuthPage). از which_one.dart باز می‌شود و پس از موفقیت به Dashboard می‌رود.
+
 import 'package:flutter/foundation.dart';
 import 'package:chegher_1/rigester-login/token_manegment.dart'
     hide LoggerService;
@@ -7,6 +9,7 @@ import '../core/network/server_endpoints.dart';
 import '../dashboard/dashboard.dart';
 import '../loging_system/loging_system.dart';
 
+/// حالت‌های صفحهٔ احراز هویت: ورود، ثبت‌نام، فراموشیِ رمز.
 enum AuthMode { login, register, forgotPassword }
 
 const String _logoAsset = 'assets/logo.webp';
@@ -30,6 +33,7 @@ const Map<String, String> _fieldLabels = {
 /// طول کد پیامکی (ثبت‌نام و بازیابی رمز).
 const int _smsCodeLength = 4;
 
+/// خطای پارس‌شدهٔ سرور: پیامِ کلی + خطای هر فیلد.
 class _ParsedError {
   const _ParsedError({
     this.firstFieldError,
@@ -43,6 +47,7 @@ class _ParsedError {
   final String? codeFieldError;
   final String? generalMessage;
 
+  /// آیا هیچ پیامی ندارد؟
   bool get isEmpty =>
       firstFieldError == null &&
           secondFieldError == null &&
@@ -50,6 +55,7 @@ class _ParsedError {
           generalMessage == null;
 }
 
+/// کدِ وضعیتِ HTTP را به پیامِ فارسیِ مناسبِ کاربر تبدیل می‌کند.
 String _friendlyStatusMessage(int statusCode) {
   switch (statusCode) {
     case 400:
@@ -74,6 +80,7 @@ String _friendlyStatusMessage(int statusCode) {
   }
 }
 
+/// داده‌های فرمِ احراز هویت که بینِ مرحله‌ها منتقل می‌شود (شماره، رمز).
 class AuthFormData {
   const AuthFormData({required this.firstValue, required this.secondValue});
 
@@ -81,6 +88,7 @@ class AuthFormData {
   final String secondValue;
 }
 
+/// صفحهٔ ورود/ثبت‌نام/بازیابیِ رمز با کدِ پیامکی برای مربی و ورزشکارِ شخصی.
 class AuthPage extends StatefulWidget {
   const AuthPage({
     super.key,
@@ -93,10 +101,12 @@ class AuthPage extends StatefulWidget {
   final ValueChanged<AuthFormData>? onSubmit;
   final VoidCallback? onSwitchMode;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<AuthPage> createState() => _AuthPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ AuthPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _AuthPageState extends State<AuthPage> {
   final TextEditingController _firstController = TextEditingController();
   final TextEditingController _secondController = TextEditingController();
@@ -115,12 +125,15 @@ class _AuthPageState extends State<AuthPage> {
   late final ApiService _apiService;
   late final AuthTokenService _authTokenService;
 
+  /// آیا حالت دو مرحله‌ای (شماره ⇒ کد) است؟
   bool get _isTwoStepMode =>
       widget.mode == AuthMode.register ||
           widget.mode == AuthMode.forgotPassword;
 
+  /// راهنمای فیلدِ اول (شمارهٔ موبایل).
   String get _firstHint => 'شماره موبایل';
 
+  /// راهنمای فیلدِ دوم بسته به حالت (رمز / رمز جدید).
   String get _secondHint {
     switch (widget.mode) {
       case AuthMode.login:
@@ -131,6 +144,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// متنِ دکمهٔ ارسال بسته به حالت.
   String get _submitText {
     switch (widget.mode) {
       case AuthMode.login:
@@ -142,6 +156,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// متنِ دکمهٔ تعویضِ حالت (ساخت اکانت / از قبل حساب داشتم).
   String get _switchButtonText {
     switch (widget.mode) {
       case AuthMode.login:
@@ -153,6 +168,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// حالتِ مقابلِ حالتِ جاری.
   AuthMode get _switchMode {
     switch (widget.mode) {
       case AuthMode.login:
@@ -164,6 +180,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -176,6 +193,7 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _firstController.dispose();
@@ -189,6 +207,7 @@ class _AuthPageState extends State<AuthPage> {
     super.dispose();
   }
 
+  /// به صفحهٔ حالتِ مقابل (ورود⇄ثبت‌نام) می‌رود.
   void _handleSwitchMode() {
     if (widget.onSwitchMode != null) {
       widget.onSwitchMode!();
@@ -205,6 +224,7 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 
+  /// صفحهٔ فراموشیِ رمز را باز می‌کند.
   void _openForgotPassword() {
     LoggerService.logEvent(
       title: 'FORGOT_PASSWORD',
@@ -233,6 +253,7 @@ class _AuthPageState extends State<AuthPage> {
     return RegExp(r'^\d{11}$').hasMatch(phone);
   }
 
+  /// بسته به حالت ورود/ثبت‌نام/بازیابی را اجرا می‌کند.
   Future<void> _submit() async {
     if (_isSubmitting.value) return;
 
@@ -292,6 +313,7 @@ class _AuthPageState extends State<AuthPage> {
   //  ورود
   // ==========================================================================
 
+  /// ورود با شماره/رمز؛ در موفقیت توکن را ذخیره و به داشبورد می‌رود.
   Future<void> _submitLogin(String phone, String password) async {
     final response = await _apiService.post(
       endpoint: ServerEndpoints.authLogin,
@@ -357,6 +379,7 @@ class _AuthPageState extends State<AuthPage> {
   //  ثبت‌نام — مرحله ۱: درخواست کد پیامکی
   // ==========================================================================
 
+  /// کدِ پیامکیِ ثبت‌نام را درخواست می‌کند.
   Future<void> _requestRegisterCode(String phone) async {
     if (!_isValidPhone(phone)) {
       _firstFieldError.value =
@@ -384,6 +407,7 @@ class _AuthPageState extends State<AuthPage> {
   //  ثبت‌نام — مرحله ۲: ارسال اطلاعات + کد
   // ==========================================================================
 
+  /// ثبت‌نام با شماره، رمز و کدِ پیامکی؛ سپس ورود به داشبورد.
   Future<void> _submitRegister(
       String phone,
       String password,
@@ -456,6 +480,7 @@ class _AuthPageState extends State<AuthPage> {
   //  بازیابی رمز — مرحله ۱: درخواست کد
   // ==========================================================================
 
+  /// کدِ بازیابیِ رمز را درخواست می‌کند.
   Future<void> _requestPasswordResetCode(String phone) async {
     if (!_isValidPhone(phone)) {
       _firstFieldError.value =
@@ -486,6 +511,7 @@ class _AuthPageState extends State<AuthPage> {
   //  بازیابی رمز — مرحله ۲: تایید کد + رمز جدید
   // ==========================================================================
 
+  /// کد و رمزِ تازه را برای بازیابی می‌فرستد.
   Future<void> _confirmPasswordReset(
       String phone,
       String password,
@@ -572,6 +598,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// پاسخِ خطای سرور را به _ParsedError تبدیل می‌کند.
   _ParsedError _parseError(ApiResponse response) {
     try {
       final decoded = response.data;
@@ -622,6 +649,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
+  /// پیامِ خطا/موفقیت در SnackBar.
   void _showMessage(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -643,6 +671,7 @@ class _AuthPageState extends State<AuthPage> {
       );
   }
 
+  /// چیدمانِ واکنش‌گرا (دسکتاپ/موبایل) با فیلدها و دکمه.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -780,6 +809,7 @@ class _AuthPageState extends State<AuthPage> {
 // کلاس‌های کمکی
 // ============================================================================
 
+/// قابِ فرمِ ورود در دسکتاپ (تصویر کنارِ فرم).
 class _DesktopAuthForm extends StatelessWidget {
   const _DesktopAuthForm({
     required this.metrics,
@@ -791,6 +821,7 @@ class _DesktopAuthForm extends StatelessWidget {
   final Widget fields;
   final Widget button;
 
+  /// چیدمانِ دو ستونی.
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
@@ -814,6 +845,7 @@ class _DesktopAuthForm extends StatelessWidget {
   }
 }
 
+/// چیدمانِ تک‌ستونیِ موبایل.
 class _MobileAuthLayout extends StatelessWidget {
   const _MobileAuthLayout({
     required this.metrics,
@@ -825,6 +857,7 @@ class _MobileAuthLayout extends StatelessWidget {
   final Widget fields;
   final Widget button;
 
+  /// پس‌زمینه و فرم روی هم.
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -864,6 +897,7 @@ class _MobileAuthLayout extends StatelessWidget {
   }
 }
 
+/// فیلدهای فرم (شماره، رمز، کدِ پیامکی با شمارش‌گر).
 class _AuthFields extends StatelessWidget {
   const _AuthFields({
     required this.metrics,
@@ -902,6 +936,7 @@ class _AuthFields extends StatelessWidget {
   final TextEditingController? codeController;
   final ValueNotifier<String?>? codeFieldError;
 
+  /// فیلدها بر پایهٔ حالت.
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -968,6 +1003,7 @@ class _AuthFields extends StatelessWidget {
   }
 }
 
+/// دکمهٔ ارسالِ فرم با چرخندهٔ انتظار.
 class _AuthSubmitButton extends StatelessWidget {
   const _AuthSubmitButton({
     required this.metrics,
@@ -985,6 +1021,7 @@ class _AuthSubmitButton extends StatelessWidget {
   final VoidCallback onSwitch;
   final bool isLoading;
 
+  /// دکمه یا چرخنده.
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -1049,6 +1086,7 @@ class _AuthSubmitButton extends StatelessWidget {
   }
 }
 
+/// فیلدِ متنیِ سفارشیِ فرم.
 class _AuthTextField extends StatelessWidget {
   const _AuthTextField({
     required this.controller,
@@ -1070,6 +1108,7 @@ class _AuthTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final int? maxLength;
 
+  /// TextField با حاشیه‌ها و متنِ راهنما.
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
@@ -1129,6 +1168,7 @@ class _AuthTextField extends StatelessWidget {
     );
   }
 
+  /// حاشیهٔ گردِ ورودی با رنگ و ضخامت.
   OutlineInputBorder _inputBorder(
       double radius, {
         Color? color,
@@ -1143,8 +1183,10 @@ class _AuthTextField extends StatelessWidget {
   }
 }
 
+/// نوعِ دستگاه برای چیدمان: موبایل/تبلت/دسکتاپ.
 enum _AuthDeviceType { mobile, tablet, desktop }
 
+/// اندازه‌های چیدمان (عرضِ فرم، فونت، فاصله‌ها) بر پایهٔ عرضِ صفحه.
 class _AuthLayoutMetrics {
   const _AuthLayoutMetrics({
     required this.deviceType,
@@ -1182,6 +1224,7 @@ class _AuthLayoutMetrics {
   final double borderRadius;
   final double pageHorizontalPadding;
 
+  /// اندازه‌ها را از عرضِ صفحه محاسبه می‌کند.
   factory _AuthLayoutMetrics.fromWidth(double width) {
     if (width >= 1100) {
       return const _AuthLayoutMetrics(

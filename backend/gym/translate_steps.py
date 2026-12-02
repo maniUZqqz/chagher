@@ -45,6 +45,7 @@ stats = {'in': 0, 'out': 0, 'fail': 0}
 
 
 def save():
+    """نتیجهٔ ترجمه‌ها را به‌صورتِ امن (فایلِ موقت + جایگزینی) در steps_fa.json می‌نویسد."""
     tmp = OUT + '.tmp'
     with io.open(tmp, 'w', encoding='utf-8') as f:
         json.dump(result, f, ensure_ascii=False, indent=0)
@@ -52,6 +53,7 @@ def save():
 
 
 def translate(batch):
+    """یک دسته جملهٔ انگلیسی را با سرویسِ هوش مصنوعی به فارسی برمی‌گرداند (تا ۳ بار تلاش)؛ خروجی نگاشتِ انگلیسی⇐فارسی."""
     payload = json.dumps(batch, ensure_ascii=False)
     for attempt in range(3):
         try:
@@ -88,6 +90,7 @@ def translate(batch):
 
 
 def main():
+    """نقطهٔ ورودِ اسکریپت: دسته‌ها را موازی ترجمه می‌کند و بعد از هر دسته ذخیره می‌کند (قابل ادامه)."""
     size = int(sys.argv[1]) if len(sys.argv) > 1 else 25
     workers = int(sys.argv[2]) if len(sys.argv) > 2 else 6
     limit = int(sys.argv[3]) if len(sys.argv) > 3 else 0

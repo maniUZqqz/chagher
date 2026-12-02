@@ -1,3 +1,5 @@
+"""آدرس‌های عمومیِ بخشِ تیم: /team/، /team/<نامک>/ (و pdf/ و portfolio/)، /portfolio/ و صفحهٔ هر پروژه؛ نامک می‌تواند فارسی باشد."""
+
 from django.urls import path
 
 from . import views

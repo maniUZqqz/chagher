@@ -130,9 +130,11 @@ def looks_like_placeholder(text, min_length=15):
 
 
 class Command(Utf8Command):
+    """دستورِ manage.py seed_site_content: محتوای اولیهٔ سایت (صفحهٔ اصلی، امکانات، تیم) را می‌سازد؛ فقط جایگزینِ placeholder می‌شود مگر با --force."""
     help = 'پرکردن محتوای صفحات معرفی سایت (صفحه اصلی، امکانات، تیم) با متن واقعی'
 
     def add_arguments(self, parser):
+        """گزینهٔ --force (بازنویسیِ محتوای موجود)."""
         parser.add_argument(
             '--force',
             action='store_true',
@@ -146,6 +148,7 @@ class Command(Utf8Command):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        """سه بخشِ صفحهٔ اصلی/امکانات/تیم را seed می‌کند و پیامِ موفقیت می‌دهد."""
         force = options['force']
 
         self._seed_homepage(force)
@@ -159,6 +162,7 @@ class Command(Utf8Command):
 
     # ------------------------------------------------------------------
     def _seed_homepage(self, force):
+        """صفحهٔ اصلیِ فعال را می‌سازد یا از متنِ پیش‌فرض به‌روز می‌کند."""
         homepage = HomePage.objects.filter(is_active=True).first() or HomePage.objects.first()
 
         if homepage is None:
@@ -191,6 +195,7 @@ class Command(Utf8Command):
 
     # ------------------------------------------------------------------
     def _seed_features(self, force):
+        """امکاناتِ پیش‌فرض را می‌سازد/جایگزینِ placeholderها می‌کند."""
         existing = list(Feature.objects.order_by('order', 'id'))
         placeholders = [f for f in existing if force or looks_like_placeholder(f.description)]
 
@@ -233,6 +238,7 @@ class Command(Utf8Command):
 
     # ------------------------------------------------------------------
     def _seed_team(self, force):
+        """اعضای نمونهٔ تیم را می‌سازد/جایگزینِ placeholderها می‌کند."""
         existing = list(TeamMember.objects.order_by('order', 'id'))
         # نام‌ها کوتاه‌اند، پس آستانه طول برایشان پایین‌تر است
         placeholders = [

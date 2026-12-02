@@ -1,3 +1,5 @@
+// صفحهٔ «کتابخانهٔ حرکات» با جست‌وجو/فیلتر و صفحهٔ جزئیاتِ حرکت. فراخوان: coach_tools_page.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import '../data/coach_tools_api.dart';
 import '../models/exercise_model.dart';
 import '../widgets/coach_tools_common.dart';
 
+/// صفحهٔ کتابخانهٔ حرکت‌ها با جست‌وجو و فیلتر (دستگاه، عضله، دسته) و صفحه‌بندی.
 class ExerciseLibraryPage extends StatefulWidget {
   const ExerciseLibraryPage({
     super.key,
@@ -17,10 +20,12 @@ class ExerciseLibraryPage extends StatefulWidget {
   final VoidCallback onBack;
   final ValueChanged<CoachExercise> onAddToProgram;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<ExerciseLibraryPage> createState() => _ExerciseLibraryPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ ExerciseLibraryPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -36,12 +41,14 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   String _bodyPart = '';
   CoachExercise? _selectedExercise;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _load(reset: true);
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();
@@ -49,6 +56,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     super.dispose();
   }
 
+  /// جست‌وجو را با تأخیر اعمال و فهرست را از نو بارگذاری می‌کند.
   void _onSearchChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(
@@ -57,6 +65,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     );
   }
 
+  /// صفحه‌ای از حرکت‌ها را (reset ⇒ از اول) از سرور می‌خواند.
   Future<void> _load({required bool reset}) async {
     if (reset) {
       setState(() {
@@ -98,6 +107,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     }
   }
 
+  /// جزئیاتِ حرکتِ انتخاب‌شده یا قابِ صفحه با نوارِ ابزار و فهرست.
   @override
   Widget build(BuildContext context) {
     if (_selectedExercise != null) {
@@ -121,6 +131,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     );
   }
 
+  /// جست‌وجو و منوهای فیلتر.
   Widget _buildToolbar() {
     final equipments = <String, String>{};
     final bodyParts = <String, String>{};
@@ -199,6 +210,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     );
   }
 
+  /// منوی کشوییِ فیلتر با گزینهٔ «همه».
   Widget _filterDropdown({
     required String label,
     required String value,
@@ -222,6 +234,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
     );
   }
 
+  /// بارگذاری/خطا/خالی یا شبکهٔ کارت‌های حرکت با «بیشتر».
   Widget _buildBody() {
     if (_loading && _items.isEmpty) {
       return const CoachLoadingState(label: 'در حال دریافت کتابخانه حرکات...');
@@ -315,6 +328,7 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   }
 }
 
+/// کارتِ یک حرکت (تصویر/GIF و مشخصات).
 class _ExerciseLibraryCard extends StatelessWidget {
   const _ExerciseLibraryCard({
     required this.exercise,
@@ -324,6 +338,7 @@ class _ExerciseLibraryCard extends StatelessWidget {
   final CoachExercise exercise;
   final VoidCallback onTap;
 
+  /// کارتِ کلیک‌پذیر.
   @override
   Widget build(BuildContext context) {
     final media = exercise.thumbnailUrl ?? exercise.gifUrl;
@@ -344,6 +359,7 @@ class _ExerciseLibraryCard extends StatelessWidget {
     );
   }
 
+  /// چیدمانِ عمودیِ تصویر و متن.
   Widget _verticalContent(String? media) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -362,6 +378,7 @@ class _ExerciseLibraryCard extends StatelessWidget {
     );
   }
 
+  /// خطِ مشخصاتِ حرکت (عضله • دستگاه • «حرکت شخصی شما»).
   Widget _details() {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -404,6 +421,7 @@ class _ExerciseLibraryCard extends StatelessWidget {
   }
 }
 
+/// صفحهٔ جزئیاتِ حرکت: رسانه، روش اجرا و دکمهٔ «افزودن به برنامه».
 class ExerciseDetailView extends StatelessWidget {
   const ExerciseDetailView({
     super.key,
@@ -416,6 +434,7 @@ class ExerciseDetailView extends StatelessWidget {
   final VoidCallback onBack;
   final ValueChanged<CoachExercise> onAddToProgram;
 
+  /// ظاهرِ ویجتِ ExerciseDetailView را می‌سازد.
   @override
   Widget build(BuildContext context) {
     return CoachPageFrame(
@@ -460,11 +479,13 @@ class ExerciseDetailView extends StatelessWidget {
   }
 }
 
+/// قابِ تصویر/GIF حرکت.
 class _ExerciseDetailMedia extends StatelessWidget {
   const _ExerciseDetailMedia({required this.exercise});
 
   final CoachExercise exercise;
 
+  /// ظاهرِ ویجتِ ExerciseDetailMedia را می‌سازد.
   @override
   Widget build(BuildContext context) {
     final media = exercise.gifUrl ?? exercise.thumbnailUrl;
@@ -484,6 +505,7 @@ class _ExerciseDetailMedia extends StatelessWidget {
   }
 }
 
+/// متنِ جزئیاتِ حرکت (دسته، عضله، دستگاه، مراحل).
 class _ExerciseDetailsText extends StatelessWidget {
   const _ExerciseDetailsText({
     required this.exercise,
@@ -493,6 +515,7 @@ class _ExerciseDetailsText extends StatelessWidget {
   final CoachExercise exercise;
   final bool scrollable;
 
+  /// ظاهرِ ویجتِ ExerciseDetailsText را می‌سازد.
   @override
   Widget build(BuildContext context) {
     final facts = <MapEntry<String, String>>[

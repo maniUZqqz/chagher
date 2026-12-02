@@ -29,6 +29,7 @@ class CoachAthletesView(APIView):
     permission_classes = [IsCoach]
 
     def get(self, request):
+        """فهرستِ ورزشکارانِ مربی با برنامه‌هایشان؛ پارامترِ q جست‌وجو."""
         rows = cp.athletes_with_programs(request.user, request.query_params.get('q', ''))
         return Response({'count': len(rows), 'results': rows})
 
@@ -38,6 +39,7 @@ class CoachRenewalsView(APIView):
     permission_classes = [IsCoach]
 
     def get(self, request):
+        """صفِ تمدید: ورزشکارانی که برنامه‌شان تمام‌شده یا نزدیکِ پایان است."""
         rows = cp.renewal_queue(request.user)
         return Response({'count': len(rows), 'results': rows})
 
@@ -47,6 +49,7 @@ class CoachRenewalDismissView(APIView):
     permission_classes = [IsCoach]
 
     def post(self, request):
+        """یک مورد از صفِ تمدید را «رد/پنهان» می‌کند (program_id یا athlete_id)."""
         program = None
         program_id = request.data.get('program_id')
         athlete_id = request.data.get('athlete_id')
@@ -66,18 +69,22 @@ class CoachRenewalDismissView(APIView):
 
 
 def _visible_templates(user):
+    """تمپلیت‌های فعالِ قابلِ دیدن برای کاربر: عمومی (بدونِ مالک) + ساختهٔ خودش."""
     return CoachTemplate.objects.filter(is_active=True).filter(
         Q(owner__isnull=True) | Q(owner=user))
 
 
 class CoachTemplateListView(APIView):
+    """فهرست و ساختِ تمپلیتِ برنامهٔ مربی."""
     permission_classes = [IsCoach]
 
     def get(self, request):
+        """فهرستِ تمپلیت‌های قابلِ دیدنِ مربی."""
         rows = [ct.serialize(t, request.user) for t in _visible_templates(request.user)]
         return Response({'count': len(rows), 'results': rows})
 
     def post(self, request):
+        """تمپلیتِ تازه می‌سازد (اعتبارسنجیِ محتوا با coach_templates.validate_payload)."""
         try:
             fields, content = ct.validate_payload(request.data)
         except ValueError as exc:
@@ -87,18 +94,22 @@ class CoachTemplateListView(APIView):
 
 
 class CoachTemplateDetailView(APIView):
+    """خواندن، ویرایش و حذفِ یک تمپلیت."""
     permission_classes = [IsCoach]
 
     def _get(self, request, template_id):
+        """تمپلیتِ قابلِ دیدنِ template_id یا None."""
         return _visible_templates(request.user).filter(pk=template_id).first()
 
     def get(self, request, template_id):
+        """جزئیاتِ تمپلیت؛ نبود ⇒ ۴۰۴."""
         template = self._get(request, template_id)
         if template is None:
             return Response({'error': 'تمپلیت پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)
         return Response(ct.serialize(template, request.user))
 
     def _edit(self, request, template_id):
+        """ویرایشِ (کامل یا جزئی) تمپلیتِ خودِ کاربر؛ مالکِ دیگر ⇒ ۴۰۳."""
         template = self._get(request, template_id)
         if template is None:
             return Response({'error': 'تمپلیت پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -116,12 +127,15 @@ class CoachTemplateDetailView(APIView):
         return Response(ct.serialize(template, request.user))
 
     def put(self, request, template_id):
+        """ویرایشِ کاملِ تمپلیت."""
         return self._edit(request, template_id)
 
     def patch(self, request, template_id):
+        """ویرایشِ جزئیِ تمپلیت."""
         return self._edit(request, template_id)
 
     def delete(self, request, template_id):
+        """حذفِ تمپلیتِ خودِ کاربر (تمپلیتِ عمومی/دیگران ⇒ ۴۰۳)."""
         template = self._get(request, template_id)
         if template is None:
             return Response({'error': 'تمپلیت پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)

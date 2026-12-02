@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def _make(src, dst, width, height, crop):
+    """از تصویرِ src بندانگشتیِ width×height (برش یا کوچک‌کردن) در dst می‌سازد (Pillow، چرخشِ EXIF اعمال می‌شود)."""
     from PIL import Image, ImageOps
     with Image.open(src) as im:
         im = ImageOps.exif_transpose(im)
@@ -54,6 +55,7 @@ def thumbnail(field_file, width, height=None, crop=False, as_path=False):
 
 
 def _safe_url(field_file):
+    """آدرسِ فایل را برمی‌گرداند؛ هر خطا ⇒ رشتهٔ خالی."""
     try:
         return field_file.url
     except Exception:

@@ -30,6 +30,7 @@ _last_write = {}
 
 
 def _remember(request, what, extra=None):
+    """آخرین تماسِ دستگاهِ پیامک‌خوان (گوشی/غیر) را در کش ثبت می‌کند تا ادمین ببیند دستگاهِ ارسال زنده است؛ خطا نادیده گرفته می‌شود."""
     ua = request.META.get('HTTP_USER_AGENT', '')
     who = 'phone' if 'dart' in ua.lower() else 'other'
     now = time.time()
@@ -56,6 +57,7 @@ def gateway_status():
 
 @require_GET
 def next_otp(request):
+    """(API ِ دستگاهِ ارسال) فهرستِ پیامک‌های در صفِ ارسال (شناسه، شماره، کد) را برمی‌گرداند."""
     result = [
         {'id': str(item.id), 'phone': item.phone, 'code': item.code}
         for item in SMSOutbox.pending()
@@ -67,6 +69,7 @@ def next_otp(request):
 @csrf_exempt
 @require_POST
 def mark_sent(request):
+    """(API ِ دستگاهِ ارسال) پیامک‌های ارسال‌شده را در SMSOutbox علامت می‌زند و تعدادشان را برمی‌گرداند."""
     try:
         data = json.loads(request.body or b'{}')
     except (ValueError, UnicodeDecodeError):

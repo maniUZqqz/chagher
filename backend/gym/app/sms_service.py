@@ -39,6 +39,7 @@ class BaseSMSService:
     """کلاس پایه برای تمام سرویس‌های SMS"""
 
     def __init__(self, config):
+        """تنظیماتِ سرویسِ پیامک (کلید، شمارهٔ فرستنده، قالبِ کدِ دسترسی) را از SMSConfig می‌گیرد."""
         self.config = config
         self.api_key = config.api_key
         self.sender_number = config.sender_number
@@ -85,6 +86,7 @@ class FarazSMSService(BaseSMSService):
     """سرویس فراز اس ام اس"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ فراز اس‌ام‌اس (ippanel) را می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://api.ippanel.com/v1/'
 
@@ -138,6 +140,7 @@ class KavenegarService(BaseSMSService):
     """سرویس کاوه نگار"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ کاوه‌نگار را با کلید می‌سازد."""
         super().__init__(config)
         self.base_url = f'https://api.kavenegar.com/v1/{self.api_key}/'
 
@@ -185,6 +188,7 @@ class GhasedakService(BaseSMSService):
     """سرویس قاصدک"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ قاصدک را می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://api.ghasedak.me/v2/'
 
@@ -238,6 +242,7 @@ class MelipayamakService(BaseSMSService):
     """سرویس ملی پیامک"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ ملی‌پیامک را می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://rest.payamak-panel.com/api/SendSMS/'
 

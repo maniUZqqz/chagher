@@ -12,6 +12,7 @@ class Utf8Command(BaseCommand):
     """BaseCommand با خروجی UTF-8 (برای پیام‌های فارسی)"""
 
     def _use_utf8_output(self):
+        """خروجیِ stdout/stderr دستور را روی UTF-8 تنظیم می‌کند (برای متنِ فارسی در ویندوز)."""
         for stream in (self.stdout, self.stderr):
             reconfigure = getattr(getattr(stream, '_out', None), 'reconfigure', None)
             if reconfigure:
@@ -21,10 +22,12 @@ class Utf8Command(BaseCommand):
                     pass
 
     def create_parser(self, *args, **kwargs):
+        """قبل از ساختِ parser خروجی را UTF-8 می‌کند."""
         # --help را argparse مستقیم روی sys.stdout چاپ می‌کند، پیش از execute
         self._use_utf8_output()
         return super().create_parser(*args, **kwargs)
 
     def execute(self, *args, **options):
+        """قبل از اجرای دستور خروجی را UTF-8 می‌کند."""
         self._use_utf8_output()
         return super().execute(*args, **options)

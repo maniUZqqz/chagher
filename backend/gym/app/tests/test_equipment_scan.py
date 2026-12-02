@@ -19,6 +19,7 @@ from app.models import (Equipment, EquipmentScan, EquipmentScanItem,
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
@@ -42,7 +43,9 @@ FAKE_OK = (
 
 
 class EquipmentScanTests(APITestCase):
+    """آزمونِ اسکنِ تجهیزات با عکس (تشخیصِ AI ساختگی)."""
     def setUp(self):
+        """کاربرِ دارای توکن و تنظیماتِ اسکن را می‌سازد."""
         self.user = CustomUser.objects.create_user(phone_number='09120000010', password='x')
         self.user.token_balance = 50
         self.user.save(update_fields=['token_balance'])
@@ -53,6 +56,7 @@ class EquipmentScanTests(APITestCase):
         )
 
     def _scan(self, photos=2):
+        """یک اسکن با photos عکس می‌فرستد (recognize_photo ساختگی)."""
         with mock.patch('app.equipment_scan.recognize_photo', return_value=FAKE_OK):
             return self.client.post(
                 url('equipment-scan'),
@@ -77,6 +81,7 @@ class EquipmentScanTests(APITestCase):
         self.assertFalse(new_item['in_library'])
 
     def test_confirm_selected_only(self):
+        """فقط دستگاه‌های انتخاب‌شده تأیید و اضافه می‌شوند."""
         scan_res = self._scan()
         items = scan_res.data['scan']['items']
         keep = [i['id'] for i in items if i['name'] == 'دستگاه پرس پا']
@@ -91,6 +96,7 @@ class EquipmentScanTests(APITestCase):
         self.assertEqual(EquipmentScanItem.objects.filter(is_rejected=True).count(), 2)
 
     def test_confirm_all(self):
+        """تأییدِ همه."""
         scan_res = self._scan()
         res = self.client.post(url('equipment-scan-confirm', scan_res.data['scan']['id']),
                                {'accept_all': True}, format='json')
@@ -99,6 +105,7 @@ class EquipmentScanTests(APITestCase):
         self.assertEqual(res.data['scan']['status'], EquipmentScan.STATUS_CONFIRMED)
 
     def test_existing_equipment_not_duplicated(self):
+        """دستگاهِ موجود دوباره اضافه نمی‌شود."""
         Equipment.objects.create(user=self.user, name='پرس پا دستگاه')
         scan_res = self._scan()
         item = next(i for i in scan_res.data['scan']['items'] if i['name'] == 'دستگاه پرس پا')
@@ -109,6 +116,7 @@ class EquipmentScanTests(APITestCase):
                          'یکی از قبل بود + دو تای تازه = ۳، نه ۴')
 
     def test_token_cost_and_ledger(self):
+        """هزینهٔ توکن و ردیفِ دفتر."""
         self.settings_obj.equipment_scan_token_cost = 5
         self.settings_obj.save()
         res = self._scan()
@@ -120,6 +128,7 @@ class EquipmentScanTests(APITestCase):
             reference='scan#%s' % res.data['scan']['id']).exists())
 
     def test_no_tokens(self):
+        """بدونِ توکن رد می‌شود."""
         self.settings_obj.equipment_scan_token_cost = 5
         self.settings_obj.save()
         self.user.token_balance = 2
@@ -129,6 +138,7 @@ class EquipmentScanTests(APITestCase):
         self.assertEqual(EquipmentScan.objects.count(), 0)
 
     def test_photo_limit(self):
+        """سقفِ تعدادِ عکس."""
         self.settings_obj.equipment_scan_max_photos = 1
         self.settings_obj.save()
         res = self._scan(photos=2)
@@ -149,12 +159,14 @@ class EquipmentScanTests(APITestCase):
         self.assertEqual(res.data['scan']['status'], EquipmentScan.STATUS_FAILED)
 
     def test_candidates_list(self):
+        """فهرستِ نامزدها."""
         res = self.client.get(url('equipment-scan-candidates'))
         self.assertEqual(res.status_code, 200)
         self.assertIn('تردمیل', res.data['equipment'])
         self.assertEqual(res.data['max_photos'], 3)
 
     def test_other_users_scan_is_hidden(self):
+        """اسکنِ کاربرِ دیگر دیده نمی‌شود."""
         scan_res = self._scan()
         other = CustomUser.objects.create_user(phone_number='09120000011', password='x')
         self.client.force_authenticate(user=other)

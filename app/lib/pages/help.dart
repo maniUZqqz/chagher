@@ -1,3 +1,5 @@
+// صفحهٔ «راهنمای پنل مربی» (HelpPage) با آکاردئون و راه‌های تماس. فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../colors.dart';
@@ -6,7 +8,9 @@ import '../responsive.dart';
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -22,6 +26,7 @@ extension SafeSnackBar on BuildContext {
 // ============================================================
 // تابع تشخیص نوع دستگاه
 // ============================================================
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -32,16 +37,20 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // ============================================================
 // صفحه اصلی Help
 // ============================================================
+/// صفحهٔ «راهنمای پنل مربی»: آکاردئونِ پرسش‌وپاسخ‌ها و راه‌های تماس با پشتیبانی.
 class HelpPage extends StatefulWidget {
   const HelpPage({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<HelpPage> createState() => _HelpPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ HelpPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _HelpPageState extends State<HelpPage> {
   final Set<int> _expandedIndexes = {};
 
+  /// باز/بسته‌کردنِ یک بخشِ راهنما.
   void _toggleAccordion(int index) {
     setState(() {
       if (_expandedIndexes.contains(index)) {
@@ -52,6 +61,7 @@ class _HelpPageState extends State<HelpPage> {
     });
   }
 
+  /// قابِ صفحه با اندازه‌های واکنش‌گرا.
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -137,6 +147,7 @@ class _HelpPageState extends State<HelpPage> {
   // ============================================================
   // Title
   // ============================================================
+  /// عنوانِ «راهنمای پنل مربی».
   Widget _buildTitle(_HelpSizes sizes) {
     return Center(
       child: Container(
@@ -160,6 +171,7 @@ class _HelpPageState extends State<HelpPage> {
   // ============================================================
   // Description
   // ============================================================
+  /// توضیحِ کوتاهِ راهنما.
   Widget _buildDescription(_HelpSizes sizes) {
     return Text(
       'این راهنما مسیرهای اصلی پنل مربی را به‌صورت کوتاه و کاربردی توضیح می‌دهد.',
@@ -176,6 +188,7 @@ class _HelpPageState extends State<HelpPage> {
 // ============================================================
 // مدل داده آیتم‌های راهنما
 // ============================================================
+/// داده‌ٔ یک بخشِ راهنما (عنوان، محتوا، آیکن).
 class _HelpItem {
   final String title;
   final String content;
@@ -235,6 +248,7 @@ final List<_HelpItem> _helpItems = [
 // ============================================================
 // ویجت Accordion
 // ============================================================
+/// بخشِ بازشوی راهنما (و در بخشِ تماس، شماره‌های پشتیبانی).
 class _HelpAccordion extends StatelessWidget {
   const _HelpAccordion({
     required this.title,
@@ -254,6 +268,7 @@ class _HelpAccordion extends StatelessWidget {
   final VoidCallback onTap;
   final _HelpSizes sizes;
 
+  /// کارتِ آکاردئون با محتوای باز/بسته.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -395,6 +410,7 @@ class _HelpAccordion extends StatelessWidget {
 // ============================================================
 // ویجت آیتم تماس با قابلیت کپی (بدون لینک)
 // ============================================================
+/// یک راهِ تماس با دکمهٔ کپی.
 class _ContactItem extends StatelessWidget {
   const _ContactItem({
     required this.icon,
@@ -408,6 +424,7 @@ class _ContactItem extends StatelessWidget {
   final VoidCallback onCopy;
   final _HelpSizes sizes;
 
+  /// سطرِ تماس.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -460,6 +477,7 @@ class _ContactItem extends StatelessWidget {
 // ============================================================
 // کلاس اندازه‌های ریسپانسیو
 // ============================================================
+/// اندازه‌های واکنش‌گرای صفحهٔ راهنما.
 class _HelpSizes {
   const _HelpSizes({
     required this.outerMargin,
@@ -509,6 +527,7 @@ class _HelpSizes {
   final double contactLabelSize;
   final double contactCopySize;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _HelpSizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.desktop:

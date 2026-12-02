@@ -14,6 +14,7 @@ from app.tests.utils import BaseAPITestCase, create_user
 
 
 def _pricing(inp='30000', out='120000'):
+    """ارائه‌دهندهٔ دارای تعرفهٔ ورودی/خروجیِ آزمایشی (inp/out تومان در میلیون توکن)."""
     return APIConfig.objects.create(
         name='متیس', api_key='k', model_name='gpt-4o-mini',
         input_price_per_million=Decimal(inp),
@@ -26,9 +27,11 @@ class TokenUnitPriceTests(TestCase):
     """نرخ فروش هر توکن از بسته‌ی فعال می‌آید، نه از یک عدد ثابت در کد."""
 
     def test_zero_when_no_active_package(self):
+        """بدونِ بستهٔ فعال قیمتِ واحدِ توکن صفر است."""
         self.assertEqual(AIUsageLog.current_token_unit_price(), Decimal('0'))
 
     def test_derived_from_price_per_fifty(self):
+        """قیمتِ واحد از قیمتِ هر ۵۰ توکن به دست می‌آید."""
         TokenPackage.objects.create(
             name='عادی', token_amount=1000,
             price_per_50_tokens=Decimal('40000'), is_active=True,
@@ -36,6 +39,7 @@ class TokenUnitPriceTests(TestCase):
         self.assertEqual(AIUsageLog.current_token_unit_price(), Decimal('800.0000'))
 
     def test_inactive_package_is_ignored(self):
+        """بستهٔ غیرفعال نادیده است."""
         TokenPackage.objects.create(
             name='قدیمی', token_amount=100,
             price_per_50_tokens=Decimal('10'), is_active=False,
@@ -47,6 +51,7 @@ class UsageLogRecordingTests(BaseAPITestCase):
     """تولید و ویرایش هرکدام یک سطر مستقل می‌سازند."""
 
     def setUp(self):
+        """مربی، ارائه‌دهنده و بسته."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -64,6 +69,7 @@ class UsageLogRecordingTests(BaseAPITestCase):
 
     @patch('app.views.generate_program')
     def test_generate_writes_one_row_with_snapshot_pricing(self, mock_generate):
+        """تولید یک ردیفِ مصرف با تعرفهٔ همان لحظه می‌نویسد."""
         from ai_engine.ai_generator import AIUsage
 
         mock_generate.return_value = (
@@ -93,6 +99,7 @@ class UsageLogRecordingTests(BaseAPITestCase):
 
     @patch('app.views.generate_program')
     def test_single_section_program_is_charged_half(self, mock_generate):
+        """برنامهٔ تک‌بخشی نصفِ هزینه را می‌گیرد."""
         from ai_engine.ai_generator import AIUsage
 
         mock_generate.return_value = (
@@ -111,6 +118,7 @@ class UsageLogRecordingTests(BaseAPITestCase):
     @patch('app.views.edit_program_with_feedback')
     @patch('app.views.generate_program')
     def test_edit_adds_a_second_row_without_losing_the_first(self, mock_generate, mock_edit):
+        """ویرایش ردیفِ دوم می‌افزاید و اولی می‌ماند."""
         from ai_engine.ai_generator import AIUsage
 
         mock_generate.return_value = (
@@ -145,6 +153,7 @@ class UsageLogRecordingTests(BaseAPITestCase):
 
     @patch('app.views.generate_program')
     def test_failed_generation_writes_no_row(self, mock_generate):
+        """تولیدِ شکست‌خورده ردیف نمی‌نویسد."""
         mock_generate.side_effect = RuntimeError('boom')
         self.client.post('/api/programs/generate/', {
             'name': 'علی', 'program_days': 3, 'program_type': 'both',
@@ -156,6 +165,7 @@ class UnitEconomicsAdminTests(BaseAPITestCase):
     """صفحه‌ی گزارش باید با داده و بدون داده رندر شود."""
 
     def setUp(self):
+        """ادمین و داده‌ها."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -167,11 +177,13 @@ class UnitEconomicsAdminTests(BaseAPITestCase):
         self.client.force_login(self.staff)
 
     def test_report_renders_when_empty(self):
+        """گزارش با داده‌ٔ خالی باز می‌شود."""
         response = self.client.get('/admin/app/uniteconomicsreport/')
         self.assertEqual(response.status_code, 200)
         self.assertIn('بهای تمام‌شده', response.content.decode('utf-8'))
 
     def test_report_shows_per_type_breakdown(self):
+        """تفکیکِ به نوعِ برنامه."""
         _pricing()
         TokenPackage.objects.create(
             name='عادی', token_amount=1000,
@@ -192,6 +204,7 @@ class UnitEconomicsAdminTests(BaseAPITestCase):
         self.assertIn('39,100', body)   # سود هر مورد
 
     def test_report_warns_when_tariff_is_missing(self):
+        """بدونِ تعرفه هشدار می‌دهد."""
         APIConfig.objects.create(
             name='بدون تعرفه', api_key='k', model_name='m', is_active=True,
         )

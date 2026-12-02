@@ -36,6 +36,7 @@ PROJECT_GUIDE = (
 
 
 def _img(url, size=48, round_=False):
+    """تگِ <img> کوچک (گرد یا گوشه‌دار) برای ستون‌های ادمین؛ آدرسِ خالی ⇒ «—»."""
     if not url:
         return '—'
     return format_html('<img src="{}" style="width:{}px;height:{}px;object-fit:cover;border-radius:{}"'
@@ -43,6 +44,7 @@ def _img(url, size=48, round_=False):
 
 
 def _site_link(url, published=True):
+    """پیوندِ «مشاهده در سایت» یا «پیش‌نمایش (منتشر نشده)»."""
     label = 'مشاهده در سایت' if published else 'پیش‌نمایش (منتشر نشده)'
     return format_html('<a href="{}" target="_blank" rel="noopener">{} ↗</a>', url, label)
 
@@ -51,16 +53,19 @@ SMALL_TEXT = {models.TextField: {'widget': forms.Textarea(attrs={'rows': 3, 'col
 
 
 class _Inline:
+    """پایهٔ مشترکِ اینلاین‌های ادمین (بدونِ ردیفِ خالیِ اضافی و ویجتِ متنِ بزرگ‌تر)."""
     extra = 0
     formfield_overrides = SMALL_TEXT
 
 
 class SocialLinkInline(_Inline, admin.TabularInline):
+    """اینلاینِ لینک‌های اجتماعیِ عضو."""
     model = SocialLink
     fields = ['kind', 'url', 'label', 'order', 'is_published']
 
 
 class ExperienceInline(_Inline, admin.StackedInline):
+    """اینلاینِ سوابقِ کاریِ عضو."""
     model = Experience
     fields = [('role', 'organisation'), ('city', 'employment_type'),
               ('start_year', 'start_month', 'end_year', 'end_month', 'is_current'),
@@ -68,32 +73,38 @@ class ExperienceInline(_Inline, admin.StackedInline):
 
 
 class EducationInline(_Inline, admin.StackedInline):
+    """اینلاینِ تحصیلاتِ عضو."""
     model = Education
     fields = [('degree', 'field', 'institution'), ('city', 'start_year', 'end_year', 'is_current'),
               'description', ('order', 'is_published')]
 
 
 class CertificationInline(_Inline, admin.StackedInline):
+    """اینلاینِ گواهی‌ها و دوره‌های عضو."""
     model = Certification
     fields = [('title', 'issuer'), ('year', 'month', 'credential_id'), ('url', 'file'), ('order', 'is_published')]
 
 
 class SkillInline(_Inline, admin.TabularInline):
+    """اینلاینِ مهارت‌های عضو."""
     model = Skill
     fields = ['name', 'group', 'level', 'order', 'is_published']
 
 
 class LanguageInline(_Inline, admin.TabularInline):
+    """اینلاینِ زبان‌های عضو."""
     model = LanguageSkill
     fields = ['language', 'level', 'order', 'is_published']
 
 
 class AwardInline(_Inline, admin.StackedInline):
+    """اینلاینِ جوایزِ عضو."""
     model = Award
     fields = [('title', 'issuer', 'year'), 'description', 'url', ('order', 'is_published')]
 
 
 class MemberProjectInline(_Inline, admin.TabularInline):
+    """اینلاینِ پروژه‌هایی که عضو در آن‌ها نقش دارد."""
     model = ProjectMember
     fk_name = 'member'
     fields = ['project', 'role', 'order']
@@ -108,6 +119,7 @@ if admin.site.is_registered(TeamMember):      # ثبتِ قدیمیِ app/admin.
 
 @admin.register(TeamMember)
 class TeamMemberAdmin(admin.ModelAdmin):
+    """ادمینِ اعضای تیم با همهٔ بخش‌های رزومه (اینلاین) و پیش‌نمایشِ سایت."""
     list_display = ['photo_thumb', 'name', 'role', 'is_published', 'order', 'resume_status', 'site_link']
     list_display_links = ['photo_thumb', 'name']
     list_editable = ['is_published', 'order']
@@ -133,6 +145,7 @@ class TeamMemberAdmin(admin.ModelAdmin):
                SkillInline, LanguageInline, AwardInline, MemberProjectInline]
 
     def get_queryset(self, request):
+        """شمارِ سابقه/مهارت/پروژهٔ هر عضو را برای ستونِ «رزومه» annotate می‌کند."""
         return super().get_queryset(request).annotate(
             n_exp=models.Count('experience_set', distinct=True),
             n_skill=models.Count('skill_set', distinct=True),
@@ -140,26 +153,32 @@ class TeamMemberAdmin(admin.ModelAdmin):
 
     @admin.display(description='راهنما')
     def guide(self, obj):
+        """جعبهٔ راهنمای تکمیلِ رزومه بالای فرم."""
         return format_html(GUIDE_BOX, mark_safe(MEMBER_GUIDE))
 
     @admin.display(description='')
     def photo_thumb(self, obj):
+        """عکسِ کوچکِ عضو در فهرست."""
         return _img(thumbnail(obj.photo, 96, 96, True), 40, True)
 
     @admin.display(description='پیش‌نمایشِ عکس')
     def photo_preview(self, obj):
+        """پیش‌نمایشِ بزرگ‌ترِ عکس در فرم."""
         return _img(thumbnail(obj.photo, 240, 240, True), 120, True) if obj and obj.photo else '—'
 
     @admin.display(description='رزومه')
     def resume_status(self, obj):
+        """خلاصهٔ «n سابقه · n مهارت · n پروژه»."""
         return format_html('{} سابقه · {} مهارت · {} پروژه', obj.n_exp, obj.n_skill, obj.n_proj)
 
     @admin.display(description='سایت')
     def site_link(self, obj):
+        """پیوندِ صفحهٔ عمومیِ عضو."""
         return _site_link(obj.get_absolute_url(), obj.is_published) if obj.slug else '—'
 
     @admin.display(description='صفحهٔ رزومه')
     def site_link_big(self, obj):
+        """پیوندهای صفحه، PDF و نمونه‌کارهای عضو (بعد از ذخیره)."""
         if not obj or not obj.pk or not obj.slug:
             return 'بعد از ذخیره، نشانیِ صفحه این‌جا می‌آید.'
         return format_html('{} &nbsp; | &nbsp; <a href="{}" target="_blank">PDF</a> &nbsp; | &nbsp; '
@@ -169,6 +188,7 @@ class TeamMemberAdmin(admin.ModelAdmin):
 
 
 class ProjectMemberInline(_Inline, admin.TabularInline):
+    """اینلاینِ اعضای تیمِ یک پروژه."""
     model = ProjectMember
     fk_name = 'project'
     fields = ['member', 'role', 'order']
@@ -176,17 +196,20 @@ class ProjectMemberInline(_Inline, admin.TabularInline):
 
 
 class ProjectImageInline(_Inline, admin.TabularInline):
+    """اینلاینِ تصاویرِ گالریِ پروژه با پیش‌نمایش."""
     model = ProjectImage
     fields = ['preview', 'image', 'caption', 'order']
     readonly_fields = ['preview']
 
     @admin.display(description='')
     def preview(self, obj):
+        """بندانگشتیِ تصویر."""
         return _img(thumbnail(obj.image, 160, 120, True), 64) if obj and obj.image else ''
 
 
 @admin.register(PortfolioProject)
 class PortfolioProjectAdmin(admin.ModelAdmin):
+    """ادمینِ پروژه‌های نمونه‌کار."""
     list_display = ['cover_thumb', 'title', 'category', 'members_list', 'year', 'is_featured',
                     'is_published', 'order', 'site_link']
     list_display_links = ['cover_thumb', 'title']
@@ -208,39 +231,48 @@ class PortfolioProjectAdmin(admin.ModelAdmin):
     inlines = [ProjectMemberInline, ProjectImageInline]
 
     def get_queryset(self, request):
+        """اعضای هر پروژه را prefetch می‌کند (کاهشِ کوئری)."""
         return super().get_queryset(request).prefetch_related('credits__member')
 
     @admin.display(description='راهنما')
     def guide(self, obj):
+        """جعبهٔ راهنما بالای فرمِ پروژه."""
         return format_html(GUIDE_BOX, mark_safe(PROJECT_GUIDE))
 
     @admin.display(description='')
     def cover_thumb(self, obj):
+        """کاورِ کوچک در فهرست."""
         return _img(thumbnail(obj.cover, 120, 90, True), 56)
 
     @admin.display(description='پیش‌نمایشِ کاور')
     def cover_preview(self, obj):
+        """پیش‌نمایشِ بزرگ‌ترِ کاور در فرم."""
         return _img(thumbnail(obj.cover, 480, 300, True), 240) if obj and obj.cover else '—'
 
     @admin.display(description='اعضا')
     def members_list(self, obj):
+        """نامِ اعضای پروژه با «،» جدا شده."""
         return format_html_join('، ', '{}', ((c.member.name,) for c in obj.credits.all())) or '—'
 
     @admin.display(description='سایت')
     def site_link(self, obj):
+        """پیوندِ صفحهٔ عمومیِ پروژه."""
         return _site_link(obj.get_absolute_url(), obj.is_published)
 
 
 @admin.register(PortfolioCategory)
 class PortfolioCategoryAdmin(admin.ModelAdmin):
+    """ادمینِ دسته‌های نمونه‌کار."""
     list_display = ['name', 'slug', 'order', 'project_count']
     list_editable = ['order']
     search_fields = ['name']
     prepopulated_fields = {'slug': ('name',)}
 
     def get_queryset(self, request):
+        """تعدادِ پروژهٔ هر دسته را annotate می‌کند."""
         return super().get_queryset(request).annotate(n=models.Count('projects'))
 
     @admin.display(description='تعدادِ پروژه', ordering='n')
     def project_count(self, obj):
+        """ستونِ تعدادِ پروژه‌ها."""
         return obj.n

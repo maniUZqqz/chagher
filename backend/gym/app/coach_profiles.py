@@ -80,6 +80,7 @@ def programs_of(coach, client, base_qs=None):
 
 
 def program_summary(program, now=None):
+    """خلاصهٔ یک برنامه برای کارتِ مربی: وضعیتِ اعتبار، روزهای باقیمانده، تاریخِ انقضا و دارا بودنِ محتوا (dict)."""
     state, days_left = program.validity_state(now)
     expires = program.expires_at
     return {
@@ -99,6 +100,7 @@ def program_summary(program, now=None):
 
 
 def _program_has_content(program):
+    """آیا برنامه متنِ ورزشی یا غذایی دارد؟"""
     return bool((program.generated_workout or '').strip() or (program.generated_meal_plan or '').strip())
 
 

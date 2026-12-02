@@ -17,12 +17,14 @@ from app.models import (CustomUser, ExerciseLibrary, FormCheckFrame,
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 def a_frame(name='f.jpg'):
+    """یک فریمِ JPEG ساختگی."""
     from PIL import Image
     buf = io.BytesIO()
     Image.new('RGB', (60, 80), (70, 90, 110)).save(buf, 'JPEG')
@@ -39,7 +41,9 @@ FAKE_OK = dict(FAKE_BAD, verdict='ok', message='خوب است، همین‌طو�
 
 
 class FormCheckTests(APITestCase):
+    """آزمونِ بررسیِ فرمِ حرکت با دوربین."""
     def setUp(self):
+        """کاربر، حرکت و تنظیمات را می‌سازد."""
         self.user = CustomUser.objects.create_user(phone_number='09120000030', password='x')
         self.user.token_balance = 30
         self.user.save(update_fields=['token_balance'])
@@ -58,6 +62,7 @@ class FormCheckTests(APITestCase):
 
     # ---------------- خاموش بودن ----------------
     def test_everything_hidden_when_disabled(self):
+        """با خاموش‌بودنِ قابلیت همه‌چیز پنهان است."""
         self.cfg.form_check_enabled = False
         self.cfg.save()
         self.assertEqual(self.client.get(url('form-check-info', '9100')).status_code, 404)
@@ -70,11 +75,13 @@ class FormCheckTests(APITestCase):
         self.assertNotContains(page, 'بررسیِ درستیِ حرکت با دوربین')
 
     def test_button_shows_when_enabled(self):
+        """با روشن بودن دکمه دیده می‌شود."""
         page = self.client.get(url('exercise-detail', '9100'))
         self.assertContains(page, 'بررسیِ درستیِ حرکت با دوربین')
 
     # ---------------- کارِ اصلی ----------------
     def test_info(self):
+        """اطلاعاتِ شروع."""
         res = self.client.get(url('form-check-info', '9100'))
         self.assertEqual(res.status_code, 200, res.data)
         self.assertTrue(res.data['enabled'])
@@ -83,6 +90,7 @@ class FormCheckTests(APITestCase):
         self.assertEqual([c['value'] for c in res.data['cameras']], ['front', 'back'])
 
     def test_frame_verdicts_and_counters(self):
+        """حکمِ هر فریم و شمارنده‌ها."""
         start = self.client.post(url('form-check-start', '9100'), {'camera': 'front'}, format='json')
         self.assertEqual(start.status_code, 201, start.data)
         sid = start.data['session_id']
@@ -110,6 +118,7 @@ class FormCheckTests(APITestCase):
                          'پیش‌فرض نباید عکسِ ورزشکار ذخیره شود')
 
     def test_frame_limit(self):
+        """سقفِ تعدادِ فریم."""
         sid = self.client.post(url('form-check-start', '9100')).data['session_id']
         with mock.patch('app.form_check.check_frame', return_value=FAKE_OK):
             for _ in range(3):
@@ -121,6 +130,7 @@ class FormCheckTests(APITestCase):
         self.assertTrue(res.data['limit_reached'])
 
     def test_store_frames_flag(self):
+        """پرچمِ نگهداریِ فریم‌ها."""
         self.cfg.form_check_store_frames = True
         self.cfg.save()
         sid = self.client.post(url('form-check-start', '9100')).data['session_id']
@@ -129,6 +139,7 @@ class FormCheckTests(APITestCase):
         self.assertTrue(FormCheckFrame.objects.get().image)
 
     def test_token_cost_and_finish_ledger(self):
+        """هزینهٔ توکن و ثبتِ دفتر در پایان."""
         self.cfg.form_check_token_cost = 5
         self.cfg.save()
         start = self.client.post(url('form-check-start', '9100'))
@@ -148,6 +159,7 @@ class FormCheckTests(APITestCase):
         self.assertIn('مربی', res.data['note'])
 
     def test_no_tokens(self):
+        """بدونِ توکن رد می‌شود."""
         self.cfg.form_check_token_cost = 50
         self.cfg.save()
         res = self.client.post(url('form-check-start', '9100'))
@@ -155,6 +167,7 @@ class FormCheckTests(APITestCase):
         self.assertEqual(FormCheckSession.objects.count(), 0)
 
     def test_other_users_session(self):
+        """نشستِ کاربرِ دیگر ۴۰۴."""
         sid = self.client.post(url('form-check-start', '9100')).data['session_id']
         other = CustomUser.objects.create_user(phone_number='09120000031', password='x')
         self.client.force_authenticate(user=other)
@@ -162,9 +175,11 @@ class FormCheckTests(APITestCase):
         self.assertEqual(res.status_code, 404)
 
     def test_missing_frame(self):
+        """فریمِ نبود ۴۰۰."""
         sid = self.client.post(url('form-check-start', '9100')).data['session_id']
         res = self.client.post(url('form-check-frame', sid), {}, format='multipart')
         self.assertEqual(res.status_code, 400)
 
     def test_unknown_exercise(self):
+        """حرکتِ ناشناخته ۴۰۴."""
         self.assertEqual(self.client.get(url('form-check-info', '0000')).status_code, 404)

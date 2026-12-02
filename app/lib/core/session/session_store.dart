@@ -1,3 +1,5 @@
+// ذخیره و خواندنِ نشست روی مرورگر: توکن، شمارهٔ موبایل و نوعِ نشست (مربی/مشتریِ باشگاه/شخصی). همهٔ فایل‌ها برای نشست فقط از اینجا استفاده می‌کنند.
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// نوع نشستی که روی این مرورگر ذخیره شده است.
@@ -30,6 +32,7 @@ class SessionStore {
     return _prefs ??= await SharedPreferences.getInstance();
   }
 
+  /// توکنِ ذخیره‌شده (یا null).
   static Future<String?> readToken() async {
     try {
       return (await prefs()).getString(tokenKey);
@@ -38,6 +41,7 @@ class SessionStore {
     }
   }
 
+  /// شمارهٔ ذخیره‌شده (یا null).
   static Future<String?> readPhone() async {
     try {
       return (await prefs()).getString(phoneKey);
@@ -46,6 +50,7 @@ class SessionStore {
     }
   }
 
+  /// آیا توکنی ذخیره شده است؟
   static Future<bool> hasToken() async {
     final token = await readToken();
     return token != null && token.isNotEmpty;
@@ -74,6 +79,7 @@ class SessionStore {
     }
   }
 
+  /// نوعِ نشست (مربی/مشتری/شخصی) را ذخیره می‌کند؛ none ⇒ پاک می‌شود.
   static Future<void> saveKind(AppSessionKind kind) async {
     try {
       final store = await prefs();
@@ -88,6 +94,7 @@ class SessionStore {
     }
   }
 
+  /// نوعِ نشستِ ذخیره‌شده (خطا ⇒ none).
   static Future<AppSessionKind> readKind() async {
     try {
       final value = (await prefs()).getString(_kindKey);
@@ -109,6 +116,7 @@ class SessionStore {
     return kind == AppSessionKind.none ? AppSessionKind.coach : kind;
   }
 
+  /// توکن، شماره و نوعِ نشست را پاک می‌کند (خروج).
   static Future<void> clear() async {
     try {
       final store = await prefs();

@@ -20,10 +20,12 @@ _CACHE_KEY = 'reg_otp:{phone}'
 
 
 def _generate_code() -> str:
+    """کدِ ۴ رقمیِ تصادفیِ امن (secrets) می‌سازد."""
     return str(secrets.randbelow(9000) + 1000)
 
 
 def issue_registration_code(phone_number: str) -> str:
+    """برای شمارهٔ phone_number کدِ ثبت‌نام می‌سازد و در کش می‌گذارد (اگر کدِ معتبر هست همان را می‌دهد)؛ همان کد را برمی‌گرداند."""
     key = _CACHE_KEY.format(phone=phone_number)
 
     existing = cache.get(key)
@@ -48,6 +50,7 @@ def is_emergency_code(code: str) -> bool:
 
 
 def verify_registration_code(phone_number: str, code: str) -> bool:
+    """کدِ واردشده را با کدِ کش‌شده مقایسه می‌کند (مقایسهٔ زمان‌ثابت) و در صورتِ درست‌بودن کد را مصرف (حذف) می‌کند؛ کدِ اضطراریِ تنظیمات هم پذیرفته می‌شود."""
     if not code:
         return False
     key = _CACHE_KEY.format(phone=phone_number)

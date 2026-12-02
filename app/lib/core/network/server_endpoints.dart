@@ -1,3 +1,5 @@
+// تنها فهرستِ مسیرهای API ِ سرور (ثابت‌ها و تابع‌های ساختِ مسیر با شناسه). برای افزودنِ endpoint جدید فقط اینجا اضافه کنید؛ ApiConfig آدرسِ پایه را می‌دهد و ApiService/AthleteApi/CoachToolsApi از این مسیرها استفاده می‌کنند.
+
 /// تنها فهرست آدرس‌های سرور.
 ///
 /// هیچ فایل دیگری اجازه ندارد مسیر API را به‌صورت رشته بنویسد؛ اگر روزی
@@ -22,6 +24,7 @@ class ServerEndpoints {
   static const String gymBrand = '/gym-brand/';
   static const String coachInstructions = '/coach-instructions/';
 
+  /// مسیرِ دستورالعملِ مربی با شناسه.
   static String coachInstruction(int id) => '/coach-instructions/$id/';
 
   // ==================== ورزشکاران باشگاه ====================
@@ -32,8 +35,10 @@ class ServerEndpoints {
   /// همهٔ ورزشکارها، از جمله پروفایل‌هایی که سرور از روی نامِ برنامه ساخته.
   static const String gymClientsAll = '/gym-clients/?scope=all';
 
+  /// مسیرِ یک مشتریِ باشگاه.
   static String gymClient(int id) => '/gym-clients/$id/';
 
+  /// مسیرِ تنظیمِ توکنِ یک مشتری.
   static String gymClientAdjustTokens(int id) =>
       '/gym-clients/$id/adjust-tokens/';
 
@@ -63,6 +68,7 @@ class ServerEndpoints {
   // ==================== درخواست توکن ورزشکار ====================
   static const String tokenRequests = '/token-requests/';
 
+  /// مسیرِ پاسخ به درخواستِ توکن.
   static String tokenRequestRespond(int id) => '/token-requests/$id/respond/';
 
   // ==================== تجهیزات و وعده‌ها ====================
@@ -84,6 +90,7 @@ class ServerEndpoints {
   /// تمپلیت‌های برنامهٔ دستی: خودِ مربی + عمومی‌های مدیر.
   static const String coachTemplates = '/coach-templates/';
 
+  /// مسیرِ یک تمپلیتِ مربی.
   static String coachTemplate(String id) => '/coach-templates/$id/';
 
   /// پروفایلِ ورزشکارها، هر کدام با همهٔ برنامه‌ها و وضعیتِ اعتبار.
@@ -98,24 +105,31 @@ class ServerEndpoints {
   static const String nutritionAnalysis = '';
   static const String sectionDraftGeneration = '';
 
+  /// مسیرِ حرکتِ شخصیِ مربی.
   static String myExercise(String externalId) =>
       '/exercise-library/mine/${Uri.encodeComponent(externalId)}/';
 
+  /// مسیرِ یک برنامهٔ دستی.
   static String manualProgram(int id) => '/programs/manual/$id/';
 
+  /// مسیرِ تاریخچهٔ برنامه‌های یک مشتری.
   static String programsHistoryForClient(int clientId) =>
       '$programsHistory?client_id=$clientId';
 
+  /// مسیرِ یک دستگاه.
   static String equipment(int id) => '/equipments/$id/';
 
+  /// مسیرِ یک دستهٔ دستگاه.
   static String equipmentCategory(int id) => '/equipment-categories/$id/';
 
   // ==================== برنامه‌ها ====================
   static const String programsGenerate = '/programs/generate/';
   static const String programsHistory = '/programs/history/';
 
+  /// مسیرِ یک برنامه.
   static String program(int id) => '/programs/$id/';
 
+  /// مسیرِ ویرایشِ برنامه.
   static String programEdit(int id) => '/programs/$id/edit/';
 
   /// دانلود PDF کامل (ورزشی + غذایی).

@@ -1,8 +1,11 @@
+// ویجت‌های مشترکِ ابزارهای مربی: قابِ صفحه، کارتِ سطح، تیتر، تصویرِ شبکه‌ای، حالت‌های بارگذاری/خالی/خطا، کارتِ هاور و ظاهرِ ورودی‌ها.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
 import '../../core/network/api_config.dart';
 
+/// قابِ مشترکِ صفحه‌های ابزارهای مربی: پس‌زمینه، عنوان با دکمهٔ بازگشت، تمِ مخصوص و محتوا.
 class CoachPageFrame extends StatelessWidget {
   const CoachPageFrame({
     super.key,
@@ -21,6 +24,7 @@ class CoachPageFrame extends StatelessWidget {
   final Widget body;
   final EdgeInsetsGeometry? padding;
 
+  /// تمِ ابزارهای مربی را اعمال و عنوان + محتوا را در کارتِ شناور می‌چیند.
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
@@ -100,6 +104,7 @@ class CoachPageFrame extends StatelessWidget {
   }
 }
 
+/// سرِ صفحه: دکمهٔ بازگشت، عنوان، زیرعنوان و اقدام‌ها.
 class _CoachPageHeader extends StatelessWidget {
   const _CoachPageHeader({
     required this.title,
@@ -115,6 +120,7 @@ class _CoachPageHeader extends StatelessWidget {
   final List<Widget> actions;
   final bool compact;
 
+  /// سطرِ عنوان‌دار واکنش‌گرا.
   @override
   Widget build(BuildContext context) {
     final heading = Column(
@@ -192,6 +198,7 @@ class _CoachPageHeader extends StatelessWidget {
   }
 }
 
+/// کارتِ سفیدِ گرد با سایه برای گروه‌بندیِ محتوا.
 class CoachSurface extends StatelessWidget {
   const CoachSurface({
     super.key,
@@ -210,6 +217,7 @@ class CoachSurface extends StatelessWidget {
   final Color color;
   final bool shadow;
 
+  /// Material گرد با حاشیه و سایه دورِ child.
   @override
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
@@ -239,6 +247,7 @@ class CoachSurface extends StatelessWidget {
   }
 }
 
+/// ظاهرِ یکدستِ فیلدهای ورودیِ ابزارهای مربی (برچسب، راهنما، خطا، آیکن).
 InputDecoration coachInputDecoration({
   String? labelText,
   String? hintText,
@@ -298,6 +307,7 @@ InputDecoration coachInputDecoration({
   );
 }
 
+/// تیترِ بخش با نوارِ رنگی و توضیحِ اختیاری.
 class CoachSectionHeading extends StatelessWidget {
   const CoachSectionHeading({
     super.key,
@@ -312,6 +322,7 @@ class CoachSectionHeading extends StatelessWidget {
   final IconData? icon;
   final Widget? trailing;
 
+  /// عنوان + زیرعنوان با نشانِ رنگی.
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -360,6 +371,7 @@ class CoachSectionHeading extends StatelessWidget {
   }
 }
 
+/// تصویرِ شبکه‌ای با آدرسِ مطلقِ سرور، چرخندهٔ بارگذاری و تصویرِ جایگزینِ خطا.
 class CoachNetworkImage extends StatelessWidget {
   const CoachNetworkImage({
     super.key,
@@ -376,6 +388,7 @@ class CoachNetworkImage extends StatelessWidget {
   final double iconSize;
   final bool preferHtmlElement;
 
+  /// تصویر را از آدرسِ resolveMediaUrl می‌گیرد؛ خطا ⇒ _fallback.
   @override
   Widget build(BuildContext context) {
     final raw = url?.trim() ?? '';
@@ -402,6 +415,7 @@ class CoachNetworkImage extends StatelessWidget {
     );
   }
 
+  /// جعبهٔ خاکستریِ جایگزین (broken ⇒ آیکنِ خرابی).
   Widget _fallback({bool broken = false}) {
     return ColoredBox(
       color: surfaceMutedColor,
@@ -416,6 +430,7 @@ class CoachNetworkImage extends StatelessWidget {
   }
 }
 
+/// ThemeDataِ مخصوصِ ابزارهای مربی (ورودی‌ها و دکمه‌ها).
 ThemeData _coachToolsTheme(BuildContext context) {
   final base = Theme.of(context);
   return base.copyWith(
@@ -460,11 +475,13 @@ ThemeData _coachToolsTheme(BuildContext context) {
   );
 }
 
+/// حالتِ «در حال بارگذاری» با چرخنده و متن.
 class CoachLoadingState extends StatelessWidget {
   const CoachLoadingState({super.key, this.label = 'در حال بارگذاری...'});
 
   final String label;
 
+  /// چرخنده و پیام وسط‌چین.
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -484,6 +501,7 @@ class CoachLoadingState extends StatelessWidget {
   }
 }
 
+/// حالتِ «خالی» با آیکن، عنوان و توضیح.
 class CoachEmptyState extends StatelessWidget {
   const CoachEmptyState({
     super.key,
@@ -498,6 +516,7 @@ class CoachEmptyState extends StatelessWidget {
   final IconData icon;
   final Widget? action;
 
+  /// جعبهٔ وسط‌چینِ پیامِ خالی.
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -535,6 +554,7 @@ class CoachEmptyState extends StatelessWidget {
   }
 }
 
+/// حالتِ «خطا» با دکمهٔ «تلاش دوباره».
 class CoachErrorState extends StatelessWidget {
   const CoachErrorState({
     super.key,
@@ -545,6 +565,7 @@ class CoachErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
+  /// CoachEmptyState با آیکنِ خطا و دکمهٔ تلاش.
   @override
   Widget build(BuildContext context) {
     return CoachEmptyState(
@@ -560,6 +581,7 @@ class CoachErrorState extends StatelessWidget {
   }
 }
 
+/// کارتِ اقدامِ تعاملی با جلوهٔ هاور (بزرگ‌شدن و تغییرِ سایه).
 class HoverActionCard extends StatefulWidget {
   const HoverActionCard({
     super.key,
@@ -580,13 +602,16 @@ class HoverActionCard extends StatefulWidget {
   final Widget? trailing;
   final bool featured;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<HoverActionCard> createState() => _HoverActionCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ HoverActionCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _HoverActionCardState extends State<HoverActionCard> {
   bool _hovered = false;
 
+  /// کارتِ گرادیانی با MouseRegion و انیمیشن.
   @override
   Widget build(BuildContext context) {
     return MouseRegion(

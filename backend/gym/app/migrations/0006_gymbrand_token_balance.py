@@ -1,3 +1,5 @@
+"""مایگریشنِ دیتابیس 0006_gymbrand_token_balance (خودکار با makemigrations ساخته شده؛ دستی ویرایش نشود)."""
+
 from django.db import migrations, models
 import django.core.validators
 

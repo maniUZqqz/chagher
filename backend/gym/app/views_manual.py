@@ -119,6 +119,7 @@ def _program_days(plan):
 
 
 def _library_names():
+    """نگاشتِ {شناسهٔ حرکت: نامِ فارسی} از کتابخانهٔ حرکت‌ها."""
     return dict(
         ExerciseLibrary.objects.filter(is_active=True).values_list('external_id', 'name_fa')
     )
@@ -231,6 +232,7 @@ def _base_cost(request, gym_client, name):
 
 
 def _athlete_info(profile, gym_client):
+    """مشخصاتِ ورزشکار برای هوش مصنوعی از پروفایل + هدفِ ثبت‌شدهٔ مشتریِ باشگاه."""
     info = dict(profile)
     if gym_client is not None and gym_client.goal:
         info.setdefault('goal', gym_client.goal)
@@ -238,6 +240,7 @@ def _athlete_info(profile, gym_client):
 
 
 def _record_ai(program, user, usage, tokens):
+    """مصرفِ AI یک برنامه را روی خودش و در دفترِ توکن ثبت می‌کند و هزینه را برمی‌گرداند (usage خالی ⇒ None)."""
     if usage is None:
         return None
     cost = program.record_ai_usage(usage.model_name, usage.input_tokens,
@@ -256,6 +259,7 @@ class ManualProgramQuotaView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """سهمیه و قیمتِ برنامه‌سازِ دستی را برای ورزشکارِ انتخابی نشان می‌دهد (اولی رایگان، بعد توکن)."""
         try:
             gym_client, name = _resolve_athlete(request.user, request.query_params)
         except ValueError as exc:
@@ -269,6 +273,7 @@ class ManualProgramView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        """ساختِ برنامهٔ دستی: اعتبارسنجیِ جلسه‌ها/غذا، کسرِ توکن (یا سهمیهٔ رایگان)، ذخیرهٔ ClientProgram(source=manual)، تکمیلِ اختیاریِ تغذیه با AI و ساختِ PDF؛ هر شکستی توکن را برمی‌گرداند."""
         data = request.data
         try:
             gym_client, name = _resolve_athlete(request.user, data)
@@ -312,6 +317,7 @@ class ManualProgramView(APIView):
             charged = total
 
         def refund(amount, why):
+            """توکنِ کسرشده را به کاربر برمی‌گرداند و «بازگشت توکن» در دفتر ثبت می‌کند."""
             if amount:
                 request.user.add_tokens(amount)
                 LedgerEntry.record(LedgerEntry.TYPE_TOKEN_REFUND, user=request.user,
@@ -434,11 +440,13 @@ class ManualProgramDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get(self, request, program_id):
+        """برنامهٔ دستیِ خودِ کاربر با شناسهٔ program_id یا None."""
         return ClientProgram.objects.filter(
             pk=program_id, user=request.user, source=ClientProgram.SOURCE_MANUAL
         ).first()
 
     def get(self, request, program_id):
+        """جزئیاتِ برنامهٔ دستی (جلسه‌ها، روزهای غذایی، آیتم‌ها)."""
         program = self._get(request, program_id)
         if program is None:
             return Response({'error': 'برنامهٔ دستی پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -448,6 +456,7 @@ class ManualProgramDetailView(APIView):
         })
 
     def patch(self, request, program_id):
+        """ویرایشِ برنامهٔ دستی: متن/جلسه‌ها/غذا/اعتبار را به‌روز و PDF را دوباره می‌سازد."""
         program = self._get(request, program_id)
         if program is None:
             return Response({'error': 'برنامهٔ دستی پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)

@@ -1,3 +1,5 @@
+// دیالوگِ «کدِ یک‌بارمصرفِ دانلودِ برنامه» (showShareCodeCard) که مربی از تاریخچه باز می‌کند. فراخوان: history.dart.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,6 +35,7 @@ Future<void> showShareCodeCard({
   );
 }
 
+/// دیالوگِ «کدِ یک‌بارمصرفِ دانلودِ برنامه» که مربی به ورزشکار می‌دهد.
 class _ShareCodeCard extends StatefulWidget {
   const _ShareCodeCard({
     required this.programId,
@@ -48,10 +51,12 @@ class _ShareCodeCard extends StatefulWidget {
   final bool hasMealPlan;
   final String initialSection;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_ShareCodeCard> createState() => _ShareCodeCardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _ShareCodeCard: داده‌ها، رویدادها و ساختِ صفحه.
 class _ShareCodeCardState extends State<_ShareCodeCard> {
   final ApiService _apiService = ApiService();
 
@@ -64,12 +69,14 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
   /// فقط وقتی برنامه هر دو بخش را دارد، انتخاب بخش معنا دارد.
   bool get _sectionChoiceMatters => widget.hasWorkout && widget.hasMealPlan;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _fetchCode();
   }
 
+  /// از سرور کدِ اشتراکِ برنامه (برای بخشِ انتخابی) می‌گیرد.
   Future<void> _fetchCode() async {
     setState(() {
       _isLoading = true;
@@ -102,6 +109,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     });
   }
 
+  /// کد را کپی می‌کند.
   Future<void> _copy() async {
     final code = _code;
     if (code == null) return;
@@ -119,6 +127,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
       );
   }
 
+  /// بخشِ برنامه (هر دو/ورزشی/غذایی) را عوض و کدِ تازه می‌گیرد.
   void _changeSection(String next) {
     if (next == _section) return;
     setState(() => _section = next);
@@ -127,6 +136,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     _fetchCode();
   }
 
+  /// دیالوگِ کد با انتخابِ بخش و دکمه‌ها.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -204,6 +214,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// سرِ دیالوگ.
   Widget _header() {
     return Row(
       children: [
@@ -243,6 +254,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// انتخابگرِ بخش (هر دو/ورزشی/غذایی).
   Widget _sectionPicker() {
     const options = <String, String>{
       'both': 'هر دو',
@@ -291,6 +303,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// کادرِ نمایشِ کد.
   Widget _codeBox() {
     return Container(
       height: 86,
@@ -304,6 +317,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// کد (قابلِ مخفی‌شدن) یا چرخندهٔ بارگذاری.
   Widget _buildCodeContent() {
     if (_isLoading) {
       return SizedBox(
@@ -344,6 +358,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// دکمه‌های نمایش/مخفی و کپی.
   Widget _actions() {
     final bool ready = !_isLoading && _code != null;
     return Row(
@@ -377,6 +392,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
     );
   }
 
+  /// یادداشتِ «این کد فقط یک بار مصرف می‌شود».
   Widget _note() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -407,6 +423,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
   }
 }
 
+/// دکمهٔ کوچکِ اقدام.
 class _ActionButton extends StatelessWidget {
   const _ActionButton({
     required this.icon,
@@ -418,6 +435,7 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
+  /// دکمهٔ گرد با آیکن و متن.
   @override
   Widget build(BuildContext context) {
     final bool enabled = onTap != null;

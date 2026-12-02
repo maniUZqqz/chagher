@@ -28,27 +28,33 @@ class AttachmentStorage(FileSystemStorage):
 
     @property
     def base_location(self):
+        """پوشهٔ ذخیرهٔ پیوست‌ها: private_media/accounting (بیرون از MEDIA_ROOT تا مستقیم سرو نشود)."""
         root = getattr(settings, 'PRIVATE_MEDIA_ROOT', None) or os.path.join(
             settings.BASE_DIR, 'private_media')
         return os.path.join(root, 'accounting')
 
     @property
     def location(self):
+        """مسیرِ مطلقِ پوشهٔ پیوست‌ها (برای Storage جنگو)."""
         return os.path.abspath(self.base_location)
 
     @property
     def base_url(self):
+        """آدرسِ عمومی ندارد (None)؛ پیوست فقط از راهِ ویوی ادمین باز می‌شود."""
         return None
 
     @base_url.setter
     def base_url(self, value):
+        """تنظیمِ base_url را نادیده می‌گیرد (جنگو هنگامِ ساخت صدایش می‌زند)."""
         pass
 
     def url(self, name):
+        """آدرسِ ادمینِ دانلودِ پیوستِ name را برمی‌گرداند."""
         return reverse('admin:accounting_attachment', args=[name])
 
 
 def attachment_storage():
+    """یک AttachmentStorage می‌سازد (برای FileField.storage تا در migration ثابت بماند)."""
     return AttachmentStorage()
 
 
@@ -57,12 +63,14 @@ ATTACHMENT_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'heic',
 
 
 def validate_attachment_size(f):
+    """اگر پیوست بزرگ‌تر از ۱۰ مگابایت باشد ValidationError می‌دهد."""
     if f and getattr(f, 'size', 0) > 10 * 1024 * 1024:
         raise ValidationError('حجمِ فایل باید کمتر از ۱۰ مگابایت باشد.')
 
 
 # ──────────────────────────────── سرفصلِ حساب‌ها ────────────────────────────────
 class Account(models.Model):
+    """سرفصلِ حساب (کل/معین/تفصیلی) با کد، نوع (دارایی/بدهی/…)، جهتِ طبیعی و نقش؛ درختی با parent."""
     ASSET, LIABILITY, EQUITY, INCOME, EXPENSE = 'asset', 'liability', 'equity', 'income', 'expense'
     TYPE_CHOICES = [
         (ASSET, 'دارایی'),
@@ -122,18 +130,22 @@ class Account(models.Model):
     description = models.CharField('توضیح', max_length=300, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         ordering = ['code']
         verbose_name = 'حساب'
         verbose_name_plural = 'کدینگِ حساب‌ها'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s — %s' % (self.code, self.name)
 
     @property
     def is_postable(self):
+        """فقط حسابِ سطحِ «تفصیلی» و فعال می‌تواند در سند ردیف بگیرد."""
         return self.level == self.LEVEL_SUB and self.is_active
 
     def resolved_side(self):
+        """جهتِ طبیعیِ حساب (بدهکار/بستانکار): مقدارِ ثبت‌شده یا پیش‌فرضِ نوعِ حساب."""
         return self.normal_side or self.DEFAULT_SIDE.get(self.account_type, self.DEBIT)
 
     def signed(self, debit, credit):
@@ -141,9 +153,11 @@ class Account(models.Model):
         return (debit - credit) if self.resolved_side() == self.DEBIT else (credit - debit)
 
     def has_lines(self):
+        """آیا تاکنون ردیفِ سندی روی این حساب خورده؟ (برای قفلِ ویرایشِ کد/نوع)."""
         return self.pk is not None and JournalLine.objects.filter(account=self).exists()
 
     def clean(self):
+        """اعتبارسنجی: کد عددی و یکتا، پیشوندِ کدِ پدر، و قفلِ تغییرِ کد/نوع بعد از اولین ردیفِ سند."""
         code = jalali.to_ascii_digits(self.code).strip()
         self.code = code
         if not code.isdigit():
@@ -174,6 +188,7 @@ class Account(models.Model):
                                        'کارت فقط به حسابِ نقد/بانک یا جاریِ یک شریک وصل می‌شود.'})
 
     def save(self, *args, **kwargs):
+        """کد را به ارقامِ لاتین می‌برد؛ سطح و نوعِ حساب را از پدر می‌گیرد و ذخیره می‌کند."""
         self.code = jalali.to_ascii_digits(self.code).strip()
         if self.parent_id:
             parent = self.parent
@@ -189,14 +204,17 @@ class Account(models.Model):
 
     @classmethod
     def by_role(cls, role):
+        """(متدِ کلاسی) اولین حسابِ فعال با نقشِ role (مثلاً بانک/درآمد) را برمی‌گرداند."""
         return cls.objects.filter(role=role).order_by('code').first()
 
     @classmethod
     def postable(cls):
+        """(متدِ کلاسی) همهٔ حساب‌های قابلِ ثبت (تفصیلیِ فعال) به ترتیبِ کد."""
         return cls.objects.filter(level=cls.LEVEL_SUB, is_active=True).order_by('code')
 
     @classmethod
     def cash_accounts(cls):
+        """(متدِ کلاسی) حساب‌های نقد/بانک که قابلِ ثبت‌اند."""
         return cls.postable().filter(is_cash=True)
 
     def descendants_ids(self):
@@ -211,6 +229,7 @@ class Account(models.Model):
 
 # ──────────────────────────────────── شرکا ────────────────────────────────────
 class Partner(models.Model):
+    """شریکِ مالی با درصدِ سهم؛ برای هر شریک سه حسابِ سرمایه/برداشت/جاری ساخته می‌شود."""
     name = models.CharField('نامِ شریک', max_length=100)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                              blank=True, related_name='accounting_partners',
@@ -231,14 +250,17 @@ class Partner(models.Model):
     ]
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         ordering = ['-is_active', 'name']
         verbose_name = 'شریک'
         verbose_name_plural = 'شرکا'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
     def save(self, *args, **kwargs):
+        """شریک را ذخیره می‌کند و حساب‌های سه‌گانه‌اش را (اگر نبود) می‌سازد."""
         super().save(*args, **kwargs)
         self.ensure_accounts()
 
@@ -264,27 +286,33 @@ class Partner(models.Model):
                                    role=role, partner=self, normal_side=parent.resolved_side())
 
     def account(self, role):
+        """حسابِ این شریک با نقشِ role را برمی‌گرداند (یا None)."""
         return Account.objects.filter(partner=self, role=role).first()
 
     @property
     def capital_account(self):
+        """حسابِ سرمایهٔ شریک."""
         return self.account('partner_capital')
 
     @property
     def drawing_account(self):
+        """حسابِ برداشتِ شریک."""
         return self.account('partner_drawing')
 
     @property
     def current_account(self):
+        """حسابِ جاریِ شریک."""
         return self.account('partner_current')
 
     @classmethod
     def share_total(cls):
+        """(متدِ کلاسی) جمعِ درصدِ سهمِ شرکای فعال (باید ۱۰۰ باشد)."""
         return cls.objects.filter(is_active=True).aggregate(s=Sum('share_percent'))['s'] or 0
 
 
 # ──────────────────────────────────── سالِ مالی ────────────────────────────────────
 class FiscalYear(models.Model):
+    """سالِ مالیِ جلالی با بازهٔ تاریخ؛ بعد از بستن، سندِ تازه در آن ثبت نمی‌شود."""
     jalali_year = models.PositiveSmallIntegerField(
         'سالِ جلالی', unique=True, validators=[MinValueValidator(1390), MaxValueValidator(1499)],
         help_text='مثلاً ۱۴۰۵ — آغاز و پایان خودکار ۱ فروردین تا پایانِ اسفند می‌شود.')
@@ -297,20 +325,24 @@ class FiscalYear(models.Model):
                                   verbose_name='بسته‌شده به دستِ')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         ordering = ['-start_date']
         verbose_name = 'سالِ مالی'
         verbose_name_plural = 'سال‌های مالی'
         permissions = [('close_fiscalyear', 'بستنِ سالِ مالی')]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'سالِ مالیِ %s' % self.jalali_year
 
     def save(self, *args, **kwargs):
+        """اگر تاریخ‌ها خالی بود از روی سالِ جلالی پر می‌کند و ذخیره می‌کند."""
         if not self.start_date or not self.end_date:
             self.start_date, self.end_date = jalali.year_bounds(int(self.jalali_year))
         super().save(*args, **kwargs)
 
     def clean(self):
+        """اعتبارسنجی: سالِ جلالیِ درست و نبودنِ هم‌پوشانی با سالِ مالیِ دیگر."""
         if self.jalali_year:
             try:
                 start, end = jalali.year_bounds(int(self.jalali_year))
@@ -328,19 +360,23 @@ class FiscalYear(models.Model):
 
     @classmethod
     def for_date(cls, d):
+        """(متدِ کلاسی) سالِ مالیِ شاملِ تاریخِ d را برمی‌گرداند (یا None)."""
         return cls.objects.filter(start_date__lte=d, end_date__gte=d).first()
 
     @property
     def start_jalali(self):
+        """تاریخِ شروعِ سال به‌صورتِ جلالی (برای نمایش)."""
         return jalali.fmt(self.start_date)
 
     @property
     def end_jalali(self):
+        """تاریخِ پایانِ سال به‌صورتِ جلالی (برای نمایش)."""
         return jalali.fmt(self.end_date)
 
 
 # ──────────────────────────────────── سند ────────────────────────────────────
 class JournalEntry(models.Model):
+    """سندِ حسابداری (سرسند): تاریخ، شماره، نوع (دستی/هزینه/درآمد/برگشتی/بستن…) و وضعیتِ پیش‌نویس/قطعی."""
     DRAFT, POSTED = 'draft', 'posted'
     STATUS_CHOICES = [(DRAFT, 'پیش‌نویس'), (POSTED, 'ثبتِ قطعی')]
 
@@ -394,6 +430,7 @@ class JournalEntry(models.Model):
     posted_at = models.DateTimeField('زمانِ ثبتِ قطعی', null=True, blank=True, editable=False)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         ordering = ['-date', '-number', '-id']
         verbose_name = 'سندِ حسابداری'
         verbose_name_plural = 'اسنادِ حسابداری'
@@ -408,24 +445,29 @@ class JournalEntry(models.Model):
         ]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         if self.status == self.POSTED:
             return 'سندِ %s (%s)' % (self.number, self.fiscal_year.jalali_year)
         return 'پیش‌نویسِ #%s' % (self.pk or 'تازه')
 
     @property
     def is_posted(self):
+        """آیا سند «ثبتِ قطعی» شده است؟"""
         return self.status == self.POSTED
 
     @property
     def jalali_date(self):
+        """تاریخِ سند به‌صورتِ جلالی."""
         return jalali.fmt(self.date)
 
     def _stored_status(self):
+        """وضعیتِ ذخیره‌شدهٔ سند در دیتابیس (برای قفلِ تغییرِ سندِ قطعی)؛ سندِ تازه ⇒ None."""
         if self.pk is None:
             return None
         return JournalEntry.objects.filter(pk=self.pk).values_list('status', flat=True).first()
 
     def save(self, *args, **kwargs):
+        """سندِ قطعی را تغییر نمی‌دهد؛ ثبتِ قطعی فقط از راهِ سرویس؛ سالِ مالی را از تاریخ می‌گذارد؛ شماره می‌دهد."""
         if self._stored_status() == self.POSTED:
             raise ValidationError('سندِ ثبتِ قطعی‌شده تغییر نمی‌کند؛ برای اصلاح «سندِ برگشتی» بزنید.')
         if self.status == self.POSTED and not getattr(self, '_posting', False):
@@ -438,19 +480,23 @@ class JournalEntry(models.Model):
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
+        """سندِ قطعی را پاک نمی‌کند (ValidationError)؛ پیش‌نویس پاک می‌شود."""
         if self._stored_status() == self.POSTED:
             raise ValidationError('سندِ ثبتِ قطعی‌شده پاک نمی‌شود؛ برای اصلاح «سندِ برگشتی» بزنید.')
         return super().delete(*args, **kwargs)
 
     def totals(self):
+        """جمعِ بدهکار و جمعِ بستانکارِ ردیف‌ها را به‌صورتِ (d, c) برمی‌گرداند."""
         agg = self.lines.aggregate(d=Sum('debit'), c=Sum('credit'))
         return agg['d'] or 0, agg['c'] or 0
 
     def get_admin_url(self):
+        """آدرسِ صفحهٔ ویرایشِ سند در ادمین."""
         return reverse('admin:accounting_journalentry_change', args=[self.pk])
 
 
 class JournalLine(models.Model):
+    """یک ردیفِ سند: حساب + بدهکار یا بستانکار (+ شریک و یادداشت)."""
     entry = models.ForeignKey(JournalEntry, on_delete=models.CASCADE, related_name='lines',
                               verbose_name='سند')
     account = models.ForeignKey(Account, on_delete=models.PROTECT, related_name='lines',
@@ -462,6 +508,7 @@ class JournalLine(models.Model):
     note = models.CharField('توضیحِ ردیف', max_length=200, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         ordering = ['id']
         verbose_name = 'ردیفِ سند'
         verbose_name_plural = 'ردیف‌های سند'
@@ -474,14 +521,17 @@ class JournalLine(models.Model):
         ]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s: %s / %s' % (self.account, self.debit, self.credit)
 
     def _entry_posted(self):
+        """آیا سندِ این ردیف قطعی شده است؟"""
         if not self.entry_id:
             return False
         return JournalEntry.objects.filter(pk=self.entry_id, status=JournalEntry.POSTED).exists()
 
     def save(self, *args, **kwargs):
+        """ردیفِ سندِ قطعی را تغییر نمی‌دهد؛ شریکِ حساب را روی ردیف می‌گذارد؛ ذخیره می‌کند."""
         if self._entry_posted():
             raise ValidationError('ردیفِ سندِ ثبتِ قطعی‌شده تغییر نمی‌کند.')
         if self.account_id and self.account.partner_id and not self.partner_id:
@@ -489,6 +539,7 @@ class JournalLine(models.Model):
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
+        """ردیفِ سندِ قطعی را پاک نمی‌کند."""
         if self._entry_posted():
             raise ValidationError('ردیفِ سندِ ثبتِ قطعی‌شده پاک نمی‌شود.')
         return super().delete(*args, **kwargs)
@@ -496,6 +547,7 @@ class JournalLine(models.Model):
 
 # ──────────────────────────────── تنظیمات ────────────────────────────────
 class AccountingSettings(models.Model):
+    """تنظیماتِ حسابداری (تک‌ردیفی): واحدِ پول، حسابِ درگاه/کارت/درآمدِ توکن، تاریخِ شروعِ واردکردنِ پرداخت‌ها."""
     currency_label = models.CharField('واحدِ پول', max_length=20, default='تومان',
                                       help_text='همهٔ مبلغ‌ها عددِ صحیح به همین واحد ثبت می‌شوند.')
     gateway_account = models.ForeignKey(
@@ -517,14 +569,17 @@ class AccountingSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تنظیماتِ حسابداری'
         verbose_name_plural = 'تنظیماتِ حسابداری'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'تنظیماتِ حسابداری'
 
     @classmethod
     def get(cls):
+        """(متدِ کلاسی) ردیفِ تنظیمات را برمی‌گرداند و اگر نبود می‌سازد."""
         obj = cls.objects.order_by('pk').first()
         if obj is None:
             obj = cls.objects.create()
@@ -532,6 +587,7 @@ class AccountingSettings(models.Model):
 
 
 def currency():
+    """برچسبِ واحدِ پول («تومان» پیش‌فرض)؛ اگر دیتابیس آماده نباشد هم «تومان»."""
     try:
         return AccountingSettings.objects.values_list('currency_label', flat=True).first() or 'تومان'
     except Exception:

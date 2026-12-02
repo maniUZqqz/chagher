@@ -1,3 +1,6 @@
+// لایهٔ ارتباط با سرور برای پنلِ ورزشکار/مشتریِ باشگاه (AthleteApi: ورود با کد، پروفایل، توکن، PDF) + Logger، SecureStorage (SharedPreferences)، نوعِ PDF و مدلِ درخواستِ توکن.
+// استفاده: varzeshkar_side/input.dart.
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,7 +28,9 @@ import 'server_endpoints.dart';
 const String tokenKey = SessionStore.tokenKey;
 
 
+/// لاگِ ساده (چاپ با زمان) برای خطایابیِ ارتباط با سرور.
 class Logger {
+  /// پیام (و خطا/stack) را با زمانِ ISO چاپ می‌کند.
   static void log(String message, {String? error, String? stackTrace}) {
     final timestamp = DateTime.now().toIso8601String();
     final line = '[$timestamp] $message';
@@ -35,16 +40,20 @@ class Logger {
   }
 }
 
+/// استثنا برای ورودِ مشتری با کدِ دانلودِ برنامه (کد + پیام).
 class ProgramDownloadCodeException implements Exception {
   const ProgramDownloadCodeException(this.code);
 
   final String code;
 
+  /// متنِ استثنا.
   @override
   String toString() => 'ProgramDownloadCodeException($code)';
 }
 
+/// ذخیره‌سازیِ ساده با SharedPreferences (توکن، شماره…) با لاگِ خطا.
 class SecureStorage {
+  /// مقدارِ رشته را ذخیره می‌کند.
   static Future<void> setString(String key, String value) async {
     try {
       final prefs = await SessionStore.prefs();
@@ -55,6 +64,7 @@ class SecureStorage {
     Logger.log('Stored key: $key');
   }
 
+  /// مقدارِ رشته را می‌خواند (خطا ⇒ null).
   static Future<String?> getString(String key) async {
     try {
       return (await SessionStore.prefs()).getString(key);
@@ -64,6 +74,7 @@ class SecureStorage {
     }
   }
 
+  /// یک کلید را حذف می‌کند.
   static Future<void> delete(String key) async {
     try {
       await (await SessionStore.prefs()).remove(key);
@@ -73,14 +84,17 @@ class SecureStorage {
     Logger.log('Deleted key: $key');
   }
 
+  /// همهٔ ذخیره‌ها را پاک می‌کند.
   static Future<void> clear() async {
     await SessionStore.clear();
     Logger.log('Storage cleared');
   }
 }
 
+/// نوعِ PDFِ برنامه: ورزشی، غذایی یا هر دو.
 enum ProgramPdfType { both, workout, meal }
 
+/// مقدارِ API ِ هر نوعِ PDF.
 extension ProgramPdfTypeApi on ProgramPdfType {
   /// مقداری که سرور می‌فهمد.
   String get apiValue {
@@ -114,6 +128,7 @@ class TokenRequest {
     required this.createdAt,
   });
 
+  /// از JSONِ سرور TokenRequest می‌سازد.
   factory TokenRequest.fromJson(Map<String, dynamic> json) {
     return TokenRequest(
       id: json['id'] ?? 0,
@@ -124,9 +139,11 @@ class TokenRequest {
     );
   }
 
+  /// آیا هنوز در انتظارِ پاسخِ مربی است؟
   bool get isPending => status == 'pending';
 }
 
+/// ذخیره و بازکردنِ چندPDF (از pdf_saver).
 class PdfFileHelper {
   /// ذخیره/دانلود یک PDF.
   ///
@@ -144,6 +161,7 @@ class PdfFileHelper {
     }
   }
 
+  /// چند PDF را ذخیره و باز می‌کند.
   static Future<void> saveMultipleAndOpen(List<(Uint8List, String)> pdfFiles) async {
     try {
       if (pdfFiles.isEmpty) return;
@@ -156,7 +174,9 @@ class PdfFileHelper {
   }
 }
 
+/// همهٔ تماس‌های HTTP پنلِ ورزشکار و مشتریِ باشگاه با سرور (ورود با کد، پروفایل، توکن، PDF…).
 class AthleteApi {
+  /// هدرهای JSON (و Authorization در صورتِ useAuth) را می‌سازد.
   static Future<Map<String, String>> _getHeaders({bool useAuth = false}) async {
     final headers = {'Content-Type': 'application/json'};
     if (useAuth) {
@@ -197,6 +217,7 @@ class AthleteApi {
     throw Exception(message);
   }
 
+  /// ورودِ مشتری با کدِ دسترسی؛ توکن/پروفایل را برمی‌گرداند و برای کدِ دانلودِ برنامه ProgramDownloadCodeException می‌دهد.
   static Future<Map<String, dynamic>> clientLogin(String accessCode) async {
     try {
       Logger.log('Attempting client login with code: $accessCode');
@@ -239,6 +260,7 @@ class AthleteApi {
     }
   }
 
+  /// پروفایلِ مشتریِ باشگاه؛ ۴۰۱ ⇐ نشست پاک می‌شود.
   static Future<Map<String, dynamic>> getClientProfile() async {
     try {
       Logger.log('Fetching client profile');
@@ -265,6 +287,7 @@ class AthleteApi {
     }
   }
 
+  /// برندِ (لوگو/رنگ) باشگاهِ مشتری.
   static Future<Map<String, dynamic>> getGymBrand() async {
     try {
       Logger.log('Fetching gym brand');
@@ -286,6 +309,7 @@ class AthleteApi {
     }
   }
 
+  /// پروفایلِ کاربرِ واردشده.
   static Future<Map<String, dynamic>> getUserProfile() async {
     try {
       Logger.log('Fetching user profile');
@@ -306,6 +330,7 @@ class AthleteApi {
     }
   }
 
+  /// موجودیِ توکن (خطا ⇒ ۰).
   static Future<int> getTokenBalance() async {
     try {
       final profile = await getUserProfile();
@@ -316,6 +341,7 @@ class AthleteApi {
     }
   }
 
+  /// از مربی توکن می‌خواهد (مقدار و پیام).
   static Future<Map<String, dynamic>> requestTokens({
     required int amount,
     required String message,
@@ -347,6 +373,7 @@ class AthleteApi {
     }
   }
 
+  /// فهرستِ درخواست‌های توکنِ کاربر.
   static Future<List<TokenRequest>> getTokenRequests() async {
     try {
       Logger.log('Fetching token requests');
@@ -443,6 +470,7 @@ class AthleteApi {
     }
   }
 
+  /// PDFِ برنامه (هر دو/ورزشی/غذایی) را به‌صورتِ بایت می‌گیرد.
   static Future<Uint8List> downloadProgramPdf(
       int programId, {
         ProgramPdfType type = ProgramPdfType.both,

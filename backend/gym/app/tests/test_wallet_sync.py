@@ -20,6 +20,7 @@ class WalletSourceOfTruthTests(TestCase):
     """کیف پول برند مرجع است و مقدار کهنه‌ی در حافظه نباید آن را خراب کند"""
 
     def setUp(self):
+        """مربی و برند."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -83,6 +84,7 @@ class WalletSourceOfTruthTests(TestCase):
         self.assertEqual(self.brand.token_balance, 10)
 
     def test_deduct_invalid_amounts(self):
+        """مقدارِ نامعتبر در deduct رد می‌شود."""
         self.assertFalse(self.user.deduct_tokens(0))
         self.assertFalse(self.user.deduct_tokens(-10))
         self.brand.refresh_from_db()
@@ -93,6 +95,7 @@ class UserWithoutBrandConcurrencyTests(TestCase):
     """کاربر بدون برند (ورزشکار): کسر شرطی باید در برابر نمونه‌های کهنه امن باشد"""
 
     def setUp(self):
+        """کاربرِ بدونِ برند."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -103,6 +106,7 @@ class UserWithoutBrandConcurrencyTests(TestCase):
         self.user.save()
 
     def test_two_stale_instances_cannot_overdraw(self):
+        """دو نمونهٔ کهنه نمی‌توانند بیش از موجودی بردارند."""
         instance_a = CustomUser.objects.get(pk=self.user.pk)
         instance_b = CustomUser.objects.get(pk=self.user.pk)
 
@@ -114,6 +118,7 @@ class UserWithoutBrandConcurrencyTests(TestCase):
         self.assertEqual(self.user.token_balance, 20)
 
     def test_add_tokens_uses_db_value(self):
+        """add_tokens از مقدارِ دیتابیس می‌خواند."""
         stale = CustomUser.objects.get(pk=self.user.pk)
         self.user.deduct_tokens(50)  # دیتابیس: 50
 
@@ -126,6 +131,7 @@ class AdminWalletEditTests(TestCase):
     """ویرایش موجودی از پنل ادمین باید به کیف پول برند (مرجع) منتقل شود"""
 
     def setUp(self):
+        """ادمین و کاربر."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -138,10 +144,12 @@ class AdminWalletEditTests(TestCase):
         self.model_admin = CustomUserAdmin(CustomUser, admin.site)
 
     def _admin_save(self, obj, changed_fields):
+        """save_modelِ ادمین را با فیلدهای تغییرکرده اجرا می‌کند."""
         fake_form = SimpleNamespace(changed_data=changed_fields)
         self.model_admin.save_model(request=None, obj=obj, form=fake_form, change=True)
 
     def test_admin_token_edit_updates_wallet(self):
+        """ویرایشِ توکن در ادمین کیف را به‌روز می‌کند."""
         admin_instance = CustomUser.objects.get(pk=self.user.pk)
         admin_instance.token_balance = 700
         self._admin_save(admin_instance, ['token_balance'])
@@ -178,6 +186,7 @@ class DeductRespectedByViewsTests(BaseAPITestCase):
     """اگر کسر توکن شکست بخورد، ویو نباید برنامه‌ی مجانی تولید کند"""
 
     def setUp(self):
+        """مربی و برنامه."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -190,12 +199,14 @@ class DeductRespectedByViewsTests(BaseAPITestCase):
 
     @patch.object(CustomUser, 'deduct_tokens', return_value=False)
     def test_generate_returns_402_when_deduct_fails(self, mock_deduct):
+        """شکستِ کسر ⇒ ۴۰۲ در تولید."""
         response = self.client.post('/api/programs/generate/', {'name': 'علی'})
         self.assertEqual(response.status_code, status.HTTP_402_PAYMENT_REQUIRED)
         self.assertEqual(ClientProgram.objects.count(), 0)
 
     @patch.object(CustomUser, 'deduct_tokens', return_value=False)
     def test_edit_returns_402_when_deduct_fails(self, mock_deduct):
+        """شکستِ کسر ⇒ ۴۰۲ در ویرایش."""
         program = ClientProgram.objects.create(
             user=self.user, name='علی',
             generated_workout='ورزشی', generated_meal_plan='غذایی',

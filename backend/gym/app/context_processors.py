@@ -8,6 +8,7 @@
 
 
 def app_mode(request):
+    """پرچمِ inside_app (صفحه داخلِ اپِ فلاتر باز شده؟) را از نشستِ کاربر به همهٔ قالب‌ها می‌دهد."""
     try:
         inside_app = bool(request.session.get('from_app'))
     except Exception:

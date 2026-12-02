@@ -26,6 +26,7 @@ MIN_USAGE_FOR_SUGGESTION = 2
 
 
 def _normalize(name):
+    """نامِ دستگاه/حرکت را برای مقایسه تمیز (strip) می‌کند."""
     return (name or '').strip()
 
 
@@ -77,6 +78,7 @@ def _community_items(training_place=None):
 
 
 def _starter_items(training_place=None):
+    """حرکت‌های کاتالوگِ پایه (شروعِ سرد) برای محیطِ تمرینِ training_place."""
     return [{
         'name': item['name'],
         'muscle_group': item['muscle_group'],

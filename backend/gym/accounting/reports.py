@@ -13,6 +13,7 @@ CLOSING = JournalEntry.KIND_CLOSING
 
 
 def _lines(date_from=None, date_to=None, before=None, exclude_closing=False, only_closing=False):
+    """ردیف‌های سندهای قطعی را با فیلترِ بازهٔ تاریخ/قبل‌ازتاریخ و حذف/فقط‌بستن برمی‌گرداند (پایهٔ همهٔ گزارش‌ها)."""
     qs = JournalLine.objects.filter(entry__status=POSTED)
     if date_from:
         qs = qs.filter(entry__date__gte=date_from)
@@ -34,6 +35,7 @@ def sums(**kw):
 
 
 def _accounts():
+    """همهٔ حساب‌ها به ترتیبِ کد."""
     return list(Account.objects.all().order_by('code'))
 
 
@@ -84,6 +86,7 @@ def _sections(accounts, values, types):
 
 # ─────────────────────────────── سود و زیان ───────────────────────────────
 def profit_loss(date_from, date_to):
+    """صورتِ سود و زیانِ بازهٔ [date_from, date_to]: درآمدها، هزینه‌ها، سود و سهمِ شرکا."""
     s = sums(date_from=date_from, date_to=date_to, exclude_closing=True)
     accounts = _accounts()
     inc_vals, exp_vals = {}, {}
@@ -102,6 +105,7 @@ def profit_loss(date_from, date_to):
 
 
 def partner_shares(profit):
+    """سودِ profit را بینِ شرکای فعال بر حسبِ درصد تقسیم می‌کند (جمعِ درصدها باید ۱۰۰ باشد وگرنه لیستِ خالی)."""
     partners = list(Partner.objects.filter(is_active=True).order_by('name'))
     total = sum(p.share_percent for p in partners)
     if not partners or total != 100 or not profit:
@@ -114,6 +118,7 @@ def partner_shares(profit):
 
 # ─────────────────────────────── ترازنامه ───────────────────────────────
 def balance_sheet(as_of):
+    """ترازنامه در تاریخِ as_of: دارایی‌ها، بدهی‌ها، حقوقِ صاحبان و تفاوتِ سودِ بسته‌نشده."""
     s = sums(date_to=as_of)
     accounts = _accounts()
     asset, liab, equity = {}, {}, {}
@@ -139,12 +144,14 @@ def balance_sheet(as_of):
 
 # ─────────────────────────────── ترازِ آزمایشی ───────────────────────────────
 def trial_balance(date_from, date_to, level=3):
+    """تراز آزمایشی بازهٔ تاریخ تا سطحِ level (۱=کل، ۲=معین، ۳=تفصیلی) با مانده‌ی ابتدا/دوره/انتها."""
     opening = sums(before=date_from) if date_from else {}
     period = sums(date_from=date_from, date_to=date_to)
     accounts = _accounts()
     by_id = {a.pk: a for a in accounts}
 
     def target(a):
+        """حسابِ بالادستی را تا رسیدن به سطحِ خواسته بالا می‌رود."""
         while a.level > level and a.parent_id in by_id:
             a = by_id[a.parent_id]
         return a
@@ -176,10 +183,12 @@ def trial_balance(date_from, date_to, level=3):
 
 # ─────────────────────────────── دفترِ حساب ───────────────────────────────
 def ledger(account, date_from, date_to):
+    """دفترِ حسابِ account در بازه: مانده‌ی اول، ردیف‌ها با مانده‌ی جاری و مانده‌ی آخر (زیرحساب‌ها هم شمرده می‌شوند)."""
     ids = account.descendants_ids()
     side = account.resolved_side()
 
     def signed(d, c):
+        """اختلافِ بدهکار/بستانکار را با علامتِ جهتِ طبیعیِ حساب برمی‌گرداند."""
         return (d - c) if side == Account.DEBIT else (c - d)
 
     opening = 0
@@ -204,6 +213,7 @@ def ledger(account, date_from, date_to):
 
 # ─────────────────────────────── وضعیتِ شرکا ───────────────────────────────
 def partners_status(as_of):
+    """وضعیتِ هر شریک تا as_of: سرمایه، برداشت، جاری و سهمِ سودِ باقی."""
     s = sums(date_to=as_of)
     closing = sums(date_to=as_of, only_closing=True)
     profit = unclosed_profit(as_of)
@@ -217,6 +227,7 @@ def partners_status(as_of):
     tot = {k: 0 for k in ('capital', 'pocket', 'drawing', 'profit', 'est', 'balance', 'invested')}
     for p in partners:
         def bal(role, src=s):
+            """مانده‌ی حسابِ نقشِ role برای شریکِ جاری (بستانکار منهای بدهکار)."""
             a = accs.get((p.pk, role))
             if not a:
                 return 0
@@ -241,6 +252,7 @@ def partners_status(as_of):
 
 # ─────────────────────────────── صندوق و بانک ───────────────────────────────
 def cash_status(date_from, date_to):
+    """وضعیتِ حساب‌های نقد/بانک در بازه: مانده‌ی اول، ورودی، خروجی و مانده‌ی آخر + جمع."""
     accs = list(Account.objects.filter(is_cash=True, level=3).order_by('code'))
     opening = sums(before=date_from) if date_from else {}
     period = sums(date_from=date_from, date_to=date_to)
@@ -258,6 +270,7 @@ def cash_status(date_from, date_to):
 
 # ─────────────────────────────── داشبورد ───────────────────────────────
 def dashboard(today=None):
+    """دادهٔ کارت‌های داشبورد (درآمد/هزینهٔ ماه، وضعیتِ شرکا، سندهای پیش‌نویس) برای امروز."""
     today = today or timezone.localdate()
     m_from, m_to = jalali.month_bounds(today)
     fy = FiscalYear.for_date(today)

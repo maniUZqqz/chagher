@@ -130,6 +130,7 @@ def grouped_app_list(request, app_label=None):
 
 
 def _model_of(model_name):
+    """کلاسِ مدلِ ثبت‌شده در ادمین با نامِ model_name را برمی‌گرداند (یا None)."""
     for m in admin.site._registry:
         if m._meta.model_name == model_name:
             return m
@@ -137,6 +138,7 @@ def _model_of(model_name):
 
 
 def install():
+    """چیدمانِ گروه‌بندی‌شدهٔ منوی ادمین را روی admin.site سوار می‌کند و عنوان‌ها را فارسی می‌گذارد؛ در ready ادمین صدا زده می‌شود."""
     admin.site.get_app_list = grouped_app_list
     admin.site.site_header = 'مدیریتِ چغر'
     admin.site.site_title = 'چغر'

@@ -1,4 +1,8 @@
 # -*- coding: utf-8 -*-
+"""آزمون‌های اپِ حسابداری: تقویمِ جلالی، قوانینِ سند (تراز، شماره‌گذاری، تغییرناپذیریِ سندِ قطعی در مدل و دیتابیس)، برگشت، بستنِ سال، فرم‌های ساده، واردکردنِ پرداخت‌ها و گزارش‌ها/صفحه‌های ادمین.
+اجرا: python manage.py test accounting
+"""
+
 import datetime as dt
 import shutil
 import tempfile
@@ -25,7 +29,9 @@ J = jalali.parse
 
 
 class JalaliTests(SimpleTestCase):
+    """آزمونِ تبدیلِ تاریخ جلالی ⇄ میلادی."""
     def test_known_dates(self):
+        """چند تاریخِ مرجع (نوروز، آخرِ اسفندِ کبیسه…) درست تبدیل می‌شوند."""
         self.assertEqual(jalali.to_jalali(dt.date(2026, 3, 21)), (1405, 1, 1))
         self.assertEqual(jalali.to_jalali(dt.date(2025, 3, 20)), (1403, 12, 30))
         self.assertEqual(jalali.to_jalali(dt.date(2026, 10, 25)), (1405, 8, 3))
@@ -34,12 +40,14 @@ class JalaliTests(SimpleTestCase):
         self.assertFalse(jalali.is_leap(1404))
 
     def test_round_trip(self):
+        """تبدیلِ رفت‌وبرگشت برای همهٔ روزهای ۲۰۰۰ تا ۲۰۴۰ همان تاریخ را می‌دهد."""
         d = dt.date(2000, 1, 1)
         while d < dt.date(2040, 1, 1):
             self.assertEqual(jalali.to_gregorian(*jalali.to_jalali(d)), d)
             d += dt.timedelta(days=1)
 
     def test_parse(self):
+        """تاریخِ جلالیِ متنی با رقمِ فارسی/لاتین خوانده می‌شود و ورودیِ بد ValueError می‌دهد."""
         self.assertEqual(J('۱۴۰۵/۸/۳'), dt.date(2026, 10, 25))
         self.assertEqual(J('1405-08-03'), dt.date(2026, 10, 25))
         for bad in ('1405/13/01', '1404/12/30', '05/08/03', 'abc', ''):
@@ -48,8 +56,10 @@ class JalaliTests(SimpleTestCase):
 
 
 class Base(TestCase):
+    """پایهٔ آزمون‌های حسابداری: سرفصل‌ها و سالِ مالی را می‌سازد و میان‌برهای entry/partners دارد."""
     @classmethod
     def setUpTestData(cls):
+        """دادهٔ مشترک: کاربر، سرفصل‌های پیش‌فرض، حساب‌های نمونه و سال‌های مالیِ ۱۴۰۴ و ۱۴۰۵."""
         seed_all(Account, FiscalYear, AccountingSettings, timezone.localdate())
         for y in (1404, 1405):
             if not FiscalYear.objects.filter(jalali_year=y).exists():
@@ -64,18 +74,22 @@ class Base(TestCase):
         cls.tokens, cls.services_inc = acc['4101'], acc['4103']
 
     def entry(self, date, lines, post=True, **kw):
+        """میان‌بر: سندِ آزمایشی با تاریخِ جلالیِ متنی می‌سازد (به‌طور پیش‌فرض قطعی)."""
         return services.create_entry(date=J(date) if isinstance(date, str) else date,
                                      description=kw.pop('description', 'آزمون'), lines=lines,
                                      user=self.user, post=post, **kw)
 
     def partners(self, a=60, b=40):
+        """دو شریکِ نمونه با سهم‌های a و b درصد می‌سازد."""
         pa = Partner.objects.create(name='علی', share_percent=a)
         pb = Partner.objects.create(name='رضا', share_percent=b)
         return pa, pb
 
 
 class ChartTests(Base):
+    """آزمونِ سرفصل‌های پیش‌فرض و حساب‌های شریک."""
     def test_seed_is_idempotent_and_sane(self):
+        """اجرای دوبارهٔ seed چیزِ تازه نمی‌سازد و ساختارِ سرفصل‌ها درست است."""
         n = Account.objects.count()
         seed_all(Account, FiscalYear, AccountingSettings, timezone.localdate())
         self.assertEqual(Account.objects.count(), n)
@@ -88,6 +102,7 @@ class ChartTests(Base):
         self.assertEqual(s.token_income_account, self.tokens)
 
     def test_partner_gets_three_accounts(self):
+        """هر شریک سه حساب (سرمایه ۳۱۰۱، برداشت ۳۲۰۱، جاری ۳۳۰۱) می‌گیرد."""
         pa, _ = self.partners()
         self.assertEqual(pa.capital_account.code, '3101')
         self.assertEqual(pa.drawing_account.code, '3201')
@@ -100,7 +115,9 @@ class ChartTests(Base):
 
 
 class EntryRuleTests(Base):
+    """آزمونِ قوانینِ سند."""
     def test_balanced_entries_get_sequential_numbers_per_year(self):
+        """سندهای تراز شمارهٔ پشت‌سرهم در هر سالِ مالی می‌گیرند."""
         e1 = self.entry('1404/02/01', [Dr(self.server, 100), Cr(self.bank, 100)])
         e2 = self.entry('1404/02/02', [Dr(self.server, 50), Cr(self.cash, 50)])
         e3 = self.entry('1405/02/02', [Dr(self.server, 70), Cr(self.cash, 70)])
@@ -111,6 +128,7 @@ class EntryRuleTests(Base):
         self.assertTrue(all(e.status == JournalEntry.POSTED for e in (e1, e2, e3)))
 
     def test_rules_rejected(self):
+        """سندِ نابرابر، تک‌ردیفی، حسابِ غیرِقابلِ ثبت و … رد می‌شود."""
         cases = [
             [Dr(self.server, 100), Cr(self.bank, 90)],                      # نابرابر
             [Dr(self.server, 100)],                                          # یک ردیف
@@ -124,6 +142,7 @@ class EntryRuleTests(Base):
         self.assertEqual(JournalEntry.objects.count(), 0)
 
     def test_inactive_account_and_missing_year(self):
+        """حسابِ غیرفعال و تاریخِ بدونِ سالِ مالی رد می‌شود."""
         self.ai.is_active = False
         self.ai.save()
         with self.assertRaises(ValidationError):
@@ -132,6 +151,7 @@ class EntryRuleTests(Base):
             self.entry('1399/02/01', [Dr(self.server, 10), Cr(self.bank, 10)])
 
     def test_posted_is_immutable_in_model(self):
+        """سندِ قطعی از راهِ مدل (save/delete) تغییر نمی‌کند."""
         e = self.entry('1405/02/01', [Dr(self.server, 100), Cr(self.bank, 100)])
         e.description = 'دست‌کاری'
         with self.assertRaises(ValidationError):
@@ -148,6 +168,7 @@ class EntryRuleTests(Base):
             JournalLine(entry=e, account=self.cash, debit=1).save()
 
     def test_posted_is_immutable_in_database(self):
+        """حتی با update/delete/bulk_create مستقیم، تریگرِ دیتابیس تغییرِ سندِ قطعی را رد می‌کند."""
         e = self.entry('1405/02/01', [Dr(self.server, 100), Cr(self.bank, 100)])
         attempts = [
             lambda: JournalEntry.objects.filter(pk=e.pk).update(description='x'),
@@ -165,6 +186,7 @@ class EntryRuleTests(Base):
         self.assertEqual(e.totals(), (100, 100))
 
     def test_database_refuses_posting_unbalanced(self):
+        """دیتابیس ثبتِ قطعیِ سندِ نابرابر را رد می‌کند."""
         d = self.entry('1405/02/01', [Dr(self.server, 100), Cr(self.bank, 100)], post=False)
         with transaction.atomic():
             JournalLine.objects.filter(entry=d, credit__gt=0).update(credit=90)
@@ -175,6 +197,7 @@ class EntryRuleTests(Base):
                 JournalEntry.objects.filter(pk=d.pk).update(status='posted', number=99)
 
     def test_no_gaps_when_drafts_are_deleted(self):
+        """پاک‌کردنِ پیش‌نویس در شماره‌گذاریِ قطعی‌ها شکاف نمی‌اندازد."""
         draft = self.entry('1405/03/01', [Dr(self.server, 10), Cr(self.bank, 10)], post=False)
         self.assertIsNone(draft.number)
         a = self.entry('1405/03/02', [Dr(self.server, 20), Cr(self.bank, 20)])
@@ -186,6 +209,7 @@ class EntryRuleTests(Base):
         self.assertEqual((a.number, b.number), (1, 2))
 
     def test_post_draft_later(self):
+        """پیش‌نویس ویرایش می‌شود و بعداً قطعی شدنش شماره می‌گیرد."""
         d = self.entry('1405/03/01', [Dr(self.server, 10), Cr(self.bank, 10)], post=False)
         d.description = 'ویرایشِ پیش‌نویس مجاز است'
         d.save()
@@ -197,7 +221,9 @@ class EntryRuleTests(Base):
 
 
 class ReversalTests(Base):
+    """آزمونِ سندِ برگشتی و کپی."""
     def test_reversal(self):
+        """برگشت، سندِ وارونه می‌سازد و اثرِ مالی را صفر می‌کند."""
         e = self.entry('1405/04/01', [Dr(self.server, 500), Cr(self.bank, 500)])
         r = services.reverse_entry(e, self.user, date=J('1405/04/05'))
         self.assertEqual(r.kind, JournalEntry.KIND_REVERSAL)
@@ -214,6 +240,7 @@ class ReversalTests(Base):
             services.reverse_entry(r, self.user)
 
     def test_reversal_guards(self):
+        """پیش‌نویس و سندِ قبلاً برگشت‌خورده برگشت نمی‌خورد."""
         draft = self.entry('1405/04/01', [Dr(self.server, 5), Cr(self.bank, 5)], post=False)
         with self.assertRaises(ValidationError):
             services.reverse_entry(draft, self.user)
@@ -222,6 +249,7 @@ class ReversalTests(Base):
             services.reverse_entry(e, self.user, date=J('1405/04/09'))
 
     def test_copy_as_draft(self):
+        """کپیِ سند به‌صورتِ پیش‌نویسِ هم‌مبلغ ساخته می‌شود."""
         e = self.entry('1405/04/01', [Dr(self.server, 5), Cr(self.bank, 5)])
         c = services.copy_as_draft(e, self.user, date=J('1405/04/02'))
         self.assertEqual(c.status, JournalEntry.DRAFT)
@@ -229,7 +257,9 @@ class ReversalTests(Base):
 
 
 class ClosingTests(Base):
+    """آزمونِ بستنِ سالِ مالی."""
     def _year_activity(self, pa, pb):
+        """فعالیتِ نمونهٔ سالِ ۱۴۰۴ (آورده، درآمد، هزینه) را می‌سازد."""
         services.record_contribution(date=J('1404/01/10'), amount=1_000_000, partner=pa, into=self.bank, user=self.user)
         services.record_contribution(date=J('1404/01/10'), amount=500_000, partner=pb, into=self.bank, user=self.user)
         services.record_income(date=J('1404/05/01'), amount=1_000_001, income_account=self.tokens,
@@ -240,6 +270,7 @@ class ClosingTests(Base):
                                 partner=pb, user=self.user)
 
     def test_close_year_moves_profit_to_partners(self):
+        """بستنِ سال سود را بر حسبِ سهم به شرکا می‌دهد و ترازها درست می‌مانند."""
         pa, pb = self.partners(60, 40)
         self._year_activity(pa, pb)
         made = services.close_year(self.fy1404, self.user)
@@ -273,6 +304,7 @@ class ClosingTests(Base):
             services.close_year(self.fy1404, self.user)
 
     def test_close_loss(self):
+        """بستنِ سالِ زیان‌ده: زیان بینِ شرکا تقسیم می‌شود."""
         pa, pb = self.partners(50, 50)
         services.record_expense(date=J('1404/06/01'), amount=1001, expense_account=self.server,
                                 paid_from=self.bank, user=self.user)
@@ -281,6 +313,7 @@ class ClosingTests(Base):
         self.assertEqual(sorted(st.values()), [-501, -500])
 
     def test_close_guards(self):
+        """سالِ بسته‌شده/دارای پیش‌نویس/جمعِ سهمِ نادرست بسته نمی‌شود."""
         pa, pb = self.partners(60, 30)
         self._year_activity(pa, pb)
         p = services.closing_preview(self.fy1404)
@@ -299,6 +332,7 @@ class ClosingTests(Base):
         self.assertTrue(any('پیشین' in x for x in services.closing_preview(self.fy1404)['problems']))
 
     def test_close_without_partners_goes_to_retained(self):
+        """بدونِ شریک، سود به «سودِ انباشته» می‌رود."""
         services.record_income(date=J('1404/05/01'), amount=900, income_account=self.tokens,
                                received_in=self.cash, user=self.user)
         services.close_year(self.fy1404, self.user)
@@ -309,31 +343,38 @@ class ClosingTests(Base):
         self.assertTrue(bs['balanced'])
 
     def test_split_by_share_exact(self):
+        """تقسیمِ سود بر حسبِ درصد دقیق است (مجموع همان مبلغ، باقیمانده به آخرین)."""
         parts = services.split_by_share(100, [('a', Decimal('33.33')), ('b', Decimal('33.33')), ('c', Decimal('33.34'))])
         self.assertEqual(sum(x for _, x in parts), 100)
         self.assertEqual(dict(parts)['c'], 34)
 
 
 class SimpleFormTests(Base):
+    """آزمونِ فرم‌های ساده (هزینه، درآمد، آورده، برداشت، انتقال) از راهِ ادمین."""
     def setUp(self):
+        """ورودِ ادمین و پوشهٔ موقتِ پیوست‌ها را آماده می‌کند."""
         self.client.force_login(self.user)
         self.pa, self.pb = self.partners()
         self.media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.media, True)
 
     def post(self, kind, data, files=None):
+        """میان‌بر: فرمِ ساده‌ای از نوعِ kind را با POST می‌فرستد."""
         data = dict(data)
         if files:
             data.update(files)
         return self.client.post(reverse('admin:accounting_new', args=[kind]), data)
 
     def last(self):
+        """آخرین سندِ ساخته‌شده."""
         return JournalEntry.objects.order_by('-pk').first()
 
     def lines(self, e):
+        """ردیف‌های یک سند را به مجموعهٔ (کدِ حساب، بدهکار، بستانکار، شریک) تبدیل می‌کند."""
         return {(l.account.code, l.debit, l.credit, l.partner_id) for l in e.lines.select_related('account')}
 
     def test_expense_from_bank_with_receipt(self):
+        """هزینه از بانک با پیوستِ PDF ثبت می‌شود و فایل در private_media می‌ماند."""
         with override_settings(PRIVATE_MEDIA_ROOT=self.media):
             pdf = SimpleUploadedFile('invoice.pdf', b'%PDF-1.4 test', content_type='application/pdf')
             r = self.post('expense', {'date': '۱۴۰۵/۰۲/۱۰', 'amount': '۱۲٬۰۰۰', 'expense_account': self.server.pk,
@@ -349,12 +390,14 @@ class SimpleFormTests(Base):
             self.assertEqual(b''.join(got.streaming_content), b'%PDF-1.4 test')
 
     def test_expense_paid_by_partner_pocket(self):
+        """هزینه از جیبِ شریک به حسابِ جاریِ او نوشته می‌شود."""
         r = self.post('expense', {'date': '1405/02/10', 'amount': '3000', 'expense_account': self.sms.pk,
                                   'paid_from': 'p:%s' % self.pb.pk})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.lines(self.last()), {('5104', 3000, 0, None), ('3302', 0, 3000, self.pb.pk)})
 
     def test_income_to_cash_and_to_partner_card(self):
+        """درآمد به صندوق یا کارتِ شریک درست ثبت می‌شود."""
         self.post('income', {'date': '1405/02/10', 'amount': '7000', 'income_account': self.services_inc.pk,
                              'received_in': 'a:%s' % self.cash.pk})
         self.assertEqual(self.lines(self.last()), {('1101', 7000, 0, None), ('4103', 0, 7000, None)})
@@ -363,6 +406,7 @@ class SimpleFormTests(Base):
         self.assertEqual(self.lines(self.last()), {('3301', 8000, 0, self.pa.pk), ('4101', 0, 8000, None)})
 
     def test_contribution_drawing_transfer(self):
+        """آورده، برداشت و انتقال سندِ درست می‌سازند."""
         self.post('contribution', {'date': '1405/01/05', 'amount': '100000', 'partner': self.pa.pk, 'cash': self.bank.pk})
         self.assertEqual(self.lines(self.last()), {('1102', 100000, 0, None), ('3101', 0, 100000, self.pa.pk)})
         self.post('drawing', {'date': '1405/01/06', 'amount': '4000', 'partner': self.pa.pk, 'cash': self.bank.pk})
@@ -379,6 +423,7 @@ class SimpleFormTests(Base):
         self.assertEqual(JournalEntry.objects.count(), n)
 
     def test_invalid_input_creates_nothing(self):
+        """ورودیِ نامعتبر (تاریخ/مبلغ/نوعِ حساب/سالِ بسته) هیچ سندی نمی‌سازد."""
         for data in ({'date': '1405/13/01', 'amount': '10', 'expense_account': self.server.pk, 'paid_from': 'a:%s' % self.bank.pk},
                      {'date': '1405/02/01', 'amount': '-10', 'expense_account': self.server.pk, 'paid_from': 'a:%s' % self.bank.pk},
                      {'date': '1405/02/01', 'amount': '10', 'expense_account': self.tokens.pk, 'paid_from': 'a:%s' % self.bank.pk},
@@ -388,6 +433,7 @@ class SimpleFormTests(Base):
         self.assertEqual(JournalEntry.objects.count(), 0)
 
     def test_user_without_post_permission_makes_draft(self):
+        """کاربرِ بدونِ مجوزِ ثبتِ قطعی فقط پیش‌نویس می‌سازد."""
         clerk = User.objects.create_user(phone_number='09990000002', password='x', is_staff=True)
         from django.contrib.auth.models import Permission
         clerk.user_permissions.add(Permission.objects.get(codename='add_journalentry'),
@@ -402,16 +448,20 @@ class SimpleFormTests(Base):
 
 
 class PaymentImportTests(Base):
+    """آزمونِ واردکردنِ پرداخت‌های توکن به دفتر."""
     def setUp(self):
+        """ورود، کاربرِ خریدار و حساب‌ها را آماده می‌کند."""
         from app.models import TokenPurchase
         self.TP = TokenPurchase
         self.customer = User.objects.create_user(phone_number='09990000009', password='x')
 
     def purchase(self, price, method='gateway', status='paid', **kw):
+        """میان‌بر: خریدِ توکنِ آزمایشی (درگاه یا کارت) می‌سازد."""
         return self.TP.objects.create(user=self.customer, token_amount=100, original_price=Decimal(price),
                                       final_price=Decimal(price), status=status, payment_method=method, **kw)
 
     def test_import_is_idempotent(self):
+        """واردکردنِ دوباره سندِ تکراری نمی‌سازد و فقط خریدِ پرداخت‌شده شمرده می‌شود."""
         p1 = self.purchase('150000.00')
         self.purchase('99000', status='under_review')
         created, rows, stale = services.import_payments(user=None)
@@ -431,6 +481,7 @@ class PaymentImportTests(Base):
                                       lines=[Dr(self.bank, 1), Cr(self.tokens, 1)])
 
     def test_card_payment_goes_to_linked_account_and_stale_is_reported(self):
+        """پرداختِ کارتی به حسابِ کارتِ وصل‌شده می‌رود و خریدِ قدیمی «گزارش» می‌شود."""
         from app.models import CardPaymentAccount
         pa, _ = self.partners()
         card = CardPaymentAccount.objects.create(title='کارتِ علی', card_number='6037991111111111', card_holder='علی')
@@ -449,6 +500,7 @@ class PaymentImportTests(Base):
         self.assertEqual([s['purchase_id'] for s in stale], [p.pk])
 
     def test_import_page(self):
+        """صفحهٔ واردکردن پیش‌نمایشِ «ثبتِ n پرداخت» را نشان می‌دهد."""
         self.client.force_login(self.user)
         self.purchase('1000')
         url = reverse('admin:accounting_import_payments')
@@ -460,15 +512,20 @@ class PaymentImportTests(Base):
 
 
 class _Null:
+    """خروجیِ ساختگی (stdout) که هر نوشتن را دور می‌ریزد."""
     def write(self, *a, **k):
+        """نوشتن را نادیده می‌گیرد."""
         pass
 
     def flush(self):
+        """کاری نمی‌کند."""
         pass
 
 
 class ReportAndAdminTests(Base):
+    """آزمونِ گزارش‌ها و صفحه‌های ادمینِ حسابداری."""
     def setUp(self):
+        """چند سندِ نمونه و ورودِ ادمین را آماده می‌کند."""
         self.client.force_login(self.user)
         self.pa, self.pb = self.partners(60, 40)
         u = self.user
@@ -486,6 +543,7 @@ class ReportAndAdminTests(Base):
         self.to = J('1405/06/31')
 
     def test_numbers(self):
+        """عددهای سود و زیان، ترازنامه، تراز آزمایشی، دفتر، نقد و داشبورد با دستی می‌خواند."""
         pl = reports.profit_loss(J('1405/01/01'), self.to)
         self.assertEqual((pl['total_income'], pl['total_expense'], pl['profit']), (45_000_000, 20_000_000, 25_000_000))
         self.assertEqual([(s['partner'].name, s['amount']) for s in pl['shares']],
@@ -514,6 +572,7 @@ class ReportAndAdminTests(Base):
         self.assertEqual(d['year']['profit'], 25_000_000)
 
     def test_pages_render(self):
+        """همهٔ صفحه‌های گزارش/ادمین (و CSV) بدونِ خطا باز می‌شوند."""
         e = JournalEntry.objects.filter(status='posted').first()
         draft = self.entry('1405/03/10', [Dr(self.server, 5), Cr(self.bank, 5)], post=False)
         urls = [reverse('admin:index'), reverse('admin:app_list', args=['accounting']),
@@ -550,6 +609,7 @@ class ReportAndAdminTests(Base):
         self.assertIn('165000000', r.content.decode('utf-8'))
 
     def test_manual_entry_in_admin(self):
+        """ثبتِ سندِ دستی از فرمِ ادمین (ردیف‌ها، ثبتِ قطعی، خطای نابرابری)."""
         url = reverse('admin:accounting_journalentry_add')
         base = {'date': '1405/04/01', 'description': 'بدهی به فروشندهٔ هاست',
                 'lines-TOTAL_FORMS': '4', 'lines-INITIAL_FORMS': '0',
@@ -585,6 +645,7 @@ class ReportAndAdminTests(Base):
         self.assertTrue(JournalEntry.objects.filter(reversal_of=e).exists())
 
     def test_close_year_from_admin(self):
+        """بستنِ سال از صفحهٔ ادمین."""
         services.record_income(date=J('1404/05/01'), amount=1000, income_account=self.tokens,
                                received_in=self.cash, user=self.user)
         r = self.client.post(reverse('admin:accounting_fiscalyear_close', args=[self.fy1404.pk]))
@@ -594,6 +655,7 @@ class ReportAndAdminTests(Base):
         self.assertEqual(self.fy1404.closed_by, self.user)
 
     def test_accounting_group(self):
+        """گروهِ «حسابداری» مجوزهای درست دارد و کاربرِ عضو به گزارش‌ها می‌رسد."""
         g = Group.objects.get(name='حسابداری')
         self.assertTrue(g.permissions.filter(codename='post_journalentry').exists())
         self.assertTrue(g.permissions.filter(codename='close_fiscalyear').exists())

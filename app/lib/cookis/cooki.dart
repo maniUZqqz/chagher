@@ -1,3 +1,6 @@
+// لایهٔ نازک روی نشستِ ذخیره‌شدهٔ مرورگر (CookieService)؛ توکن/شماره را می‌خواند و پاک می‌کند. «کوکی» نامِ تاریخیِ آن است؛ داده روی localStorage است.
+// استفاده: rigester-login/which_one.dart.
+
 import '../core/session/session_resolver.dart';
 import '../core/session/session_store.dart';
 import '../rigester-login/token_manegment.dart';

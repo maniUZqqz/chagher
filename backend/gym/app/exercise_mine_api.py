@@ -33,6 +33,7 @@ EDITABLE = [
 
 
 def _norm(text):
+    """نامِ حرکت را برای مقایسه نرمال می‌کند (حروفِ کوچک، حذفِ علامت، مرتب‌سازیِ واژه‌ها)."""
     s = (text or '').strip().lower().replace('‌', ' ')
     s = re.sub(r'[^0-9a-z؀-ۿ ]', ' ', s)
     return ' '.join(sorted(set(s.split())))

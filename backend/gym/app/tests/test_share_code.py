@@ -18,7 +18,9 @@ from .utils import BaseAPITestCase, create_user
 
 
 class ShareCodeCreationTests(BaseAPITestCase):
+    """آزمونِ ساختِ کدِ اشتراکِ برنامه."""
     def setUp(self):
+        """مربی و برنامه."""
         self.coach = create_user(phone='09121234567')
         self.program = ClientProgram.objects.create(
             user=self.coach, name='علی',
@@ -28,6 +30,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.auth(self.coach)
 
     def test_coach_can_create_share_code(self):
+        """مربی کد می‌سازد."""
         response = self.client.post(
             f'/api/programs/{self.program.id}/share-code/', {}
         )
@@ -37,6 +40,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertTrue(response.data['is_redeemable'])
 
     def test_code_is_numeric_and_matches_access_code_length(self):
+        """کد عددی و هم‌طولِ کدِ دسترسی است."""
         response = self.client.post(
             f'/api/programs/{self.program.id}/share-code/', {}
         )
@@ -55,6 +59,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertEqual(self.coach.token_balance, 100)
 
     def test_section_can_be_limited(self):
+        """بخشِ ورزشی/غذایی قابلِ محدود کردن است."""
         response = self.client.post(
             f'/api/programs/{self.program.id}/share-code/', {'section': 'workout'}
         )
@@ -71,6 +76,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertEqual(response.data['section'], 'workout')
 
     def test_cannot_request_missing_section(self):
+        """بخشِ نبود درخواست‌پذیر نیست."""
         program = ClientProgram.objects.create(
             user=self.coach, name='رضا', generated_workout='## برنامه ورزشی\nتست',
         )
@@ -80,11 +86,13 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_cannot_share_empty_program(self):
+        """برنامهٔ خالی اشتراک‌پذیر نیست."""
         program = ClientProgram.objects.create(user=self.coach, name='خالی')
         response = self.client.post(f'/api/programs/{program.id}/share-code/', {})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_other_coach_cannot_create_code(self):
+        """مربیِ دیگر نمی‌تواند کد بسازد."""
         stranger = create_user(phone='09129999999')
         self.auth(stranger)
         response = self.client.post(
@@ -93,6 +101,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_coach_can_list_codes_of_a_program(self):
+        """فهرستِ کدهای یک برنامه."""
         self.client.post(f'/api/programs/{self.program.id}/share-code/', {})
         self.client.post(f'/api/programs/{self.program.id}/share-code/', {})
 
@@ -101,6 +110,7 @@ class ShareCodeCreationTests(BaseAPITestCase):
         self.assertEqual(len(response.data), 2)
 
     def test_expiry_can_be_set(self):
+        """مهلتِ کد قابلِ تنظیم است."""
         response = self.client.post(
             f'/api/programs/{self.program.id}/share-code/', {'expires_in_hours': 24}
         )
@@ -108,7 +118,9 @@ class ShareCodeCreationTests(BaseAPITestCase):
 
 
 class ShareCodeRedeemTests(BaseAPITestCase):
+    """آزمونِ مصرفِ کدِ اشتراک."""
     def setUp(self):
+        """مربی، برنامه و ورزشکار."""
         self.coach = create_user(phone='09121234567')
         self.program = ClientProgram.objects.create(
             user=self.coach, name='علی',
@@ -130,6 +142,7 @@ class ShareCodeRedeemTests(BaseAPITestCase):
         self.assertTrue(response.content.startswith(b'%PDF'))
 
     def test_code_works_only_once(self):
+        """کد فقط یک بار کار می‌کند."""
         self.unauth()
         first = self.client.post(
             '/api/programs/redeem-code/', {'code': self.share.code}
@@ -143,6 +156,7 @@ class ShareCodeRedeemTests(BaseAPITestCase):
         self.assertIn('قبلاً استفاده شده', second.data['error'])
 
     def test_redeem_marks_code_used(self):
+        """مصرف کد را «استفاده‌شده» می‌کند."""
         self.unauth()
         self.client.post('/api/programs/redeem-code/', {'code': self.share.code})
 
@@ -151,11 +165,13 @@ class ShareCodeRedeemTests(BaseAPITestCase):
         self.assertIsNotNone(self.share.used_at)
 
     def test_unknown_code_is_rejected(self):
+        """کدِ ناشناخته رد می‌شود."""
         self.unauth()
         response = self.client.post('/api/programs/redeem-code/', {'code': '000000'})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_expired_code_is_rejected(self):
+        """کدِ منقضی رد می‌شود."""
         self.share.expires_at = timezone.now() - timedelta(hours=1)
         self.share.save(update_fields=['expires_at'])
 
@@ -168,6 +184,7 @@ class ShareCodeRedeemTests(BaseAPITestCase):
         self.assertFalse(self.share.is_used)
 
     def test_workout_only_code_returns_workout_pdf(self):
+        """کدِ فقط‌ورزشی PDFِ ورزشی می‌دهد."""
         share = ProgramShareCode.objects.create(
             program=self.program, created_by=self.coach, section='workout',
         )
@@ -188,6 +205,7 @@ class CoachKeepsAccessTests(BaseAPITestCase):
     """مصرف‌شدن کد نباید دسترسی مربی را محدود کند."""
 
     def setUp(self):
+        """مربی، برنامه و کد."""
         self.coach = create_user(phone='09121234567')
         self.program = ClientProgram.objects.create(
             user=self.coach, name='علی',
@@ -198,6 +216,7 @@ class CoachKeepsAccessTests(BaseAPITestCase):
         )
 
     def test_coach_can_still_download_after_code_is_used(self):
+        """مربی بعد از مصرفِ کد هنوز دانلود می‌کند."""
         self.unauth()
         self.client.post('/api/programs/redeem-code/', {'code': self.share.code})
 
@@ -207,6 +226,7 @@ class CoachKeepsAccessTests(BaseAPITestCase):
         self.assertTrue(response.content.startswith(b'%PDF'))
 
     def test_program_stays_in_coach_history(self):
+        """برنامه در تاریخچهٔ مربی می‌ماند."""
         self.unauth()
         self.client.post('/api/programs/redeem-code/', {'code': self.share.code})
 
@@ -220,6 +240,7 @@ class CoachKeepsAccessTests(BaseAPITestCase):
         self.assertIn(self.program.id, ids)
 
     def test_coach_can_issue_a_new_code_after_the_first_is_used(self):
+        """بعد از مصرفِ اولی کدِ تازه می‌شود ساخت."""
         self.unauth()
         self.client.post('/api/programs/redeem-code/', {'code': self.share.code})
 
@@ -235,12 +256,14 @@ class CodeNamespaceTests(BaseAPITestCase):
     """دو نوع کد در یک فیلد وارد می‌شوند؛ نباید با هم تداخل کنند."""
 
     def setUp(self):
+        """مربی و برنامه."""
         self.coach = create_user(phone='09121234567')
         self.program = ClientProgram.objects.create(
             user=self.coach, name='علی', generated_workout='## برنامه ورزشی\nتست',
         )
 
     def test_share_code_never_collides_with_access_code(self):
+        """کدِ اشتراک هرگز با کدِ دسترسی برخورد ندارد."""
         existing = {
             GymClient.objects.create(gym_owner=self.coach).access_code
             for _ in range(25)

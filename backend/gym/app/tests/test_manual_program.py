@@ -20,7 +20,9 @@ from app.models import (ClientProgram, CustomUser, ExerciseLibrary, GymClient,
 
 
 class ManualProgramTests(APITestCase):
+    """آزمونِ پایه‌ای برنامهٔ دستی."""
     def setUp(self):
+        """مربی، تنظیمات و حرکتِ کتابخانه می‌سازد."""
         self.coach = CustomUser.objects.create_user(
             phone_number='09120000001', password='x', gym_name='باشگاهِ آزمون'
         )
@@ -42,6 +44,7 @@ class ManualProgramTests(APITestCase):
         reset_cache()
 
     def _payload(self, name='رضا احمدی', **extra):
+        """بدنهٔ نمونهٔ ساختِ برنامهٔ دستی (با extra)."""
         data = {
             'name': name,
             'days': [{
@@ -57,6 +60,7 @@ class ManualProgramTests(APITestCase):
         return data
 
     def _create(self, **kw):
+        """ساختِ برنامهٔ دستی از راهِ API."""
         return self.client.post(url('manual-program'), self._payload(**kw), format='json')
 
     # ------------------------------------------------------------------
@@ -159,6 +163,7 @@ class ManualProgramTests(APITestCase):
         self.assertIn('/exercise/9001/', _exercise_link('پرس سینه با هالتر — 4×10') or '')
 
     def test_quota_endpoint(self):
+        """endpoint سهمیه."""
         res = self.client.get(url('manual-program-quota'), {'name': 'رضا احمدی'})
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.data['free_remaining'], 2)
@@ -168,6 +173,7 @@ class ManualProgramTests(APITestCase):
         self.assertEqual(res.data['free_remaining'], 1)
 
     def test_edit_is_free(self):
+        """ویرایش رایگان است."""
         created = self._create()
         pid = created.data['program']['id']
         res = self.client.patch(
@@ -181,6 +187,7 @@ class ManualProgramTests(APITestCase):
         self.assertNotIn('پرس سینه', res.data['program']['generated_workout'])
 
     def test_gym_client_must_belong_to_coach(self):
+        """مشتری باید از آنِ همین مربی باشد."""
         other = CustomUser.objects.create_user(phone_number='09120000002', password='x')
         gc = GymClient.objects.create(gym_owner=other, access_code='7777', name='غریبه')
         res = self.client.post(url('manual-program'),
@@ -188,6 +195,7 @@ class ManualProgramTests(APITestCase):
         self.assertEqual(res.status_code, 400)
 
     def test_bad_payload(self):
+        """بدنهٔ نامعتبر ۴۰۰."""
         res = self.client.post(url('manual-program'),
                                {'name': 'رضا', 'days': []}, format='json')
         self.assertEqual(res.status_code, 400)

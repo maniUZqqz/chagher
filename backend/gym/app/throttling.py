@@ -11,6 +11,7 @@ class SensitiveScopedRateThrottle(ScopedRateThrottle):
     """ScopedRateThrottle که در تست‌ها با DISABLE_API_THROTTLING=True خاموش می‌شود."""
 
     def allow_request(self, request, view):
+        """اگر DISABLE_API_THROTTLING روشن باشد (آزمون‌ها) همیشه True؛ وگرنه محدودیتِ نرخِ معمولِ scope."""
         if getattr(settings, 'DISABLE_API_THROTTLING', False):
             return True
         return super().allow_request(request, view)

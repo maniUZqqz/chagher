@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 def _item_payload(item):
+    """یک دستگاهِ شناسایی‌شده را به dict برای API درمی‌آورد."""
     return {
         'id': item.pk,
         'name': item.name,
@@ -49,6 +50,7 @@ def _item_payload(item):
 
 
 def _scan_payload(scan, request=None):
+    """یک اسکنِ تجهیزات (عکس‌ها، وضعیت، دستگاه‌های یافت‌شده) را به dict برای API درمی‌آورد."""
     photos = []
     for photo in scan.photos.all():
         url = photo.image.url if photo.image else None
@@ -75,6 +77,7 @@ class EquipmentScanCandidatesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        """فهرستِ نامزدهای نامِ دستگاه برای تشخیص + هزینهٔ اسکن."""
         names, _ = es.candidate_names(request.user)
         settings_obj = PlatformSettings.get_solo()
         return Response({
@@ -92,11 +95,13 @@ class EquipmentScanView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request):
+        """آخرین اسکن‌های کاربر."""
         scans = EquipmentScan.objects.filter(user=request.user)[:20]
         return Response({'count': len(scans),
                          'scans': [_scan_payload(s, request) for s in scans]})
 
     def post(self, request):
+        """عکس‌های دستگاه را می‌گیرد، اسکن می‌سازد و تشخیصِ هوش مصنوعی را اجرا می‌کند."""
         files = request.FILES.getlist('photos') or request.FILES.getlist('photo')
         if not files:
             return Response({'error': 'حداقل یک عکس بفرستید (کلیدِ photos).'},
@@ -189,6 +194,7 @@ class EquipmentScanStartView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        """اسکنِ زنده را شروع می‌کند (کسرِ توکن) تا فریم‌ها یکی‌یکی فرستاده شوند."""
         settings_obj = PlatformSettings.get_solo()
         cost = settings_obj.equipment_scan_token_cost
         charged = 0
@@ -230,6 +236,7 @@ class EquipmentScanFrameView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, scan_id):
+        """یک فریمِ دوربین را به اسکنِ زنده اضافه و تشخیص می‌دهد."""
         settings_obj = PlatformSettings.get_solo()
         scan = EquipmentScan.objects.filter(pk=scan_id, user=request.user).first()
         if scan is None:
@@ -283,9 +290,11 @@ class EquipmentScanFrameView(APIView):
 
 
 class EquipmentScanDetailView(APIView):
+    """جزئیاتِ یک اسکن."""
     permission_classes = [IsAuthenticated]
 
     def get(self, request, scan_id):
+        """جزئیاتِ اسکنِ scan_id؛ نبود ⇒ ۴۰۴."""
         scan = EquipmentScan.objects.filter(pk=scan_id, user=request.user).first()
         if scan is None:
             return Response({'error': 'اسکن پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -297,6 +306,7 @@ class EquipmentScanConfirmView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, scan_id):
+        """دستگاه‌های تأییدشده را به تجهیزاتِ کاربر اضافه می‌کند."""
         scan = EquipmentScan.objects.filter(pk=scan_id, user=request.user).first()
         if scan is None:
             return Response({'error': 'اسکن پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)

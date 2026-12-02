@@ -1,3 +1,7 @@
+"""موتورِ تولیدِ برنامهٔ ورزشی/غذایی با هوش مصنوعی: زنجیرهٔ ارائه‌دهنده‌ها (APIConfig) با تطبیقِ خودکارِ پارامتر و جایگزینی، ساختِ پرامپت از پروفایلِ ورزشکار/تجهیزات/دستورِ مربی، تولیدِ موازیِ بخش‌های ورزشی و غذایی (آماده ولی با PARALLEL_BOTH=False فعلاً خاموش) و بازمحاسبهٔ کالریِ روزها.
+ورودیِ اصلی: generate_program (از app/views.py)؛ call_model و ping_model را مدیریتِ ادمین، اسکنِ تجهیزات و فرم‌چک هم صدا می‌زنند.
+"""
+
 # ai_engine/ai_generator.py
 # تولید برنامه بر اساس نوع درخواستی (workout / meal / both) — فقط بخش خواسته‌شده
 # تولید می‌شود تا توکن پلتفرم و هزینه API هوش مصنوعی هدر نرود.
@@ -22,6 +26,7 @@ class AllProvidersFailed(RuntimeError):
     """هیچ‌کدام از ارائه‌دهنده‌های زنجیره پاسخ ندادند."""
 
     def __init__(self, attempts):
+        """فهرستِ (نامِ ارائه‌دهنده، خطا) را نگه می‌دارد و پیامِ خطای فارسیِ تجمیعی می‌سازد."""
         self.attempts = attempts
         detail = ' | '.join(f'{name}: {err}' for name, err in attempts) or 'بدون ارائه‌دهنده'
         super().__init__(f'هیچ ارائه‌دهنده هوش مصنوعی پاسخ نداد ({detail})')
@@ -39,6 +44,7 @@ class AIUsage:
 
     def __init__(self, model_name='', input_tokens=0, output_tokens=0,
                  provider_config=None):
+        """مصرفِ یک فراخوانی (نامِ مدل، توکنِ ورودی/خروجی، ارائه‌دهنده) را ذخیره می‌کند."""
         self.model_name = model_name
         self.input_tokens = int(input_tokens or 0)
         self.output_tokens = int(output_tokens or 0)
@@ -46,6 +52,7 @@ class AIUsage:
 
     @classmethod
     def from_response(cls, response, model_name, provider_config=None):
+        """(متدِ کلاسی) مصرف را از فیلدِ usage در پاسخِ OpenAI می‌سازد."""
         usage = getattr(response, 'usage', None)
         return cls(
             model_name=model_name,
@@ -55,6 +62,7 @@ class AIUsage:
         )
 
     def __repr__(self):
+        """نمایشِ خوانا برای لاگ: ارائه‌دهنده، مدل و توکن‌ها."""
         provider = (self.provider_config or {}).get('name', '-')
         return (
             f"AIUsage(provider={provider!r}, model={self.model_name!r}, "
@@ -129,6 +137,7 @@ TRUNCATED_BUDGET_CAP = 30000
 
 
 def _error_text(exc):
+    """متنِ خطا را برای جست‌وجوی کلیدواژه کوچک‌حرف می‌کند."""
     return str(exc or '').lower()
 
 
@@ -187,6 +196,7 @@ def _is_transient(exc):
 
 
 def _response_text(response):
+    """متنِ پاسخِ اولین choice را برمی‌گرداند (خالی ⇒ '')."""
     choices = getattr(response, 'choices', None) or []
     if not choices:
         return ''
@@ -194,6 +204,7 @@ def _response_text(response):
 
 
 def _finish_reason(response):
+    """دلیلِ پایانِ پاسخ (stop/length…) یا None."""
     choices = getattr(response, 'choices', None) or []
     if not choices:
         return None
@@ -232,6 +243,7 @@ def _complete_with_provider(client, provider, model, messages, max_tokens,
     learned = {}
 
     def flush_learning():
+        """پارامترهای کشف‌شده (نامِ سقفِ توکن…) را روی ارائه‌دهنده ذخیره می‌کند تا بار بعد دوباره کشف نشود."""
         if learned:
             provider.remember_param_style(**learned)
             learned.clear()
@@ -351,20 +363,27 @@ class _ListenerResponse:
     """
 
     class _Msg:
+        """شیِ message شبیهِ OpenAI."""
         def __init__(self, content):
+            """متنِ پاسخ را در content می‌گذارد."""
             self.content = content
 
     class _Choice:
+        """شیِ choice شبیهِ OpenAI."""
         def __init__(self, content):
+            """message را از متنِ پاسخ می‌سازد."""
             self.message = _ListenerResponse._Msg(content)
 
     class _Usage:
+        """شیِ usage شبیهِ OpenAI."""
         def __init__(self, usage):
+            """شمارِ توکنِ ورودی/خروجی/کل را از dict می‌خواند."""
             self.prompt_tokens = int((usage or {}).get('prompt_tokens') or 0)
             self.completion_tokens = int((usage or {}).get('completion_tokens') or 0)
             self.total_tokens = self.prompt_tokens + self.completion_tokens
 
     def __init__(self, text, usage=None):
+        """پاسخِ متنیِ سرورِ شنونده را به شکلِ پاسخِ OpenAI (choices, usage) درمی‌آورد."""
         self.choices = [self._Choice(text)]
         self.usage = self._Usage(usage)
 
@@ -529,11 +548,13 @@ def get_context_data(user):
     # باشد) و بی‌تکرار. پیش از این، دستگاهِ دستی و دستگاهِ اسکن‌شده دو نامِ
     # متفاوت از یک چیز می‌دادند و برنامه تکراری می‌شد.
     def _eq_label(item):
+        """نامِ نمایشیِ دستگاه: نامِ کاتالوگ اگر وصل است وگرنه نامِ خودِ دستگاه."""
         if getattr(item, 'catalog_id', None) and item.catalog:
             return item.catalog.name
         return item.name
 
     def _eq_muscle(item):
+        """گروهِ عضلانیِ دستگاه (از خودش یا کاتالوگ)."""
         if item.muscle_group:
             return item.muscle_group
         if getattr(item, 'catalog_id', None) and item.catalog and item.catalog.muscle_group:
@@ -1364,6 +1385,7 @@ _FA_DIGITS = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 
 def _fa(number):
+    """ارقامِ لاتین را به فارسی برمی‌گرداند."""
     return str(number).translate(_FA_DIGITS)
 
 
@@ -1550,10 +1572,12 @@ TRAINING_DAYS = {
 
 
 def _effort_kw(effort):
+    """اگر effort داده شده {'reasoning_effort': effort} وگرنه {} (پارامترِ مدل‌های استدلالی)."""
     return {'reasoning_effort': effort} if effort else {}
 
 
 def _part_messages(client_obj, part, ctx, meal_beside_workout=False, meal_part=None):
+    """پیام‌های (system, user) یک بخش (workout/meal) را از برنامه‌های قبلی و پرامپتِ ساخته‌شده می‌سازد."""
     previous = get_previous_programs(client_obj, part)
     prompt = _build_prompt(client_obj, part, previous, *ctx,
                            meal_beside_workout=meal_beside_workout, meal_part=meal_part)
@@ -1569,11 +1593,13 @@ _MEAL_HEADS = ("## برنامه غذایی", "### برنامه غذایی", "# �
 
 
 def _day_numbers(text):
+    """شمارهٔ روزهای «روز n» داخلِ متن را (با ارقامِ فارسی هم) برمی‌گرداند."""
     return [int(n.translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')))
             for n in _DAY_HEAD.findall(text)]
 
 
 def _after_meal_heading(text):
+    """متنِ بعد از عنوانِ بخشِ غذایی را جدا می‌کند (اگر عنوان نبود همهٔ متن)."""
     for marker in _MEAL_HEADS:
         if marker in text:
             return text.split(marker, 1)[1].strip()
@@ -1663,6 +1689,7 @@ def _meal_days_from_text(meal_text):
 
 
 def _totals_line(day, t):
+    """سطرِ «جمع روز n: کالری … پروتئین … کربوهیدرات … چربی … فیبر …» را می‌سازد."""
     return (f"جمع روز {_fa(day)}: کالری {_fa(t['calories'])} | پروتئین {_fa(t['protein'] or 0)}g | "
             f"کربوهیدرات {_fa(t['carbs'] or 0)}g | چربی {_fa(t['fat'] or 0)}g | "
             f"فیبر {_fa(t['fiber'] or 0)}g")
@@ -1688,6 +1715,7 @@ def _replace_day_totals(meal_text, totals):
 
 
 def _athlete_info(client_obj):
+    """مشخصاتِ ورزشکار (سن، جنس، قد، وزن، هدف، حساسیت، بیماری) را به dict می‌دهد."""
     return {'age': client_obj.age, 'gender': client_obj.gender, 'height': client_obj.height,
             'weight': client_obj.weight, 'goal': client_obj.extra_notes,
             'food_allergies': client_obj.food_allergies,
@@ -1710,10 +1738,12 @@ def _recalculate_day_totals(meal_plan, client_obj):
 
 
 def _text_of(result):
+    """متنِ اولین پاسخِ نتیجهٔ call_model را برمی‌گرداند."""
     return (result[0].choices[0].message.content or "").strip()
 
 
 def _generate_both_in_parallel(client_obj, ctx):
+    """بخش ورزشی و چند تکهٔ غذایی را هم‌زمان (ThreadPoolExecutor) تولید می‌کند، تکه‌ها را می‌چسباند و مصرفِ توکن را جمع می‌زند (فقط وقتی PARALLEL_BOTH روشن باشد صدا زده می‌شود)."""
     training_days = TRAINING_DAYS.get(int(client_obj.program_days or 3), TRAINING_DAYS[3])
     jobs = {'workout': _part_messages(client_obj, 'workout', ctx)}
     for index, (first, last) in enumerate(MEAL_PARTS):

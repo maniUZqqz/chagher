@@ -13,12 +13,15 @@ from .utils import BaseAPITestCase, create_user
 
 @override_settings(SMS_RETURN_CODE_IN_RESPONSE=False, SMS_EMERGENCY_CODE='6985')
 class SMSGatewayTests(BaseAPITestCase):
+    """آزمونِ دروازهٔ پیامک (صفِ ارسال برای گوشیِ فرستنده)."""
     phone = '09121234567'
 
     def setUp(self):
+        """تنظیماتِ کدِ اضطراری و صف را آماده می‌کند."""
         cache.clear()
 
     def _register(self, code):
+        """ثبت‌نام با کدِ code."""
         return self.client.post('/api/auth/register/', {
             'phone_number': self.phone,
             'password': 'StrongPass123',
@@ -27,6 +30,7 @@ class SMSGatewayTests(BaseAPITestCase):
         })
 
     def test_send_code_queues_for_gateway(self):
+        """ارسالِ کد آن را در صفِ دروازه می‌گذارد."""
         response = self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertNotIn('debug', response.data)
@@ -44,6 +48,7 @@ class SMSGatewayTests(BaseAPITestCase):
         self.assertEqual(self._register(items[0]['code']).status_code, status.HTTP_201_CREATED)
 
     def test_mark_sent_removes_from_queue(self):
+        """mark_sent از صف حذف می‌کند."""
         item = SMSOutbox.enqueue(self.phone, '1234')
         response = self.client.post('/api/mark-sent', {'id': str(item.id)}, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -54,6 +59,7 @@ class SMSGatewayTests(BaseAPITestCase):
         self.assertIsNotNone(item.sent_at)
 
     def test_mark_sent_errors(self):
+        """ورودیِ بدِ mark_sent خطا می‌دهد."""
         self.assertEqual(self.client.post('/api/mark-sent', {}, format='json').status_code, 400)
         self.assertEqual(
             self.client.post('/api/mark-sent', {'id': 'not-a-uuid'}, format='json').status_code, 404
@@ -64,22 +70,26 @@ class SMSGatewayTests(BaseAPITestCase):
         )
 
     def test_trailing_slash_also_works(self):
+        """آدرس با/بدونِ اسلش کار می‌کند."""
         item = SMSOutbox.enqueue(self.phone, '1234')
         self.assertEqual(len(self.client.get('/api/next-otp/').json()), 1)
         response = self.client.post('/api/mark-sent/', {'id': str(item.id)}, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_expired_items_not_given_to_gateway(self):
+        """موردِ منقضی به دروازه داده نمی‌شود."""
         item = SMSOutbox.enqueue(self.phone, '1234')
         SMSOutbox.objects.filter(pk=item.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
         self.assertEqual(self.client.get('/api/next-otp').json(), [])
 
     def test_emergency_code_registers(self):
+        """کدِ اضطراری ثبت‌نام را ممکن می‌کند."""
         self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
         self.assertEqual(self._register('6985').status_code, status.HTTP_201_CREATED)
         self.assertTrue(CustomUser.objects.filter(phone_number=self.phone).exists())
 
     def test_wrong_code_rejected(self):
+        """کدِ غلط رد می‌شود."""
         self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
         real = self.client.get('/api/next-otp').json()[0]['code']
         wrong = '1111' if real != '1111' else '2222'
@@ -87,10 +97,12 @@ class SMSGatewayTests(BaseAPITestCase):
 
     @override_settings(SMS_EMERGENCY_CODE='')
     def test_emergency_code_can_be_disabled(self):
+        """کدِ اضطراری قابلِ خاموش کردن است."""
         self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
         self.assertEqual(self._register('6985').status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_password_reset_code_queued(self):
+        """کدِ بازیابیِ رمز هم در صف می‌رود."""
         user = create_user(phone=self.phone)
         self.client.post('/api/auth/password-reset/', {'phone_number': self.phone})
         otp = PasswordResetOTP.objects.get(user=user, is_used=False)

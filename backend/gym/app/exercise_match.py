@@ -80,6 +80,7 @@ def _clean(s):
 
 
 def _prep(text):
+    """متن را برای تطبیق نرمال می‌کند: ارقام و حروفِ هم‌شکل یکسان، حروفِ کوچک، پاک‌سازیِ علامت."""
     return _clean((text or '').translate(_DIGITS).translate(_CHARS).lower())
 
 
@@ -109,6 +110,7 @@ def _tokens(text):
 
 
 def _build():
+    """نمایهٔ جست‌وجوی حرکت‌ها (توکن‌ها، واژگانِ دستگاه، هم‌خانواده‌ها) را از ExerciseLibrary می‌سازد و در متغیرهای ماژول نگه می‌دارد."""
     global _index, _eq_vocab, _vocab, _near_cache
     from .models import ExerciseLibrary
     rows = list(ExerciseLibrary.objects.filter(is_active=True).values_list(
@@ -218,6 +220,7 @@ def find_exercise(line, min_score=0.6, with_score=False):
 
 
 def reset_cache():
+    """نمایهٔ ساخته‌شده را پاک می‌کند تا بار بعد از دیتابیسِ تازه ساخته شود (بعد از تغییرِ کتابخانه)."""
     global _index, _near_cache
     with _lock:
         _index = None

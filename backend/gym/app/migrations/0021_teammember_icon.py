@@ -1,3 +1,5 @@
+"""مایگریشنِ دیتابیس 0021_teammember_icon (خودکار با makemigrations ساخته شده؛ دستی ویرایش نشود)."""
+
 from django.db import migrations, models
 
 

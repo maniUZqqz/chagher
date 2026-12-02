@@ -346,6 +346,7 @@ def _strip_code_fences(text):
 
 
 def _normalize_digits(text):
+    """ارقامِ فارسی/عربی متن را به لاتین برمی‌گرداند."""
     return (text or '').translate(_DIGIT_MAP)
 
 
@@ -356,6 +357,7 @@ _FA_DIGIT_MAP = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 
 def _fa_digits(value):
+    """ارقامِ لاتین (عدد یا متن) را به فارسی برمی‌گرداند."""
     return str(value).translate(_FA_DIGIT_MAP)
 
 
@@ -643,10 +645,12 @@ def _chunk_columns(items, cols_per_page, max_pages):
 
 
 def _has_structured_workout(sessions):
+    """آیا برنامهٔ ورزشیِ ساخت‌یافته (حداقل یک جلسه) داریم؟"""
     return len(sessions) > 0
 
 
 def _has_structured_meal(days):
+    """آیا برنامهٔ غذاییِ ساخت‌یافته (حداقل یک روز) داریم؟"""
     return len(days) > 0
 
 
@@ -671,6 +675,7 @@ _PLAIN_SETS_REPS_RE = re.compile(r'^\s*([0-9]+)\s*[×xX*]\s*([0-9]+(?:\s*[-–]\
 
 
 def _is_manual(client_obj):
+    """آیا برنامه را مربی دستی ساخته (source == 'manual') نه هوش مصنوعی؟"""
     return getattr(client_obj, 'source', 'ai') == 'manual'
 
 
@@ -689,11 +694,13 @@ def _structured_plan(client_obj):
 
 
 def _exercise_url(external_id):
+    """آدرسِ عمومیِ صفحهٔ حرکت (/exercise/<id>/) برای لینکِ داخلِ PDF."""
     base = getattr(settings, 'PUBLIC_BASE_URL', '') or 'https://chagher.ir'
     return '%s/exercise/%s/' % (base.rstrip('/'), external_id)
 
 
 def _link_for(name, external_id=None):
+    """لینکِ حرکت: اگر شناسه هست صفحهٔ کتابخانهٔ خودمان، وگرنه لینکِ جست‌وجو بر پایهٔ نام."""
     if external_id:
         return _exercise_url(external_id)
     return _exercise_link(name)
@@ -740,6 +747,7 @@ def _ai_move_item(number, move_text):
 
 
 def _manual_single_item(number, ex):
+    """سطرِ یک حرکتِ ساده در برنامهٔ دستی («۳×۱۲، استراحت …») همراه با لینک."""
     sets, reps = ex.get('sets') or '', ex.get('reps') or ''
     bits = []
     if sets and reps:
@@ -762,6 +770,7 @@ def _manual_single_item(number, ex):
 
 
 def _manual_superset_item(number, members, rounds):
+    """سطرِ یک سوپرست (چند حرکتِ پشتِ‌هم) در برنامهٔ دستی."""
     from app.manual_program import _num
     sets = _num(rounds) or next((_num(m.get('sets')) for m in members if _num(m.get('sets'))), '')
     nums = _superset_detail_fa(sets, [_num(m.get('reps')) for m in members])
@@ -881,6 +890,7 @@ def meal_model(client_obj):
 
 
 def _items_lines(items):
+    """فهرستِ آیتم‌های «عنوان + توضیح» (مکمل/دارو/نکته) را به سطرهای متنی تبدیل می‌کند."""
     out = []
     for item in items or []:
         title = (item.get('title') or '').strip()
@@ -1033,6 +1043,7 @@ def _html_parts(parts):
 
 
 def _html_session_column(session, scale):
+    """ستونِ HTMLِ یک جلسهٔ تمرین (بلاک‌ها و حرکت‌ها) برای PDF با WeasyPrint."""
     rows = []
     for block_index, block in enumerate(session['blocks']):
         if block_index:
@@ -1069,12 +1080,14 @@ def _html_session_column(session, scale):
 
 
 def _day_label(day):
+    """برچسبِ روزِ غذایی: label یا «روز n»."""
     if day.get('label'):
         return day['label']
     return f'روز {_fa_digits(day["number"])}'
 
 
 def _html_day_column(day, scale):
+    """ستونِ HTMLِ یک روزِ برنامهٔ غذایی (وعده‌ها)."""
     rows = []
     for row in _day_rows(day):
         label = f'<span class="ml-k">{escape(row["label"])}</span>' if row['label'] else ''
@@ -1230,6 +1243,7 @@ def _build_html(client_obj, section='both', layout=None, measure=False, models=N
         raw = client_obj.generated_meal_plan or ''
 
         def _side_boxes():
+            """جعبه‌های کناریِ مکمل‌ها/داروها/نکته‌ها را به HTML می‌چسباند."""
             boxes = ''
             if supplements:
                 boxes += _note_box_html(supplements, 'note-supp', head='مکمل‌ها')
@@ -1301,6 +1315,7 @@ def _build_html(client_obj, section='both', layout=None, measure=False, models=N
     # از background به‌جای content استفاده می‌شود تا با background-size
     # دقیقاً در کادر تعیین‌شده جا شود؛ `content: url()` اندازه‌پذیر نیست.
     def _logo_box(corner, data_uri, align):
+        """قاعدهٔ CSS @page برای لوگو در گوشهٔ corner (خالی اگر لوگو نیست)."""
         if not data_uri:
             return ''
         return f"""@{corner} {{
@@ -1558,6 +1573,7 @@ def _rtl_paragraph(text, style, max_width, href=None):
     limit = max(float(max_width) - 2.0, 1.0)
 
     def width_of(candidate):
+        """عرضِ متنِ candidate را (بعد از راست‌به‌چپ‌سازی) با فونت/اندازهٔ جاری می‌سنجد."""
         return pdfmetrics.stringWidth(_rtl(candidate), font_name, font_size)
 
     words = str(text or '').split()
@@ -1658,6 +1674,7 @@ class _ColumnDoc(BaseDocTemplate):
     """سند تک‌فریمی با سربرگ (لوگوها + مشخصات) و پاورقی روی همه صفحات."""
 
     def __init__(self, buf, header_line, gym_logo_path='', ai_generated=True, **kwargs):
+        """سندِ ReportLab برای PDFِ ستونی: صفحهٔ A4، قاب، سرصفحهٔ برنامه و لوگوها."""
         super().__init__(buf, pagesize=A4, **kwargs)
         self._header_line = header_line
         self._gym_logo_path = gym_logo_path
@@ -1674,6 +1691,7 @@ class _ColumnDoc(BaseDocTemplate):
         ])
 
     def _decorate(self, canvas, doc):
+        """هر صفحه را تزئین می‌کند: سرصفحه، لوگوی چغر/باشگاه، واترمارک، شمارهٔ صفحه و (اگر AI ساخته) برچسبِ AI."""
         canvas.saveState()
         width, height = A4
         font = getattr(doc, 'app_font', 'Helvetica')
@@ -1918,6 +1936,7 @@ def _rl_parts_paragraphs(item, styles, width):
         return [_rtl_paragraph(text, style, width, href=parts[0].get('href'))]
 
     def seg(text, href=None):
+        """یک تکهٔ متن (با لینکِ اختیاری) را به نشانه‌گذاریِ ReportLab تبدیل می‌کند."""
         body = _xml_escape(_rtl(text))
         if href:
             return '<a href="%s" color="#1565c0"><u>%s</u></a>' % (_xml_escape(href), body)
@@ -2056,12 +2075,14 @@ def _rl_legacy_flow(md_text, styles, title_style, max_width):
 
 
 def _rl_styles_for(font_name, scale, row_pad_mm=0.0):
+    """سبک‌های ReportLab با اندازهٔ scale و فاصلهٔ ردیف."""
     styles = _rl_styles(font_name, scale)
     styles['_row_pad'] = row_pad_mm * mm
     return styles
 
 
 def _rl_workout_grid(group, font_name, scale, row_pad_mm, width, gap):
+    """چند جلسه را کنارِ هم در یک ردیفِ جدول می‌چیند و ارتفاعشان را برابر می‌کند."""
     styles = _rl_styles_for(font_name, scale, row_pad_mm)
     box_width = width / len(group) - gap
     boxes = [_rl_session_box(s, styles, box_width) for s in group]
@@ -2095,6 +2116,7 @@ def _build_reportlab_pdf(client_obj, section='both', models=None):
     story = []
 
     def add_page_break():
+        """اگر چیزی در story هست شکستِ صفحه می‌گذارد."""
         if story:
             story.append(PageBreak())
 
@@ -2157,6 +2179,7 @@ def _build_reportlab_pdf(client_obj, section='both', models=None):
         raw = client_obj.generated_meal_plan or ''
 
         def side_boxes(styles):
+            """جعبه‌های مکمل/دارو/نکتهٔ ReportLab را می‌سازد."""
             out = []
             if supplements:
                 out.append(_rl_note_box(supplements, styles, doc.width, head='مکمل‌ها'))
@@ -2398,6 +2421,7 @@ def _pdf_layout(client_obj, section, models):
 
 
 def _models(client_obj, section):
+    """مدلِ ساخت‌یافتهٔ ورزشی و غذایی را بسته به بخشِ خواسته (both/workout/meal) برمی‌گرداند."""
     return (workout_model(client_obj) if section in ('both', 'workout') else ([], []),
             meal_model(client_obj) if section in ('both', 'meal') else ([], [], [], []))
 

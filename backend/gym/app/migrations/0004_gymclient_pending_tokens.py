@@ -1,3 +1,5 @@
+"""مایگریشنِ دیتابیس 0004_gymclient_pending_tokens (خودکار با makemigrations ساخته شده؛ دستی ویرایش نشود)."""
+
 from django.db import migrations, models
 import django.core.validators
 

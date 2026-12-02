@@ -52,6 +52,7 @@ class NutritionAIError(RuntimeError):
 # ---------------------------------------------------------------------------
 
 def _clean_text(text, limit=MAX_MEAL_TEXT):
+    """متنِ غذایی را تمیز می‌کند: حذفِ خط‌های خالی و نشانه‌های «ساختهٔ AI» و برشِ طولِ بیش از limit."""
     text = str(text or '').replace('\r', '').strip()
     lines = [ln.strip() for ln in text.split('\n') if ln.strip()]
     lines = [ln for ln in lines if not _AI_MARKERS.search(ln)]
@@ -75,6 +76,7 @@ def _extract_json(text):
 
 
 def _num(value, lo, hi):
+    """عدد را (با ارقامِ فارسی/کاما) می‌خواند و در بازهٔ [lo, hi] نگه می‌دارد؛ ناخوانا ⇒ None."""
     try:
         n = float(str(value).replace(',', '').translate(
             str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')))
@@ -118,6 +120,7 @@ def athlete_context(info):
 
 
 def days_as_text(meal_days):
+    """روزهای غذایی ساخت‌یافته را به متنِ ساده برای ویرایش/نمایش تبدیل می‌کند."""
     out = []
     for day in meal_days or []:
         meals = [m for m in day.get('meals') or [] if m.get('title') or m.get('content')]
@@ -131,6 +134,7 @@ def days_as_text(meal_days):
 
 
 def _call(messages, max_tokens, effort=None):
+    """یک فراخوانی مدلِ AI برای ابزارهای برنامهٔ دستی (دمای پایین) و برگرداندنِ (متن، AIUsage)؛ شکست ⇒ ValueError فارسی."""
     from ai_engine.ai_generator import AIUsage, call_model
     extra = {'reasoning_effort': effort} if effort else {}
     try:
@@ -247,6 +251,7 @@ _TOTALS_EXAMPLE = ', "totals": {"calories": 0, "protein": 0, "carbs": 0, "fat": 
 
 
 def _parse_days(data):
+    """JSON برگشتیِ مدل (days → meals) را تمیز و به ساختارِ روز/وعده با مجموعِ کالری تبدیل می‌کند."""
     days = {}
     for row in data.get('days') or []:
         if not isinstance(row, dict):
@@ -331,6 +336,7 @@ def revise_nutrition(meal_days, prompt, athlete=None, with_totals=False):
 
 
 def _merge_usage(usages):
+    """چند AIUsage را جمع می‌زند (توکنِ ورودی/خروجی) و یکی برمی‌گرداند؛ همه None ⇒ None."""
     usages = [u for u in usages if u is not None]
     if not usages:
         return None

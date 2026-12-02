@@ -1,9 +1,12 @@
+// ویرایشگرِ فهرستِ مکمل/دارو. فراخوان: manual_program_editor_page و templates_page.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
 import '../models/manual_program_models.dart';
 import 'coach_tools_common.dart';
 
+/// ویرایشگرِ فهرستِ آیتم‌های اختیاری (مکمل یا دارو): افزودن، ویرایش، جابه‌جایی، حذف.
 class OptionalPlanEditor extends StatefulWidget {
   const OptionalPlanEditor({
     super.key,
@@ -16,16 +19,20 @@ class OptionalPlanEditor extends StatefulWidget {
   final List<OptionalPlanItemDraft> items;
   final VoidCallback onChanged;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<OptionalPlanEditor> createState() => _OptionalPlanEditorState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ OptionalPlanEditor: داده‌ها، رویدادها و ساختِ صفحه.
 class _OptionalPlanEditorState extends State<OptionalPlanEditor> {
+  /// آیتمِ خالی به انتها اضافه می‌کند.
   void _addItem() {
     setState(() => widget.items.add(OptionalPlanItemDraft()));
     widget.onChanged();
   }
 
+  /// فهرستِ آیتم‌ها با ReorderableListView و دکمهٔ افزودن.
   @override
   Widget build(BuildContext context) {
     return Column(

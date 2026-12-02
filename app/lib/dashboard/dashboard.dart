@@ -1,3 +1,5 @@
+// قابِ اصلیِ پنلِ مربی (Dashboard): نوارِ کناری/منوی پایین و صفحه‌های بخش‌ها + دیالوگِ خوش‌آمدگویی. فراخوان: session_bootstrap و صفحه‌های ورود.
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../colors.dart';
@@ -15,10 +17,12 @@ import '../sidbar/sidbar.dart';
 // WELCOME DIALOG SERVICE
 // ============================================================
 
+/// ذخیرهٔ این‌که دیالوگِ خوش‌آمدگویی قبلاً نشان داده شده (SharedPreferences).
 class WelcomeDialogService {
   static const String _welcomeShownKey =
       'welcome_dialog_seen_v2';
 
+  /// آیا دیالوگِ خوش‌آمد قبلاً دیده شده؟
   static Future<bool> hasWelcomeDialogShown() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -29,6 +33,7 @@ class WelcomeDialogService {
     }
   }
 
+  /// ثبت می‌کند که دیالوگ دیده شد.
   static Future<void> markWelcomeDialogShown() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -39,6 +44,7 @@ class WelcomeDialogService {
     }
   }
 
+  /// نشانهٔ «دیده شد» را پاک می‌کند (برای نمایشِ دوباره).
   static Future<void> clearWelcomeDialog() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -54,6 +60,7 @@ class WelcomeDialogService {
 // DEVICE TYPE RESOLUTION
 // ============================================================
 
+/// نوعِ دستگاه (موبایل/تبلت/دسکتاپ) از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -65,13 +72,16 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // DASHBOARD MAIN WIDGET
 // ============================================================
 
+/// قابِ اصلیِ پنلِ مربی: نوارِ کناری/منوی پایین و صفحه‌های بخش‌ها (برنامه‌ساز، دستگاه‌ها، خرید توکن، تاریخچه، دستورالعمل، ابزارهای مربی، راهنما).
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<Dashboard> createState() => _DashboardState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ Dashboard: داده‌ها، رویدادها و ساختِ صفحه.
 class _DashboardState extends State<Dashboard> {
   DashboardPage _selectedPage = DashboardPage.newProgram;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -82,6 +92,7 @@ class _DashboardState extends State<Dashboard> {
 
   bool _isDialogShown = false;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -90,6 +101,7 @@ class _DashboardState extends State<Dashboard> {
     });
   }
 
+  /// اگر اولین باز است دیالوگِ خوش‌آمدِ ویژه را نشان می‌دهد و «دیده شد» را ثبت می‌کند.
   void _showWelcomeDialog() async {
     if (_isDialogShown) return;
     _isDialogShown = true;
@@ -121,6 +133,7 @@ class _DashboardState extends State<Dashboard> {
     }
   }
 
+  /// صفحهٔ هر بخش را (یک بار، با کش) می‌سازد.
   Widget _pageFor(DashboardPage page) {
     return _pageCache.putIfAbsent(page, () {
       switch (page) {
@@ -142,6 +155,7 @@ class _DashboardState extends State<Dashboard> {
     });
   }
 
+  /// همهٔ صفحه‌های ساخته‌شده را در Stack/Offstage می‌چیند تا حالتشان حفظ شود.
   Widget _buildContent() {
     return RepaintBoundary(
       child: Stack(
@@ -159,6 +173,7 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
+  /// بخشِ فعال را عوض می‌کند.
   void _selectPage(DashboardPage page) {
     if (_selectedPage == page) return;
     setState(() {
@@ -167,6 +182,7 @@ class _DashboardState extends State<Dashboard> {
     });
   }
 
+  /// چیدمانِ واکنش‌گرا: نوارِ کناری (دسکتاپ)، کشو (تبلت)، منوی پایین (موبایل) و محتوا.
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -236,11 +252,13 @@ class _DashboardState extends State<Dashboard> {
 // TABLET MENU BUTTON
 // ============================================================
 
+/// دکمهٔ باز کردنِ منوی کشو در تبلت.
 class _TabletMenuButton extends StatelessWidget {
   const _TabletMenuButton({required this.onTap});
 
   final VoidCallback onTap;
 
+  /// دایرهٔ کلیک‌پذیر با آیکنِ منو.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -264,16 +282,20 @@ class _TabletMenuButton extends StatelessWidget {
 // PLACEHOLDER PAGE
 // ============================================================
 
+/// صفحهٔ «به‌زودی» برای بخش‌های هنوز ساخته‌نشده.
 class _PlaceholderPage extends StatefulWidget {
   const _PlaceholderPage({required this.title});
 
   final String title;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_PlaceholderPage> createState() => _PlaceholderPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _PlaceholderPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _PlaceholderPageState extends State<_PlaceholderPage> {
+  /// عنوان و پیامِ «به‌زودی».
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -295,21 +317,25 @@ class _PlaceholderPageState extends State<_PlaceholderPage> {
 // PREMIUM WELCOME DIALOG
 // ============================================================
 
+/// دیالوگِ خوش‌آمدگوییِ ویژه با راهنمای قابلیت‌ها و هشدارها.
 class PremiumWelcomeDialog extends StatefulWidget {
   const PremiumWelcomeDialog({super.key, required this.onConfirm});
 
   final VoidCallback onConfirm;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<PremiumWelcomeDialog> createState() => _PremiumWelcomeDialogState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ PremiumWelcomeDialog: داده‌ها، رویدادها و ساختِ صفحه.
 class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -333,12 +359,14 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     _animationController.forward();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
   }
 
+  /// دیالوگِ متحرک با بخش‌های راهنما و دکمهٔ تأیید.
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.sizeOf(context).width < 600;
@@ -606,6 +634,7 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     );
   }
 
+  /// عنوانِ یک بخشِ دیالوگ.
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
@@ -619,6 +648,7 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     );
   }
 
+  /// کادرِ اطلاعاتی (آیکن، عنوان، توضیح).
   Widget _buildInfoBox({
     required IconData icon,
     required String title,
@@ -674,6 +704,7 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     );
   }
 
+  /// کادرِ هشدار (آیکن، عنوان، توضیح).
   Widget _buildWarningBox({
     required IconData icon,
     required String title,
@@ -737,6 +768,7 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
 // SHOW DIALOG FUNCTION
 // ============================================================
 
+/// دیالوگِ خوش‌آمد را نشان می‌دهد و با تأیید onConfirm را صدا می‌زند.
 Future<void> showPremiumWelcomeDialog({
   required BuildContext context,
   required VoidCallback onConfirm,

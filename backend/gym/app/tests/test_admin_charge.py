@@ -10,6 +10,7 @@ from app.models import CustomUser, GymBrand, TokenPurchase, LedgerEntry
 
 
 def _request(user):
+    """درخواستِ ساختگیِ ادمین (با نشست و پیام‌ها) برای صدا زدنِ اکشن‌های ادمین در آزمون."""
     req = RequestFactory().post('/admin/')
     req.user = user
     req.session = {}
@@ -18,7 +19,9 @@ def _request(user):
 
 
 class AdminChargeTests(TestCase):
+    """آزمونِ شارژِ توکن از اکشنِ ادمین: اجرای دوباره دوبار شارژ نمی‌کند."""
     def setUp(self):
+        """داده/وضعیتِ آغازینِ هر آزمون را می‌سازد."""
         self.admin_user = CustomUser.objects.create_superuser(
             phone_number='09120000000', password='AdminPass123')
         self.owner = CustomUser.objects.create_user(
@@ -46,6 +49,7 @@ class AdminChargeTests(TestCase):
             reference=f'purchase#{self.purchase.id}').exists())
 
     def test_second_save_does_not_double_charge(self):
+        """ذخیره/تأییدِ دوبارهٔ یک خریدِ پرداخت‌شده توکن را دوباره نمی‌دهد."""
         self.purchase.status = 'paid'
         self.site.save_model(_request(self.admin_user), self.purchase, None, True)
         self.site.save_model(_request(self.admin_user), self.purchase, None, True)
@@ -66,6 +70,7 @@ class AdminChargeTests(TestCase):
         self.assertEqual(self.brand.token_balance, 500)
 
     def test_user_without_brand_gets_tokens_on_own_account(self):
+        """کاربرِ بدونِ برندِ باشگاه توکن را روی حسابِ خودش می‌گیرد."""
         solo = CustomUser.objects.create_user(
             phone_number='09122222222', password='SoloPass123', account_type='personal')
         purchase = TokenPurchase.objects.create(

@@ -16,18 +16,22 @@ from app.models import CustomUser, ExerciseLibrary, PlatformSettings
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 def strip_prefix(path):
+    """پیشوندِ FORCE_SCRIPT_NAME را از مسیر برمی‌دارد."""
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 class AppBridgeTests(APITestCase):
+    """آزمونِ پلِ اپ ⇄ پنلِ وب (SSO با توکن، حالتِ داخلِ اپ، قابلیت‌ها، خروج)."""
     def setUp(self):
+        """کاربر و توکن می‌سازد."""
         self.user = CustomUser.objects.create_user(phone_number='09120000040', password='x')
         self.token = Token.objects.create(user=self.user)
         PlatformSettings.objects.all().delete()
@@ -37,6 +41,7 @@ class AppBridgeTests(APITestCase):
         )
 
     def _sso(self, token=None, next_path=None):
+        """درخواستِ POST ِ panel-sso با توکن (و next اختیاری)."""
         body = {'token': token or self.token.key}
         if next_path:
             body['next'] = next_path
@@ -45,6 +50,7 @@ class AppBridgeTests(APITestCase):
 
     # ───────────────────────────── ورودِ یک‌باره ─────────────────────────────
     def test_sso_logs_in_without_a_form(self):
+        """SSO بدونِ فرمِ ورود نشستِ وب می‌سازد."""
         res = self._sso()
         self.assertEqual(res.status_code, 200, res.content)
         data = res.json()
@@ -58,16 +64,19 @@ class AppBridgeTests(APITestCase):
         self.assertNotContains(page, 'name="password"')
 
     def test_sso_honours_next_from_json_body(self):
+        """مسیرِ next از بدنهٔ JSON رعایت می‌شود."""
         res = self._sso(next_path=url('panel-scan'))
         self.assertEqual(strip_prefix(res.json()['next']), url('panel-scan'))
 
     def test_sso_get_redirects(self):
+        """SSO با GET به next هدایت می‌کند."""
         res = self.client.get(url('panel-sso'),
                               {'token': self.token.key, 'next': url('panel-me')})
         self.assertEqual(res.status_code, 302)
         self.assertEqual(strip_prefix(res['Location']), url('panel-me'))
 
     def test_sso_rejects_bad_token(self):
+        """توکنِ بد ۴۰۱ می‌دهد."""
         res = self._sso(token='0' * 40)
         self.assertEqual(res.status_code, 401)
         self.assertNotIn('_auth_user_id', self.client.session)
@@ -80,6 +89,7 @@ class AppBridgeTests(APITestCase):
 
     # ───────────────────────────── حالتِ اپ ─────────────────────────────
     def test_app_mode_hides_site_chrome(self):
+        """حالتِ داخلِ اپ، سربرگ/پاورقیِ سایت را پنهان می‌کند."""
         self._sso()
         for name, args in [('panel-home', ()), ('panel-scan', ()),
                            ('exercise-detail', ('9200',)), ('form-check-page', ('9200',))]:
@@ -110,6 +120,7 @@ class AppBridgeTests(APITestCase):
 
     # ───────────────────────── فهرستِ قابلیت‌ها ─────────────────────────
     def test_features_follow_admin_switch(self):
+        """قابلیت‌ها (my-features) از کلیدهای ادمین پیروی می‌کنند."""
         self.client.force_authenticate(user=self.user)
         res = self.client.get(url('my-features'))
         self.assertEqual(res.status_code, 200, res.data)
@@ -127,10 +138,12 @@ class AppBridgeTests(APITestCase):
                          'خاموشی در ادمین باید در فهرستِ قابلیت‌ها هم دیده شود')
 
     def test_features_need_auth(self):
+        """my-features بدونِ ورود ۴۰۱ می‌دهد."""
         self.assertEqual(self.client.get(url('my-features')).status_code, 401)
 
     # ───────────────────── گره‌خوردنِ نشست به توکنِ اپ ─────────────────────
     def test_app_logout_closes_web_session(self):
+        """خروج از اپ نشستِ وب را هم می‌بندد."""
         self._sso()
         self.assertEqual(self.client.get(url('panel-home')).status_code, 200)
         # کاربر در اپ «خروج» می‌زند ⇒ توکن پاک می‌شود

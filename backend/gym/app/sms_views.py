@@ -1,3 +1,5 @@
+"""API ِ کدِ ثبت‌نام با پیامک: ارسالِ کد (SendRegisterCodeView) و دیدنِ کد در حالتِ تست (PeekRegisterCodeView، فقط وقتی SMS_RETURN_CODE_IN_RESPONSE روشن است)."""
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -47,6 +49,7 @@ class SendRegisterCodeView(APIView):
         description='ارسال کد تایید ۴ رقمی برای ثبت‌نام.'
     )
     def post(self, request):
+        """شمارهٔ موبایل را می‌گیرد، اگر قبلاً ثبت‌نام نکرده کد می‌سازد و در صفِ پیامک می‌گذارد؛ در حالتِ تست کد را هم برمی‌گرداند."""
         serializer = SendRegisterCodeSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -86,6 +89,7 @@ class PeekRegisterCodeView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
+        """(فقط حالتِ تست) کدِ جاریِ شماره را بدونِ مصرف نشان می‌دهد؛ در تولید ۴۰۴/خطا."""
         if not _return_code_enabled():
             return Response(
                 {'error': 'این endpoint فقط در حالت تست فعال است.'},

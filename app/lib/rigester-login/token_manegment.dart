@@ -1,3 +1,5 @@
+// هستهٔ ارتباط با API: AuthTokenService (توکنِ ورود)، ApiService (GET/POST/PUT/PATCH/DELETE و آپلود)، ApiResponse و LoggerService. همهٔ صفحه‌ها برای تماس با سرور از اینجا استفاده می‌کنند.
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +12,7 @@ import '../core/session/session_store.dart';
 // 1️⃣ سرویس لاگینگ - بدون تغییر (برای وب هم کار می‌کند)
 // ============================================================================
 
+/// لاگِ ساختاریافتهٔ رویدادهای API، احراز هویت و پروفایل (فقط در حالتِ debug).
 class LoggerService {
   static const String _tag = '🔵 CLASSIC_CAFE';
   static const String _apiTag = '📡 API';
@@ -17,6 +20,7 @@ class LoggerService {
   static const String _profileTag = '👤 PROFILE';
   static const String _errorTag = '🔴 ERROR';
 
+  /// درخواستِ HTTP (متد، آدرس، هدر، بدنه) را لاگ می‌کند.
   static void logApiRequest({
     required String method,
     required String url,
@@ -40,6 +44,7 @@ class LoggerService {
     }
   }
 
+  /// پاسخِ HTTP (وضعیت، مدت، بدنه) را لاگ می‌کند.
   static void logApiResponse({
     required String method,
     required String url,
@@ -58,6 +63,7 @@ class LoggerService {
     }
   }
 
+  /// خطای درخواست را لاگ می‌کند.
   static void logApiError({
     required String method,
     required String url,
@@ -69,6 +75,7 @@ class LoggerService {
     debugPrint('  Message: $error');
   }
 
+  /// رویدادِ احراز هویت (ورود/خروج…) را لاگ می‌کند.
   static void logAuth({
     required String action,
     required String message,
@@ -80,6 +87,7 @@ class LoggerService {
     debugPrint('  $emoji [$action] $message');
   }
 
+  /// عملیاتِ توکن را (با پیش‌نمایشِ کوتاه) لاگ می‌کند.
   static void logTokenOperation({
     required String operation,
     String? tokenPreview,
@@ -94,12 +102,14 @@ class LoggerService {
     }
   }
 
+  /// رویدادِ پروفایل را لاگ می‌کند.
   static void logProfile({required String action, required String message}) {
     if (!kDebugMode) return;
     debugPrint('$_tag | $_profileTag');
     debugPrint('  👤 [$action] $message');
   }
 
+  /// رویدادِ دلخواه را لاگ می‌کند.
   static void logEvent({required String title, required String message}) {
     if (!kDebugMode) return;
     debugPrint('$_tag | ℹ️  [$title] $message');
@@ -205,6 +215,7 @@ class AuthTokenService {
 // 3️⃣ سرویس API
 // ============================================================================
 
+/// پاسخِ نرمال‌شدهٔ API (کدِ وضعیت، بدنه، خطا).
 class ApiResponse {
   final int statusCode;
   final bool success;
@@ -218,11 +229,13 @@ class ApiResponse {
     this.error,
   });
 
+  /// خلاصهٔ پاسخ برای لاگ.
   @override
   String toString() =>
       'ApiResponse(status: $statusCode, success: $success, error: $error)';
 }
 
+/// کلاینتِ HTTP مرکزی (GET/POST/PUT/PATCH/DELETE، آپلود/دانلود فایل) با هدرِ Authorization، مهلتِ ۱۵ ثانیه، لاگ و استخراجِ خطا.
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   final AuthTokenService _authService = AuthTokenService();
@@ -286,6 +299,7 @@ class ApiService {
     }
   }
 
+  /// درخواستِ GET با/بدونِ احراز؛ زمان‌سنجی و لاگ.
   Future<ApiResponse> get({
     required String endpoint,
     bool requiresAuth = true,
@@ -335,6 +349,7 @@ class ApiService {
     }
   }
 
+  /// درخواستِ POST با بدنهٔ JSON.
   Future<ApiResponse> post({
     required String endpoint,
     Map<String, dynamic>? body,
@@ -394,6 +409,7 @@ class ApiService {
     }
   }
 
+  /// درخواستِ PUT با بدنهٔ JSON.
   Future<ApiResponse> put({
     required String endpoint,
     required Map<String, dynamic> body,
@@ -445,6 +461,7 @@ class ApiService {
     }
   }
 
+  /// درخواستِ PATCH با بدنهٔ JSON.
   Future<ApiResponse> patch({
     required String endpoint,
     required Map<String, dynamic> body,
@@ -496,6 +513,7 @@ class ApiService {
     }
   }
 
+  /// درخواستِ DELETE.
   Future<ApiResponse> delete({
     required String endpoint,
     bool requiresAuth = true,
@@ -624,6 +642,7 @@ class ApiService {
     }
   }
 
+  /// هدرهای JSON و (در صورتِ نیاز) توکنِ ورود.
   Future<Map<String, String>> _getHeaders(bool requiresAuth) async {
     if (requiresAuth) {
       return await _authService.getAuthHeaders();
@@ -632,6 +651,7 @@ class ApiService {
     return {'Content-Type': 'application/json; charset=UTF-8'};
   }
 
+  /// نوعِ رسانهٔ فایل را از پسوندِ نام می‌سازد (jpg، png، pdf…).
   static http.MediaType _mediaTypeForFileName(String fileName) {
     final extension = fileName.contains('.')
         ? fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase()
@@ -692,6 +712,7 @@ class ApiService {
     return 'خطای ناشناخته';
   }
 
+  /// پاسخِ خامِ http را به ApiResponse تبدیل و پیامِ خطای سرور را استخراج می‌کند.
   ApiResponse _handleResponse(http.Response response) {
     try {
       if (response.statusCode == 204) {

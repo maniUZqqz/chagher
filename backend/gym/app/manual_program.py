@@ -57,6 +57,7 @@ def _num(v):
 
 
 def _int_or_none(v):
+    """مقدار را به int می‌رساند (ارقامِ فارسی هم)؛ ناممکن ⇒ None."""
     try:
         s = str(v).strip().translate(_FA_TO_EN)
         return int(float(s)) if s else None
@@ -147,6 +148,7 @@ def group_session_items(exercises):
 
 
 def _superset_line(item):
+    """متنِ یک سوپرست «حرکتِ ۱ × حرکتِ ۲ — ۳ دور، استراحت …»."""
     names = ' × '.join(norm_name(m.get('name')) for m in item['members'])
     detail = superset_detail(item['members'], item.get('rounds'))
     rest = next((_num(m.get('rest')) for m in reversed(item['members']) if _num(m.get('rest'))), '')
@@ -215,6 +217,7 @@ def totals_text(totals):
 
 
 def _item_lines(items):
+    """آیتم‌های «عنوان/توضیح» (مکمل، دارو…) را به متنِ چندخطی درمی‌آورد."""
     out = []
     for item in items or []:
         title = norm_name(item.get('title'))
@@ -227,6 +230,7 @@ def _item_lines(items):
 
 
 def meal_days_with_content(plan):
+    """روزهای غذایی‌ای که حداقل یک وعدهٔ دارای محتوا دارند."""
     return [d for d in plan.get('meal_days') or []
             if any((m.get('title') or m.get('content')) for m in d.get('meals') or [])]
 
@@ -296,6 +300,7 @@ def render_meal_text(plan):
 
 
 def plan_has_meal(plan):
+    """آیا برنامه بخشِ غذاییِ غیرخالی دارد؟"""
     return bool(render_meal_text(plan))
 
 
@@ -311,6 +316,7 @@ def settings_snapshot():
 
 
 def free_scope():
+    """دامنهٔ رایگانِ برنامه‌سازِ دستی را از تنظیماتِ پلتفرم می‌خواند (اولی رایگان…)."""
     from .models import PlatformSettings
     return PlatformSettings.get_solo().manual_free_scope
 
@@ -367,6 +373,7 @@ def quota_state(coach, gym_client=None, name=None):
 # ---------------------------------------------------------------------------
 
 def _clean_exercise(ex, i, j, library_names, strict_library=True):
+    """یک حرکتِ جلسه را اعتبارسنجی/تمیز می‌کند (شناسهٔ کتابخانه، ست/تکرار/استراحت)؛ نامعتبر ⇒ ValueError فارسی با شمارهٔ جلسه/حرکت."""
     if not isinstance(ex, dict):
         raise ValueError('حرکتِ %d از جلسهٔ %d درست نیست.' % (j, i))
     ext = (str(ex.get('exercise_id') or '')).strip() or None
@@ -469,6 +476,7 @@ def clean_sessions(days_in, library_names=None, strict=True):
 
 
 def clean_items(raw, limit=40):
+    """فهرستِ آیتم‌های «عنوان/محتوا» را (رشته یا لیست، تا limit مورد) تمیز می‌کند."""
     out = []
     if isinstance(raw, str):
         raw = [{'title': '', 'content': raw}] if raw.strip() else []
@@ -502,6 +510,7 @@ def clean_meal_days(raw):
 
 
 def clean_validity(value):
+    """مدتِ اعتبارِ برنامه (روز) را می‌خواند: خالی ⇒ None؛ خارج از ۱..MAX_VALIDITY_DAYS ⇒ ValueError."""
     if value in (None, ''):
         return None
     n = _int_or_none(value)

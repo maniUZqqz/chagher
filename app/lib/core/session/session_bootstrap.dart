@@ -1,3 +1,5 @@
+// اولین صفحهٔ اپ: نشستِ ذخیره‌شده را بررسی می‌کند و کاربر را به داشبوردِ مربی، پنلِ ورزشکار یا صفحهٔ انتخابِ ورود می‌فرستد. فراخوان: main.dart.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -19,14 +21,17 @@ import 'session_store.dart';
 class SessionBootstrap extends StatefulWidget {
   const SessionBootstrap({super.key});
 
+  /// حالتِ ویجتِ شروع را می‌سازد.
   @override
   State<SessionBootstrap> createState() => _SessionBootstrapState();
 }
 
+/// بررسیِ نشستِ ذخیره‌شده هنگامِ شروع و هدایت به صفحهٔ درست.
 class _SessionBootstrapState extends State<SessionBootstrap> {
   late final Future<AppSessionKind> _decision =
       SessionResolver.resolveKindOrStored();
 
+  /// تا آماده شدنِ نتیجه اسپلش، سپس داشبورد/پنلِ ورزشکار/صفحهٔ ورود را نشان می‌دهد.
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<AppSessionKind>(
@@ -50,6 +55,7 @@ class _SessionBootstrapState extends State<SessionBootstrap> {
 class _BootSplash extends StatelessWidget {
   const _BootSplash();
 
+  /// صفحهٔ انتظار با چرخندهٔ بارگذاری.
   @override
   Widget build(BuildContext context) {
     return Scaffold(

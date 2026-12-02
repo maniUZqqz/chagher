@@ -16,12 +16,14 @@ from app.models import (CustomUser, Equipment, EquipmentCatalog,
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 def an_image(name='x.jpg'):
+    """تصویرِ JPEG کوچکِ ساختگی."""
     from PIL import Image
     buf = io.BytesIO()
     Image.new('RGB', (20, 20), (10, 120, 130)).save(buf, 'JPEG')
@@ -29,7 +31,9 @@ def an_image(name='x.jpg'):
 
 
 class UnifiedEquipmentTests(APITestCase):
+    """آزمونِ کاتالوگِ یکپارچهٔ دستگاه‌ها."""
     def setUp(self):
+        """کاتالوگ و کاربر."""
         self.coach = CustomUser.objects.create_user(phone_number='09120000060', password='x')
         self.client.force_authenticate(user=self.coach)
         PlatformSettings.objects.all().delete()
@@ -53,6 +57,7 @@ class UnifiedEquipmentTests(APITestCase):
         self.assertTrue(eq.display_image_url(), 'عکسِ مرجع باید دیده شود')
 
     def test_alias_matches_too(self):
+        """نامِ هم‌معنی هم تطبیق می‌دهد."""
         self.client.post(url('equipment-list'), {'name': 'باترفلای'}, format='json')
         self.assertEqual(Equipment.objects.get().catalog_id, self.catalog.id)
 
@@ -68,6 +73,7 @@ class UnifiedEquipmentTests(APITestCase):
         self.assertIn('بازبینی', row.notes or '')
 
     def test_api_returns_image_and_catalog(self):
+        """API تصویر و کاتالوگ را برمی‌گرداند."""
         self.client.post(url('equipment-list'), {'name': 'پک دک'}, format='json')
         res = self.client.get(url('equipment-list'))
         row = (res.data if isinstance(res.data, list) else res.data['results'])[0]
@@ -85,7 +91,9 @@ class UnifiedEquipmentTests(APITestCase):
 
 
 class CoachExerciseTests(APITestCase):
+    """آزمونِ حرکت‌های ساختهٔ مربی."""
     def setUp(self):
+        """مربی را وارد می‌کند."""
         self.coach = CustomUser.objects.create_user(phone_number='09120000061', password='x')
         self.other = CustomUser.objects.create_user(phone_number='09120000062', password='x')
         self.client.force_authenticate(user=self.coach)
@@ -95,6 +103,7 @@ class CoachExerciseTests(APITestCase):
         )
 
     def test_coach_can_add_exercise(self):
+        """مربی حرکتِ تازه اضافه می‌کند."""
         res = self.client.post(url('my-exercises'), {
             'name_fa': 'حرکتِ خاصِ من',
             'equipment_fa': 'هالتر',
@@ -107,6 +116,7 @@ class CoachExerciseTests(APITestCase):
         self.assertTrue(ex.external_id.startswith('u%s-' % self.coach.pk))
 
     def test_own_exercise_is_searchable_by_owner_only(self):
+        """حرکتِ شخصی فقط برای صاحبش جست‌وجو‌پذیر است."""
         self.client.post(url('my-exercises'), {'name_fa': 'حرکتِ خاصِ من'}, format='json')
         res = self.client.get(url('exlib-list'), {'search': 'خاصِ من'})
         self.assertEqual(res.data['count'], 1)
@@ -116,10 +126,12 @@ class CoachExerciseTests(APITestCase):
         self.assertEqual(res.data['count'], 0, 'حرکتِ یک مربی نباید در کتابخانهٔ دیگری بیاید')
 
     def test_global_library_still_visible(self):
+        """کتابخانهٔ سراسری هنوز دیده می‌شود."""
         res = self.client.get(url('exlib-list'), {'search': 'پرس سینه'})
         self.assertEqual(res.data['count'], 1)
 
     def test_duplicate_name_warns_but_allows(self):
+        """نامِ تکراری هشدار می‌دهد ولی مجاز است."""
         res = self.client.post(url('my-exercises'),
                                {'name_fa': 'پرس سینه با هالتر'}, format='json')
         self.assertEqual(res.status_code, 201, res.data)
@@ -127,6 +139,7 @@ class CoachExerciseTests(APITestCase):
         self.assertIn('سراسری', res.data['message'])
 
     def test_edit_and_delete_own_only(self):
+        """فقط ویرایش/حذفِ حرکتِ خود."""
         created = self.client.post(url('my-exercises'), {'name_fa': 'حرکتِ من'}, format='json')
         ext = created.data['exercise']['external_id']
         res = self.client.patch(url('my-exercise-detail', ext),
@@ -145,6 +158,7 @@ class CoachExerciseTests(APITestCase):
         self.assertFalse(ExerciseLibrary.objects.filter(external_id=ext).exists())
 
     def test_other_coach_cannot_touch_mine(self):
+        """مربیِ دیگر به حرکتِ من دست نمی‌زند."""
         created = self.client.post(url('my-exercises'), {'name_fa': 'حرکتِ من'}, format='json')
         ext = created.data['exercise']['external_id']
         self.client.force_authenticate(user=self.other)

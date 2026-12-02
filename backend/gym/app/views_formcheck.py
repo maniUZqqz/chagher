@@ -57,6 +57,7 @@ class FormCheckInfoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, external_id):
+        """اطلاعاتِ «بررسیِ فرمِ حرکت»: هزینه، موجودی و اینکه کاربر می‌تواند شروع کند."""
         settings_obj = _settings_or_none()
         if settings_obj is None:
             return Response({'detail': 'یافت نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -86,6 +87,7 @@ class FormCheckStartView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, external_id):
+        """دورِ بررسیِ فرم را شروع می‌کند (ساختِ نشست، کسرِ توکن در دفتر)."""
         settings_obj = _settings_or_none()
         if settings_obj is None:
             return Response({'detail': 'یافت نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -135,6 +137,7 @@ class FormCheckFrameView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request, session_id):
+        """یک فریمِ عکس را برای نقدِ فرمِ حرکت به مدلِ بینایی می‌فرستد و نتیجه را ذخیره می‌کند."""
         settings_obj = _settings_or_none()
         if settings_obj is None:
             return Response({'detail': 'یافت نشد.'}, status=status.HTTP_404_NOT_FOUND)
@@ -203,6 +206,7 @@ class FormCheckFrameView(APIView):
 
 
 def _summary(session):
+    """خلاصهٔ یک دور (تعدادِ فریم، درست/غلط، نمره) به dict."""
     total = session.frames_checked or 1
     return {
         'session_id': session.pk,
@@ -220,6 +224,7 @@ class FormCheckFinishView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, session_id):
+        """دورِ بررسی را می‌بندد و خلاصه می‌دهد؛ مصرفِ توکن را در دفتر ثبت می‌کند."""
         session = FormCheckSession.objects.filter(pk=session_id, user=request.user).first()
         if session is None:
             return Response({'detail': 'دورِ بررسی پیدا نشد.'}, status=status.HTTP_404_NOT_FOUND)

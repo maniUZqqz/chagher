@@ -7,10 +7,12 @@ _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
 
 
 def fa_digits(value):
+    """ارقامِ لاتینِ متن/عدد را به رقمِ فارسی تبدیل می‌کند."""
     return str(value).translate(_FA)
 
 
 def format_ym(year, month=None):
+    """«ماه‌نامِ فارسی + سال» (یا فقط سال) برای نمایشِ دورهٔ سابقه؛ سالِ خالی ⇒ ''."""
     if not year:
         return ''
     if month and 1 <= month <= 12:
@@ -19,6 +21,7 @@ def format_ym(year, month=None):
 
 
 def format_range(sy, sm, ey, em, is_current, current_label='تا کنون'):
+    """بازهٔ «شروع — پایان» (یا «تا کنون» اگر جاری است) برای سابقهٔ کاری/نمونه‌کار."""
     start = format_ym(sy, sm)
     end = current_label if is_current else format_ym(ey, em)
     if start and end and start != end:

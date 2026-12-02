@@ -1,3 +1,5 @@
+// صفحهٔ میزبانِ ابزارهای مربی: بخش‌های داشبورد، حرکات، برنامه‌ساز، تمپلیت و ورزشکاران را زنده نگه می‌دارد. فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 
 import '../models/athlete_model.dart';
@@ -8,15 +10,19 @@ import 'exercise_library_page.dart';
 import 'manual_program_editor_page.dart';
 import 'templates_page.dart';
 
+/// بخش‌های ابزارهای مربی: داشبورد، حرکات، برنامه‌ساز، تمپلیت، ورزشکاران.
 enum _CoachToolsSection { dashboard, library, editor, templates, athletes }
 
+/// صفحهٔ میزبانِ ابزارهای مربی: بخش‌ها را با Offstage زنده نگه می‌دارد و بینشان جابه‌جا می‌شود.
 class CoachToolsPage extends StatefulWidget {
   const CoachToolsPage({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<CoachToolsPage> createState() => _CoachToolsPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ CoachToolsPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _CoachToolsPageState extends State<CoachToolsPage> {
   final GlobalKey<ManualProgramEditorPageState> _editorKey =
       GlobalKey<ManualProgramEditorPageState>();
@@ -24,6 +30,7 @@ class _CoachToolsPageState extends State<CoachToolsPage> {
   final Set<_CoachToolsSection> _visited = {_CoachToolsSection.dashboard};
   _CoachToolsSection _section = _CoachToolsSection.dashboard;
 
+  /// بخشِ فعال را عوض می‌کند.
   void _navigate(_CoachToolsSection section) {
     if (_section == section) return;
     setState(() {
@@ -32,6 +39,7 @@ class _CoachToolsPageState extends State<CoachToolsPage> {
     });
   }
 
+  /// حرکتِ انتخابی را به برنامهٔ تازه می‌برد و به برنامه‌ساز می‌رود.
   void _openExerciseInNewProgram(CoachExercise exercise) {
     _navigate(_CoachToolsSection.editor);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -39,6 +47,7 @@ class _CoachToolsPageState extends State<CoachToolsPage> {
     });
   }
 
+  /// صفحهٔ هر بخش را (یک بار، با کش) می‌سازد.
   Widget _pageFor(_CoachToolsSection section) {
     return _pageCache.putIfAbsent(section, () {
       switch (section) {
@@ -73,6 +82,7 @@ class _CoachToolsPageState extends State<CoachToolsPage> {
     });
   }
 
+  /// برنامهٔ تازه برای یک ورزشکارِ مشخص را در برنامه‌ساز شروع می‌کند.
   void _createProgramForAthlete(CoachAthlete athlete) {
     _navigate(_CoachToolsSection.editor);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -80,6 +90,7 @@ class _CoachToolsPageState extends State<CoachToolsPage> {
     });
   }
 
+  /// بخش‌ها را در Stack با Offstage می‌چیند تا حالتشان حفظ شود.
   @override
   Widget build(BuildContext context) {
     return Stack(

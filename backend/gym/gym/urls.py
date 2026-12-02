@@ -1,3 +1,5 @@
+"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt."""
+
 from django.urls import path, include
 from django.contrib import admin
 from django.conf import settings

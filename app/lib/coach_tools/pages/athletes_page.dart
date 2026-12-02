@@ -1,3 +1,5 @@
+// صفحهٔ «پروفایلِ ورزشکارها» (AthletesPage) و پنلِ جزئیات (AthleteDetailPanel). فراخوان: coach_tools_page.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,15 +10,18 @@ import '../data/coach_tools_api.dart';
 import '../models/athlete_model.dart';
 import '../widgets/coach_tools_common.dart';
 
+/// صفحهٔ «پروفایلِ ورزشکارها»: فهرستِ ورزشکارانِ مربی با جست‌وجو، ویرایشِ مشخصات و برنامه‌ها.
 class AthletesPage extends StatefulWidget {
   const AthletesPage({super.key, required this.onBack});
 
   final VoidCallback onBack;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<AthletesPage> createState() => _AthletesPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ AthletesPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _AthletesPageState extends State<AthletesPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -27,12 +32,14 @@ class _AthletesPageState extends State<AthletesPage> {
   bool _loading = true;
   String? _error;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();
@@ -40,6 +47,7 @@ class _AthletesPageState extends State<AthletesPage> {
     super.dispose();
   }
 
+  /// ورزشکاران و برنامه‌هایشان را از سرور می‌خواند و وضعیتِ بارگذاری/خطا را می‌گذارد.
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -57,6 +65,7 @@ class _AthletesPageState extends State<AthletesPage> {
     }
   }
 
+  /// جست‌وجو را با تأخیرِ کوتاه (debounce) اعمال می‌کند.
   void _onSearch(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 180), () {
@@ -64,6 +73,7 @@ class _AthletesPageState extends State<AthletesPage> {
     });
   }
 
+  /// ورزشکارانِ منطبق با عبارتِ جست‌وجو.
   List<AthleteWithPrograms> get _filtered {
     if (_query.isEmpty) return _athletes;
     return _athletes
@@ -73,6 +83,7 @@ class _AthletesPageState extends State<AthletesPage> {
         .toList();
   }
 
+  /// پنلِ جزئیاتِ ورزشکار را در دیالوگ باز می‌کند و نتیجهٔ ویرایش را در فهرست به‌روز می‌کند.
   Future<void> _openAthlete(AthleteWithPrograms item) async {
     final width = MediaQuery.sizeOf(context).width;
     final updated = width >= 700
@@ -109,6 +120,7 @@ class _AthletesPageState extends State<AthletesPage> {
     }
   }
 
+  /// قابِ صفحه با نوارِ جست‌وجو و بدنهٔ فهرست.
   @override
   Widget build(BuildContext context) {
     return CoachPageFrame(
@@ -139,6 +151,7 @@ class _AthletesPageState extends State<AthletesPage> {
     );
   }
 
+  /// حالتِ بارگذاری/خطا/خالی یا شبکهٔ کارتِ ورزشکاران.
   Widget _buildBody() {
     if (_loading && _athletes.isEmpty) {
       return const CoachLoadingState(
@@ -181,6 +194,7 @@ class _AthletesPageState extends State<AthletesPage> {
   }
 }
 
+/// کارتِ یک ورزشکار در فهرست (نام، تعدادِ برنامه، آخرین برنامه).
 class _AthleteCard extends StatelessWidget {
   const _AthleteCard({required this.item, required this.onTap});
 
@@ -216,6 +230,7 @@ class _AthleteCard extends StatelessWidget {
     );
   }
 
+  /// کارتِ کلیک‌پذیر با آواتار و خلاصهٔ وضعیت.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -290,15 +305,18 @@ class _AthleteCard extends StatelessWidget {
   }
 }
 
+/// پنلِ جزئیاتِ ورزشکار: فرمِ مشخصات و فهرستِ برنامه‌هایش (مشاهده/دانلود).
 class AthleteDetailPanel extends StatefulWidget {
   const AthleteDetailPanel({super.key, required this.item});
 
   final AthleteWithPrograms item;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<AthleteDetailPanel> createState() => _AthleteDetailPanelState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ AthleteDetailPanel: داده‌ها، رویدادها و ساختِ صفحه.
 class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -307,6 +325,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
   bool _saving = false;
   final Set<int> _downloading = <int>{};
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -323,6 +342,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     };
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     for (final controller in _controllers.values) {
@@ -331,6 +351,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     super.dispose();
   }
 
+  /// فرم را اعتبارسنجی و مشخصاتِ ورزشکار را روی سرور ذخیره می‌کند.
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false) || _saving) return;
     setState(() => _saving = true);
@@ -370,6 +391,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     }
   }
 
+  /// متنِ کاملِ یک برنامه را در دیالوگ نشان می‌دهد.
   Future<void> _viewProgram(AthleteProgramSummary program) async {
     showDialog<void>(
       context: context,
@@ -402,6 +424,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     );
   }
 
+  /// PDFِ برنامه (ورزشی/غذایی/هر دو) را می‌گیرد و ذخیره می‌کند.
   Future<void> _download(
     AthleteProgramSummary program, {
     required String type,
@@ -436,6 +459,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     }
   }
 
+  /// قابِ پنل: عنوان، فرمِ مشخصات و برنامه‌ها.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -479,6 +503,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     );
   }
 
+  /// فرمِ مشخصاتِ شخصی (نام، سن، قد، وزن، شرایط…) با دکمهٔ ذخیره.
   Widget _buildProfileForm() {
     return CoachSurface(
       child: Form(
@@ -562,6 +587,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     );
   }
 
+  /// یک فیلدِ متنی/عددیِ فرم با اعتبارسنجی.
   Widget _field(
     String key,
     String label, {
@@ -589,6 +615,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     );
   }
 
+  /// فهرستِ برنامه‌های ورزشکار با منوی مشاهده/دانلود و دکمهٔ «ساختِ برنامه».
   Widget _buildPrograms() {
     final programs = widget.item.programs;
     return CoachSurface(
@@ -707,11 +734,13 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
   }
 }
 
+/// نمایشِ متنِ برنامهٔ ورزشی و غذایی.
 class _ProgramTextDetail extends StatelessWidget {
   const _ProgramTextDetail({required this.detail});
 
   final AthleteProgramDetail detail;
 
+  /// بخش‌های ورزشی و غذایی را قابل‌انتخاب نشان می‌دهد.
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(

@@ -84,6 +84,7 @@ class BaseGateway:
     """کلاس پایه برای تمام درگاه‌ها"""
 
     def __init__(self, config):
+        """تنظیماتِ درگاه (merchant_id، api_key، callback_url) را از PaymentGatewayConfig می‌گیرد."""
         self.config = config
         self.merchant_id = config.merchant_id
         self.api_key = config.api_key
@@ -191,6 +192,7 @@ class ZarinpalGateway(BaseGateway):
     """درگاه زرین پال"""
 
     def __init__(self, config):
+        """آدرس‌های API/پرداختِ زرین‌پال را (سندباکس یا واقعی) می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://sandbox.zarinpal.com/pg/v4/payment/' if self.is_sandbox else 'https://api.zarinpal.com/pg/v4/payment/'
         self.payment_url = 'https://sandbox.zarinpal.com/pg/StartPay/' if self.is_sandbox else 'https://www.zarinpal.com/pg/StartPay/'
@@ -285,6 +287,7 @@ class IDPayGateway(BaseGateway):
     """درگاه آیدی پی"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ آیدی‌پی را می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://api.idpay.ir/v1.1/'
 
@@ -394,6 +397,7 @@ class NextPayGateway(BaseGateway):
     """درگاه نکست پی"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ نکست‌پی را می‌گذارد."""
         super().__init__(config)
         self.base_url = 'https://nextpay.org/nx/gateway/'
 
@@ -488,6 +492,7 @@ class ZibalGateway(BaseGateway):
     """درگاه زیبال"""
 
     def __init__(self, config):
+        """آدرسِ پایهٔ API ِ زیبال را می‌گذارد (هنوز کاملاً پیاده نشده)."""
         super().__init__(config)
         self.base_url = 'https://gateway.zibal.ir/v1/'
 
@@ -511,6 +516,7 @@ class MellatGateway(BaseGateway):
     """درگاه بانک ملت"""
 
     def __init__(self, config):
+        """درگاهِ ملت (هنوز پیاده‌سازی نشده؛ فقط پایه را مقداردهی می‌کند)."""
         super().__init__(config)
         # پیاده‌سازی SOAP برای ملت نیاز به کتابخانه zeep دارد
 
@@ -533,6 +539,7 @@ class SamanGateway(BaseGateway):
     """درگاه بانک سامان"""
 
     def __init__(self, config):
+        """درگاهِ سامان (هنوز پیاده‌سازی نشده؛ فقط پایه را مقداردهی می‌کند)."""
         super().__init__(config)
 
     def create_payment(self, amount, description, metadata=None):

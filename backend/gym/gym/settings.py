@@ -1,3 +1,7 @@
+"""تنظیماتِ اصلیِ جنگو برای چغر: مسیرها (media/static)، INSTALLED_APPS، middleware، دیتابیسِ SQLite، DRF و Swagger، CORS/CSRF، لاگ، پیامک، کش و آدرسِ عمومی.
+روی سرور این فایل را gym/settings_server.py سوار می‌شود (DJANGO_SETTINGS_MODULE=gym.settings_server)؛ مقدارهای حساس از متغیرِ محیطی خوانده می‌شوند (/etc/cheghar/cheghar.env).
+"""
+
 from pathlib import Path
 import os
 
@@ -24,10 +28,12 @@ STATIC_URL = '/static/'
 
 # ==================== Environment Helpers ====================
 def _env_bool(name, default):
+    """متغیرِ محیطیِ name را به bool تبدیل می‌کند (۱/true/yes/on = True)؛ اگر نبود از default استفاده می‌شود."""
     return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
 def _env_list(name):
+    """متغیرِ محیطیِ name را (جداشده با کاما) به لیستِ رشته‌ها تبدیل می‌کند؛ موردِ خالی حذف می‌شود."""
     return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
 
 

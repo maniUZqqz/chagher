@@ -1,3 +1,5 @@
+"""نمای‌های API ِ تکمیلی: بسته‌های توکن و خرید (درگاه آنلاین، کارت‌به‌کارت، رسید)، کدِ تخفیف، برند و دستورِ مربی، مشتریانِ باشگاه (کد دسترسی، تنظیمِ توکن)، درخواستِ توکن، و محتوای سایت (صفحهٔ اصلی، تماس، تیم، امکانات)."""
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, viewsets, serializers, mixins
@@ -171,6 +173,7 @@ class PurchaseTokenView(APIView):
         """
     )
     def post(self, request):
+        """ثبتِ سفارشِ خریدِ توکن: قیمت و تخفیف را حساب می‌کند و بسته به روش درگاهِ فعال (payment_url) یا کارت‌به‌کارت (شمارهٔ کارت، وضعیتِ awaiting_receipt) را برمی‌گرداند؛ هیچ توکنی تا تأییدِ پرداخت داده نمی‌شود."""
         serializer = PurchaseTokenSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -384,6 +387,7 @@ class PaymentCallbackView(APIView):
         """
     )
     def get(self, request):
+        """بازگشت از درگاه با GET؛ به _handle می‌رود."""
         # درگاه‌هایی مثل زرین‌پال کاربر را با GET (Authority و Status) برمی‌گردانند
         return self._handle(request.query_params)
 
@@ -396,9 +400,11 @@ class PaymentCallbackView(APIView):
         """
     )
     def post(self, request):
+        """بازگشت از درگاه با POST؛ به _handle می‌رود."""
         return self._handle(request.data)
 
     def _handle(self, params):
+        """پرداخت را مستقیماً با خودِ درگاه verify می‌کند (کالبکِ جعلی توکن نمی‌دهد)، idempotent شارژِ توکن را انجام می‌دهد و بسته به Accept صفحهٔ نتیجه یا JSON می‌دهد."""
         authority = str(
             params.get('Authority') or params.get('authority')
             or params.get('trans_id') or params.get('id') or ''
@@ -515,6 +521,7 @@ def mock_payment_page(request):
         raise Http404('سفارشی با این شناسه تراکنش یافت نشد.')
 
     def callback(status_value):
+        """آدرسِ بازگشتِ شبیه‌سازِ درگاه با Authority و Status."""
         return f"{config.callback_url}?{urlencode({'Authority': authority, 'Status': status_value})}"
 
     return render(request, 'app/mock_payment.html', {
@@ -547,6 +554,7 @@ class PaymentMethodsView(APIView):
         description='وضعیت روش‌های پرداخت: کارت‌به‌کارت و درگاه آنلاین.',
     )
     def get(self, request):
+        """روش‌های پرداختِ فعال (درگاه آنلاین/تستی، کارت‌به‌کارت) را به اپ می‌گوید."""
         account = CardPaymentAccount.get_active()
         config = PaymentGatewayConfig.get_active_gateway()
 
@@ -579,6 +587,7 @@ class CardPaymentInfoView(APIView):
                     "enabled=false برمی‌گردد و کلاینت باید گزینه کارت‌به‌کارت را نشان ندهد."
     )
     def get(self, request):
+        """اطلاعاتِ کارتِ فعالِ کارت‌به‌کارت (یا enabled=false)."""
         account = CardPaymentAccount.get_active()
         if not account:
             return Response({'enabled': False, 'card_account': None})
@@ -606,6 +615,7 @@ class UploadPaymentReceiptView(APIView):
         """
     )
     def post(self, request, purchase_id):
+        """رسیدِ کارت‌به‌کارت را (multipart) در private_media ذخیره و وضعیتِ سفارش را «under_review» می‌کند."""
         purchase = TokenPurchase.objects.filter(
             id=purchase_id, user=request.user
         ).first()
@@ -680,6 +690,7 @@ class PaymentReceiptFileView(APIView):
         description="دریافت تصویر رسید یک سفارش — فقط برای صاحب سفارش یا مدیر."
     )
     def get(self, request, purchase_id):
+        """تصویرِ رسید را فقط به صاحبِ سفارش یا staff می‌دهد (از private_media)."""
         purchase = TokenPurchase.objects.filter(id=purchase_id).first()
         if not purchase or not purchase.receipt_image:
             raise Http404('رسیدی برای این سفارش وجود ندارد.')
@@ -719,6 +730,7 @@ class MyPurchasesView(APIView):
         description="سفارش‌های کاربر — برای نمایش وضعیت رسید و تایید در پنل."
     )
     def get(self, request):
+        """خریدهای توکنِ کاربر با وضعیتِ هر کدام."""
         purchases = (
             TokenPurchase.objects
             .filter(user=request.user)
@@ -743,6 +755,7 @@ class ValidateDiscountCodeView(APIView):
         description="بررسی اعتبار کد تخفیف و محاسبه قیمت نهایی"
     )
     def post(self, request):
+        """کدِ تخفیف را می‌سنجد و قیمتِ پس از تخفیف را نشان می‌دهد (بدونِ مصرف)."""
         serializer = ValidateDiscountCodeSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -830,6 +843,7 @@ class CoachInstructionView(APIView):
         description='دریافت دستورالعمل فعلی مربی (اگر ثبت نشده باشد، رشته خالی برمی‌گردد).'
     )
     def get(self, request):
+        """دستورالعملِ ثابتِ مربی برای تولیدِ برنامه‌ها."""
         brand = GymBrand.objects.filter(user=request.user).first()
         return Response({
             'program_instructions': (brand.program_instructions if brand else '') or ''
@@ -847,6 +861,7 @@ class CoachInstructionView(APIView):
         """
     )
     def put(self, request):
+        """دستورالعملِ ثابتِ مربی را ذخیره می‌کند."""
         serializer = CoachInstructionSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -866,6 +881,7 @@ class CoachInstructionView(APIView):
         })
 
     def post(self, request):
+        """هم‌ارزِ put."""
         return self.put(request)
 
 
@@ -887,6 +903,7 @@ class GymClientViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCoach]
 
     def get_queryset(self):
+        """مشتریانِ باشگاهِ کاربر؛ مشتریانِ خودکار تنها با scope=all دیده می‌شوند."""
         qs = GymClient.objects.filter(gym_owner=self.request.user)
         # نسخهٔ ۲: پروفایل‌هایی که سامانه از روی نامِ برنامه ساخته، در فهرستِ
         # «کدهای دسترسی» نمی‌آیند (آن صفحه همان رفتارِ قبلی را دارد)؛ اپ برای
@@ -897,6 +914,7 @@ class GymClientViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        """مشتریِ تازه را با مالکِ باشگاهِ کاربرِ جاری ذخیره می‌کند."""
         serializer.save(gym_owner=self.request.user)
 
     @extend_schema(
@@ -906,6 +924,7 @@ class GymClientViewSet(viewsets.ModelViewSet):
     )
     @action(detail=True, methods=['post'], url_path='adjust-tokens')
     def adjust_tokens(self, request, pk=None):
+        """مربی توکنِ رزروشدهٔ یک مشتری را زیاد/کم می‌کند (از کیفِ مشترکِ باشگاه) و در دفتر ثبت می‌شود."""
         client = self.get_object()
         serializer = AdjustClientTokensSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -1002,6 +1021,7 @@ class ClientAccessView(APIView):
         """
     )
     def post(self, request):
+        """ورودِ مشتری با کدِ دسترسیِ مربی (دائمی/زمان‌دار)؛ حسابِ مشتری را می‌سازد/فعال می‌کند و توکن + زمانِ باقیمانده برمی‌گرداند."""
         serializer = ClientAccessCodeSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -1142,6 +1162,7 @@ class ClientProfileView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     def put(self, request):
+        """هم‌ارزِ patch."""
         return self.patch(request)
 
 
@@ -1169,6 +1190,7 @@ class TokenRequestViewSet(mixins.CreateModelMixin,
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        """درخواست‌های توکنِ مربی (به او) یا مشتری (از او)."""
         # مربی می‌تواند درخواست‌های مشتریان خود را ببیند
         # مشتری می‌تواند درخواست‌های خودش را ببیند
         user = self.request.user
@@ -1177,6 +1199,7 @@ class TokenRequestViewSet(mixins.CreateModelMixin,
         ).distinct()
 
     def perform_create(self, serializer):
+        """مشتری از مربی توکن می‌خواهد (باید به باشگاهی وصل باشد)."""
         # مشتری درخواست می‌دهد
         client = self.request.user.client_profile.first()
         if not client:
@@ -1254,6 +1277,7 @@ class HomePageView(APIView):
         description="دریافت محتوای صفحه اصلی"
     )
     def get(self, request):
+        """محتوای فعالِ صفحهٔ اصلی (HomePage) را برمی‌گرداند."""
         homepage = HomePage.objects.filter(is_active=True).first()
         if not homepage:
             return Response({
@@ -1286,6 +1310,7 @@ class ContactMessageView(APIView):
         description="ارسال پیام تماس با ما"
     )
     def post(self, request):
+        """پیامِ «تماس با ما» را ذخیره می‌کند."""
         serializer = ContactMessageSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save()
@@ -1305,6 +1330,7 @@ class TeamMemberListView(APIView):
         description="دریافت لیست اعضای تیم"
     )
     def get(self, request):
+        """اعضای منتشرشدهٔ تیم."""
         members = TeamMember.objects.filter(is_published=True)
         return Response(TeamMemberSerializer(members, many=True).data)
 
@@ -1319,5 +1345,6 @@ class FeatureListView(APIView):
         description="دریافت لیست امکانات فعال"
     )
     def get(self, request):
+        """امکاناتِ فعالِ معرفی‌شده در سایت."""
         features = Feature.objects.filter(is_active=True)
         return Response(FeatureSerializer(features, many=True).data)

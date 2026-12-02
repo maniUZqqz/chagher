@@ -1,3 +1,7 @@
+"""نمای‌های (ویوهای) اصلیِ API: ثبت‌نام/ورود/خروج/بازیابیِ رمز، پروفایل، تجهیزات و غذاها، پیشنهادِ دستگاه، تولید و ویرایشِ برنامه با AI، خروجیِ PDF، کدِ اشتراکِ برنامه، تاریخچه، و صفحه‌های سایتِ معرفی (خانه، بلاگ، تماس، درباره، امکانات، کتابخانهٔ حرکت‌ها).
+آدرس‌ها در app/urls.py و gym/urls.py ثبت شده‌اند؛ منطقِ تولید در ai_engine و pdf_generator است.
+"""
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status, viewsets
@@ -63,6 +67,7 @@ PROGRAM_TYPE_COSTS = {
 #   «تنظیمات سامانه» می‌آید تا مالک بتواند از ادمین عوضش کند. اگر دیتابیس در
 #   دسترس نبود (مهاجرت، اسکریپت) همان پیش‌فرض برمی‌گردد.
 def live_token_costs():
+    """هزینهٔ زندهٔ توکنِ هر کار را از تنظیماتِ پلتفرم می‌خواند؛ هر خطا ⇒ مقدارِ پیش‌فرضِ کد."""
     try:
         from .models import PlatformSettings
         return PlatformSettings.token_costs()
@@ -71,6 +76,7 @@ def live_token_costs():
 
 
 def live_program_type_costs():
+    """هزینهٔ توکنِ هر نوعِ برنامه (هر دو/فقط ورزشی/فقط غذایی) از تنظیماتِ پلتفرم؛ خطا ⇒ پیش‌فرض."""
     try:
         from .models import PlatformSettings
         return PlatformSettings.program_type_costs()
@@ -128,6 +134,7 @@ class RegisterView(APIView):
         description="ثبت‌نام کاربر جدید با شماره تلفن و رمز عبور. فیلد gym_name اختیاری است."
     )
     def post(self, request):
+        """ثبت‌نامِ مربی با شماره و رمز؛ کیفِ توکن می‌سازد و توکنِ ورود + اطلاعاتِ کاربر را برمی‌گرداند."""
         serializer = RegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
@@ -155,6 +162,7 @@ class PersonalRegisterView(APIView):
         """
     )
     def post(self, request):
+        """ثبت‌نامِ کاربرِ شخصی (B2C) با محیطِ تمرین؛ خروجی مثلِ ثبت‌نامِ مربی."""
         serializer = PersonalRegisterSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
@@ -182,6 +190,7 @@ class LoginView(APIView):
         description="ورود کاربر با شماره تلفن و رمز عبور"
     )
     def post(self, request):
+        """ورودِ هر سه نقش با شمارهٔ تلفن و رمز؛ توکن و account_type برمی‌گرداند؛ تلاشِ ناموفق لاگ می‌شود (rate-limit دارد)."""
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.validated_data['user']
@@ -208,6 +217,7 @@ class LogoutView(APIView):
         description="خروج کاربر و حذف توکن"
     )
     def post(self, request):
+        """توکنِ ورودِ کاربر را حذف می‌کند."""
         request.user.auth_token.delete()
         return Response({'message': 'خروج با موفقیت انجام شد.'})
 
@@ -230,6 +240,7 @@ class PasswordResetRequestView(APIView):
         """
     )
     def post(self, request):
+        """درخواستِ بازیابیِ رمز: کدِ OTP پیامکی می‌سازد و می‌فرستد (rate-limit؛ پاسخِ یکسان برای شمارهٔ ناشناخته)."""
         serializer = PasswordResetRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -275,6 +286,7 @@ class PasswordResetConfirmView(APIView):
         """
     )
     def post(self, request):
+        """تأییدِ کدِ OTP و تعیینِ رمزِ تازه؛ توکن‌های قدیمی را باطل می‌کند."""
         serializer = PasswordResetConfirmSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -331,6 +343,7 @@ class ChangePasswordView(APIView):
         """
     )
     def post(self, request):
+        """تغییرِ رمز با رمزِ فعلی؛ توکنِ قبلی حذف و توکنِ تازه ساخته می‌شود."""
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         if not serializer.is_valid():
             logger.warning(f"Failed password change attempt for user: {request.user.phone_number}")
@@ -361,6 +374,7 @@ class UserProfileView(APIView):
         description="دریافت اطلاعات پروفایل کاربر و موجودی توکن"
     )
     def get(self, request):
+        """پروفایلِ کاربرِ واردشده."""
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
 
@@ -370,6 +384,7 @@ class UserProfileView(APIView):
         description="ویرایش اطلاعات پروفایل کاربر"
     )
     def patch(self, request):
+        """ویرایشِ جزئیِ پروفایل."""
         serializer = UserSerializer(request.user, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
@@ -399,9 +414,11 @@ class EquipmentViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCoachOrPersonal]
 
     def get_queryset(self):
+        """فقط دستگاه‌های خودِ کاربر."""
         return Equipment.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
+        """دستگاهِ تازه را به نامِ کاربرِ جاری ذخیره می‌کند."""
         serializer.save(user=self.request.user)
 
 
@@ -423,6 +440,7 @@ class EquipmentCategoryViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCoach]
 
     def get_queryset(self):
+        """دسته‌های خودِ کاربر + دسته‌های عمومی؛ ویرایش/حذف فقط برای دسته‌های خودش."""
         qs = EquipmentCategory.objects.filter(
             Q(owner=self.request.user) | Q(owner__isnull=True)
         )
@@ -432,6 +450,7 @@ class EquipmentCategoryViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        """دسته را با مالکِ کاربرِ جاری می‌سازد."""
         serializer.save(owner=self.request.user)
 
 
@@ -455,9 +474,11 @@ class MealViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCoach]
 
     def get_queryset(self):
+        """فقط غذاهای خودِ کاربر."""
         return Meal.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
+        """غذای تازه را به نامِ کاربرِ جاری ذخیره می‌کند."""
         serializer.save(user=self.request.user)
 
 
@@ -490,6 +511,7 @@ class EquipmentSuggestionView(APIView):
         """
     )
     def get(self, request):
+        """پیشنهادِ دستگاه/حرکت بر پایهٔ محبوبیت (و محیطِ تمرین) برای کاربر."""
         suggestions = get_suggestions(
             user=request.user,
             training_place=request.query_params.get('training_place'),
@@ -519,6 +541,7 @@ class EquipmentBulkAddView(APIView):
         """
     )
     def post(self, request):
+        """چند دستگاهِ پیشنهادی را یک‌جا به تجهیزاتِ کاربر اضافه می‌کند (تکراری‌ها رد می‌شوند)."""
         names = request.data.get('names')
         if not isinstance(names, list) or not names:
             return Response({'error': 'فهرست names الزامی است.'},
@@ -579,6 +602,7 @@ class GenerateProgramView(APIView):
         """
     )
     def post(self, request):
+        """تولیدِ برنامه با AI: اعتبارسنجی، محاسبهٔ هزینه (یا سهمیهٔ رایگان)، کسرِ توکن، فراخوانیِ generate_program، ذخیرهٔ ClientProgram و دفترِ مصرف؛ در شکست توکن برمی‌گردد."""
         serializer = GenerateProgramSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -816,6 +840,7 @@ class EditProgramView(APIView):
         """
     )
     def post(self, request, program_id):
+        """ویرایشِ برنامهٔ موجود با بازخوردِ کاربر (edit_program_with_feedback) با کسرِ توکنِ ویرایش و بازگشتِ آن در خطا."""
         try:
             client = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:
@@ -976,6 +1001,7 @@ class GeneratePDFView(APIView):
         description="تولید فایل PDF از برنامه موجود و دانلود آن (بدون ذخیره در دیتابیس)"
     )
     def get(self, request, program_id):
+        """PDFِ کاملِ برنامه (ورزشی + غذایی) را می‌سازد و دانلود می‌دهد."""
         try:
             client = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:
@@ -1017,6 +1043,7 @@ class ProgramDetailView(APIView):
         description="دریافت متن کامل برنامه ورزشی و غذایی"
     )
     def get(self, request, program_id):
+        """جزئیاتِ یک برنامه (متن‌ها، تاریخچهٔ حرکت‌ها)."""
         try:
             client = _accessible_programs_queryset(request.user).get(id=program_id)
             return Response(ClientProgramSerializer(client).data)  # ✅ خودکار شامل exercise_history میشه
@@ -1054,6 +1081,7 @@ class ProgramShareCodeView(APIView):
         description='ساخت کد یکبارمصرف دانلود برای یک برنامه.'
     )
     def post(self, request, program_id):
+        """برای برنامه کدِ اشتراک (دائمی/زمان‌دار) می‌سازد تا ورزشکارِ دیگری آن را دریافت کند."""
         try:
             program = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:
@@ -1115,6 +1143,7 @@ class ProgramShareCodeView(APIView):
         description='کدهای ساخته‌شده برای این برنامه.'
     )
     def get(self, request, program_id):
+        """کدهای اشتراکِ ساخته‌شدهٔ این برنامه."""
         try:
             program = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:
@@ -1144,6 +1173,7 @@ class RedeemProgramCodeView(APIView):
         """
     )
     def post(self, request):
+        """کدِ اشتراک را مصرف می‌کند و برنامه را به حسابِ کاربر (کپی/دسترسی) می‌آورد."""
         serializer = RedeemProgramCodeSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -1241,6 +1271,7 @@ class HistoryView(APIView):
         """
     )
     def get(self, request):
+        """تاریخچهٔ برنامه‌های کاربر (یا یک مشتریِ مربی با client_id) با فیلتر و صفحه‌بندی."""
         # برنامه‌ای که حداقل یک بخش غیرخالی (ورزشی یا غذایی) دارد در تاریخچه می‌آید
         programs = _accessible_programs_queryset(request.user).filter(
             (Q(generated_workout__isnull=False) & ~Q(generated_workout='')) |
@@ -1288,6 +1319,7 @@ class GenerateWorkoutPDFView(APIView):
         description="تولید فایل PDF فقط برای برنامه ورزشی"
     )
     def get(self, request, program_id):
+        """PDFِ فقط برنامهٔ ورزشی."""
         try:
             client = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:
@@ -1326,6 +1358,7 @@ class GenerateMealPDFView(APIView):
         description="تولید فایل PDF فقط برای برنامه غذایی"
     )
     def get(self, request, program_id):
+        """PDFِ فقط برنامهٔ غذایی."""
         try:
             client = _accessible_programs_queryset(request.user).get(id=program_id)
         except ClientProgram.DoesNotExist:

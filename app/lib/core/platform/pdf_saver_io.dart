@@ -1,3 +1,5 @@
+// ذخیرهٔ PDF در پوشهٔ اسناد و باز کردنِ آن (موبایل/دسکتاپ). از طریقِ conditional export در pdf_saver.dart فقط در بیلدِ غیر‌وب کامپایل می‌شود.
+
 import 'dart:io';
 import 'dart:typed_data';
 

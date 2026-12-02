@@ -5,9 +5,11 @@ from app.models import PaymentGatewayConfig
 
 
 class Command(Utf8Command):
+    """دستورِ manage.py setup_mock_gateway: درگاهِ پرداختِ تستی را فعال می‌کند (--off غیرفعال می‌کند)."""
     help = 'ساخت/فعال‌سازی درگاه پرداخت تستی (mock) — بدون پول واقعی'
 
     def add_arguments(self, parser):
+        """گزینه‌های --callback و --off."""
         parser.add_argument(
             '--callback',
             default='http://localhost:8000/api/payment-callback/',
@@ -20,6 +22,7 @@ class Command(Utf8Command):
         )
 
     def handle(self, *args, **options):
+        """رکوردِ درگاهِ mock را می‌سازد/فعال می‌کند یا با --off خاموش می‌کند."""
         if options['off']:
             updated = PaymentGatewayConfig.objects.filter(gateway_type='mock').update(is_active=False)
             self.stdout.write(self.style.WARNING(f'درگاه تستی غیرفعال شد ({updated} رکورد).'))

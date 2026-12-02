@@ -17,6 +17,7 @@ from app.models import AIJob, APIConfig
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
@@ -26,7 +27,9 @@ KEY = 'worker-secret-key-123456'
 
 
 class ListenerBridgeTests(APITestCase):
+    """آزمونِ API ِ پلِ «شنونده» (claim/heartbeat/complete/fail)."""
     def setUp(self):
+        """ارائه‌دهندهٔ شنونده با کلید می‌سازد."""
         APIConfig.objects.all().delete()
         self.listener = APIConfig.objects.create(
             name='سرورِ خودم', provider_type=APIConfig.TYPE_LISTENER,
@@ -36,15 +39,18 @@ class ListenerBridgeTests(APITestCase):
         )
 
     def _h(self, key=KEY):
+        """هدرِ X-Worker-Key."""
         return {'HTTP_X_WORKER_KEY': key}
 
     # ───────────────────────── احراز و ضربانِ قلب ─────────────────────────
     def test_wrong_key_is_rejected(self):
+        """کلیدِ غلط رد می‌شود."""
         res = self.client.post(url('ai-bridge-claim'), {}, format='json',
                                **self._h('bad-key'))
         self.assertEqual(res.status_code, 401)
 
     def test_heartbeat_marks_online(self):
+        """heartbeat شنونده را آنلاین می‌کند."""
         self.assertFalse(self.listener.listener_is_online())
         res = self.client.post(url('ai-bridge-heartbeat'), {'worker': 'pc-1'},
                                format='json', **self._h())
@@ -54,6 +60,7 @@ class ListenerBridgeTests(APITestCase):
         self.assertEqual(self.listener.listener_worker_name, 'pc-1')
 
     def test_claim_returns_204_when_no_job(self):
+        """بدونِ کار claim کد ۲۰۴ می‌دهد."""
         res = self.client.post(url('ai-bridge-claim'), {'worker': 'pc-1'},
                                format='json', **self._h())
         self.assertEqual(res.status_code, 204)
@@ -104,6 +111,7 @@ class ListenerBridgeTests(APITestCase):
     # ───────────────────────── جریانِ کاملِ موفق ─────────────────────────
     # این دو آزمون به کلاسِ نخ‌دارِ پایین منتقل شده‌اند (نخِ دیگر باید داده را ببیند)
     def _moved_full_round_trip(self):
+        """(منتقل‌شده به ListenerThreadedTests) چرخهٔ کاملِ کار با ترد."""
         from app.ai_bridge import run_via_listener
         self.listener.mark_listener_seen('pc-1')
 
@@ -140,10 +148,12 @@ class ListenerBridgeTests(APITestCase):
         self.assertEqual(AIJob.objects.get().status, AIJob.STATUS_DONE)
 
     def _moved_worker_failure(self):
+        """(منتقل‌شده) شکستِ کارگر."""
         from app.ai_bridge import run_via_listener
         self.listener.mark_listener_seen('pc-1')
 
         def fake_worker():
+            """کارگرِ ساختگی که کار را claim و سپس fail می‌کند."""
             claim = self.client.post(url('ai-bridge-claim'), {'worker': 'pc-1'},
                                      format='json', **self._h())
             if claim.status_code == 200:
@@ -186,14 +196,19 @@ class _FakeCloudResponse:
     """پاسخِ جعلیِ سرویسِ ابری، به شکلِ پاسخِ OpenAI."""
 
     class _Msg:
+        """message ساختگیِ ابری."""
         def __init__(self, content):
+            """متن را نگه می‌دارد."""
             self.content = content
 
     class _Choice:
+        """choice ساختگیِ ابری."""
         def __init__(self, content):
+            """message را می‌سازد."""
             self.message = _FakeCloudResponse._Msg(content)
 
     def __init__(self, content):
+        """پاسخِ ابریِ ساختگی بدونِ usage."""
         self.choices = [self._Choice(content)]
         self.usage = None
 
@@ -202,6 +217,7 @@ class ListenerThreadedTests(TransactionTestCase):
     """آزمونِ جریانِ کامل — با نخِ جدا، پس تراکنشِ آزمون نباید داده را پنهان کند."""
 
     def setUp(self):
+        """ارائه‌دهندهٔ شنونده و کلیدِ کارگر را می‌سازد."""
         self.client = APIClient()
         APIConfig.objects.all().delete()
         AIJob.objects.all().delete()
@@ -213,15 +229,18 @@ class ListenerThreadedTests(TransactionTestCase):
         )
 
     def _h(self):
+        """هدرِ X-Worker-Key."""
         return {'HTTP_X_WORKER_KEY': KEY}
 
     def test_full_round_trip(self):
+        """چرخهٔ کامل: run_via_listener کار را در صف می‌گذارد، کارگرِ ترد آن را می‌گیرد و جواب می‌دهد."""
         from app.ai_bridge import run_via_listener
         self.listener.mark_listener_seen('pc-1')
         self.listener.refresh_from_db()
         seen = {}
 
         def worker():
+            """ترد کارگر: claim، پاسخ و بستنِ اتصالِ دیتابیسِ همان ترد."""
             from django.db import connection
             try:
                 claim = self.client.post(url('ai-bridge-claim'), {'worker': 'pc-1'},
@@ -253,10 +272,12 @@ class ListenerThreadedTests(TransactionTestCase):
         self.assertEqual(AIJob.objects.get().status, AIJob.STATUS_DONE)
 
     def test_worker_failure_moves_on(self):
+        """شکستِ کارگر ⇐ زنجیره به ارائه‌دهندهٔ بعدی می‌رود."""
         from app.ai_bridge import run_via_listener
         self.listener.mark_listener_seen('pc-1')
 
         def worker():
+            """ترد کارگر که claim می‌کند و fail می‌فرستد."""
             from django.db import connection
             try:
                 claim = self.client.post(url('ai-bridge-claim'), {'worker': 'pc-1'},

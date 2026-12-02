@@ -8,6 +8,7 @@ from .utils import BaseAPITestCase, create_user
 
 
 def create_personal(phone='09150000001'):
+    """کاربرِ شخصی با شمارهٔ phone می‌سازد."""
     return CustomUser.objects.create_user(
         phone_number=phone, password='StrongPass123',
         account_type=CustomUser.ACCOUNT_TYPE_PERSONAL,
@@ -18,6 +19,7 @@ class SuggestionRankingTests(BaseAPITestCase):
     """پرتکرارترین‌ها باید بالاتر از کاتالوگ پایه بیایند"""
 
     def setUp(self):
+        """چند مربی با دستگاه‌های مشترک."""
         self.coach = create_user(phone='09121234567')
 
     def test_starter_catalog_when_no_data(self):
@@ -27,6 +29,7 @@ class SuggestionRankingTests(BaseAPITestCase):
         self.assertTrue(all(i['source'] == 'starter' for i in items))
 
     def test_popular_equipment_ranks_first(self):
+        """دستگاهِ محبوب‌تر بالاتر می‌آید."""
         # سه مربی «اسکوات هالتر» ثبت می‌کنند، دو نفر «تردمیل»
         for i in range(3):
             u = create_user(phone='0912000000%d' % i)
@@ -84,6 +87,7 @@ class SuggestionRankingTests(BaseAPITestCase):
         self.assertEqual(match['usage_count'], 1)
 
     def test_already_added_flag_for_coach(self):
+        """پرچمِ «قبلاً اضافه شده» برای مربی."""
         Equipment.objects.create(user=self.coach, name='پلانک', muscle_group='شکم')
         items = get_suggestions(user=self.coach)
         match = next(i for i in items if i['name'] == 'پلانک')
@@ -93,7 +97,9 @@ class SuggestionRankingTests(BaseAPITestCase):
 
 
 class SuggestionFilterTests(BaseAPITestCase):
+    """آزمونِ فیلترِ پیشنهادها."""
     def setUp(self):
+        """مربی و داده‌ها."""
         self.user = create_user(phone='09121234567')
 
     def test_home_none_only_bodyweight(self):
@@ -105,12 +111,14 @@ class SuggestionFilterTests(BaseAPITestCase):
         self.assertNotIn('تردمیل', names)
 
     def test_home_basic_includes_dumbbell(self):
+        """محیطِ خانه شاملِ دمبل است."""
         items = get_suggestions(user=self.user, training_place='home_basic', limit=100)
         names = {i['name'] for i in items}
         self.assertIn('پرس سینه دمبل', names)
         self.assertNotIn('پرس پا', names)
 
     def test_public_gym_includes_machines(self):
+        """باشگاهِ عمومی شاملِ دستگاه‌هاست."""
         items = get_suggestions(user=self.user, training_place='public_gym', limit=100)
         names = {i['name'] for i in items}
         self.assertIn('پرس پا', names)
@@ -123,30 +131,37 @@ class SuggestionFilterTests(BaseAPITestCase):
         self.assertNotIn('پرس پا', {i['name'] for i in items})
 
     def test_muscle_group_filter(self):
+        """فیلترِ گروهِ عضلانی."""
         items = get_suggestions(user=self.user, muscle_group='سینه', limit=100)
         self.assertTrue(len(items) > 0)
         self.assertTrue(all('سینه' in i['muscle_group'] for i in items))
 
     def test_search_filter(self):
+        """جست‌وجو."""
         items = get_suggestions(user=self.user, search='پلانک', limit=100)
         self.assertTrue(all('پلانک' in i['name'] for i in items))
 
     def test_limit_is_capped(self):
+        """سقفِ limit."""
         items = get_suggestions(user=self.user, limit=9999)
         self.assertLessEqual(len(items), 100)
 
     def test_invalid_limit_falls_back(self):
+        """limitِ نامعتبر ⇒ پیش‌فرض."""
         items = get_suggestions(user=self.user, limit='abc')
         self.assertEqual(len(items), 20)
 
 
 class SuggestionAPITests(BaseAPITestCase):
+    """آزمونِ API ِ پیشنهاد."""
     url = '/api/equipment-suggestions/'
 
     def test_requires_auth(self):
+        """بدونِ ورود ۴۰۱."""
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_coach_gets_suggestions(self):
+        """مربی پیشنهاد می‌گیرد."""
         self.auth(create_user(phone='09121234567'))
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -172,6 +187,7 @@ class SuggestionAPITests(BaseAPITestCase):
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_200_OK)
 
     def test_query_params_pass_through(self):
+        """پارامترهای جست‌وجو اعمال می‌شوند."""
         self.auth(create_user(phone='09121234567'))
         response = self.client.get(self.url + '?muscle_group=پا&limit=3')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -179,13 +195,16 @@ class SuggestionAPITests(BaseAPITestCase):
 
 
 class BulkAddTests(BaseAPITestCase):
+    """آزمونِ افزودنِ گروهیِ پیشنهادها."""
     url = '/api/equipments/bulk-add/'
 
     def setUp(self):
+        """مربی را وارد می‌کند."""
         self.coach = create_user(phone='09121234567')
         self.auth(self.coach)
 
     def test_bulk_add_creates_equipment_with_muscle_group(self):
+        """دستگاه با گروهِ عضلانی ساخته می‌شود."""
         response = self.client.post(self.url, {
             'names': ['اسکوات هالتر', 'پلانک'],
         }, format='json')
@@ -196,6 +215,7 @@ class BulkAddTests(BaseAPITestCase):
         self.assertEqual(squat.muscle_group, 'پا')  # از کاتالوگ پر شده
 
     def test_duplicates_are_skipped(self):
+        """تکراری‌ها رد می‌شوند."""
         Equipment.objects.create(user=self.coach, name='پلانک', muscle_group='شکم')
         response = self.client.post(self.url, {'names': ['پلانک', 'برپی']}, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
@@ -204,6 +224,7 @@ class BulkAddTests(BaseAPITestCase):
         self.assertEqual(Equipment.objects.filter(user=self.coach, name='پلانک').count(), 1)
 
     def test_empty_list_rejected(self):
+        """فهرستِ خالی رد می‌شود."""
         response = self.client.post(self.url, {'names': []}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -214,6 +235,7 @@ class BulkAddTests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_added_equipment_shows_as_already_added(self):
+        """دستگاهِ اضافه‌شده «قبلاً اضافه شده» می‌شود."""
         self.client.post(self.url, {'names': ['برپی']}, format='json')
         response = self.client.get('/api/equipment-suggestions/?search=برپی')
         match = next(i for i in response.data['results'] if i['name'] == 'برپی')

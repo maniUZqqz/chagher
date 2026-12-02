@@ -1,3 +1,5 @@
+// تماس‌های HTTP ابزارهای مربی (CoachToolsApi): کتابخانهٔ حرکت‌ها، سهمیهٔ برنامهٔ دستی، ورزشکاران، PDF، تمپلیت‌ها و درخواست‌های AI. صفحه‌های coach_tools از آن استفاده می‌کنند.
+
 import 'dart:typed_data';
 
 import '../../core/network/api_config.dart';
@@ -8,6 +10,7 @@ import '../models/coach_template.dart';
 import '../models/exercise_model.dart';
 import '../models/manual_program_models.dart';
 
+/// خطای ابزارهای مربی (پیامِ فارسی برای نمایش).
 class CoachToolsException implements Exception {
   const CoachToolsException(this.message, {this.statusCode = 0, this.data});
 
@@ -15,10 +18,12 @@ class CoachToolsException implements Exception {
   final int statusCode;
   final Map<String, dynamic>? data;
 
+  /// پیامِ خطا.
   @override
   String toString() => message;
 }
 
+/// نتیجهٔ یک عملیاتِ ساده (موفق؟ پیام).
 class FeatureActionResult {
   const FeatureActionResult({
     required this.available,
@@ -31,12 +36,14 @@ class FeatureActionResult {
   final String message;
 }
 
+/// تماس‌های HTTP ابزارهای مربی: کتابخانهٔ حرکت‌ها، سهمیهٔ برنامهٔ دستی، ورزشکاران و برنامه‌هایشان، PDF، تمپلیت‌ها و محاسبه/پیش‌نویسِ AI.
 class CoachToolsApi {
   CoachToolsApi({ApiService? apiService})
     : _apiService = apiService ?? ApiService();
 
   final ApiService _apiService;
 
+  /// صفحه‌ای از کتابخانهٔ حرکت‌ها با جست‌وجو و فیلتر (دستگاه، عضله، دسته).
   Future<ExercisePageResult> fetchExercises({
     String query = '',
     String equipment = '',
@@ -58,6 +65,7 @@ class CoachToolsApi {
     return ExercisePageResult.fromJson(_requireMap(response));
   }
 
+  /// حرکت‌های ساختهٔ خودِ مربی.
   Future<List<CoachExercise>> fetchMyExercises() async {
     final response = await _apiService.get(
       endpoint: ServerEndpoints.myExercises,
@@ -71,6 +79,7 @@ class CoachToolsApi {
         .toList();
   }
 
+  /// سهمیه و هزینهٔ برنامهٔ دستی برای یک ورزشکار.
   Future<ManualProgramQuota> fetchManualQuota({
     required String athleteName,
     int? athleteId,
@@ -116,6 +125,7 @@ class CoachToolsApi {
         .toList();
   }
 
+  /// فهرستِ برنامه‌های یک ورزشکار.
   Future<List<AthleteProgramSummary>> fetchAthletePrograms(
     int athleteId,
   ) async {
@@ -176,6 +186,7 @@ class CoachToolsApi {
     if (!response.success) throw _exception(response);
   }
 
+  /// ویرایشِ جزئیِ مشخصاتِ ورزشکار.
   Future<CoachAthlete> updateAthlete(
     int athleteId,
     Map<String, dynamic> payload,
@@ -187,6 +198,7 @@ class CoachToolsApi {
     return CoachAthlete.fromJson(_requireMap(response));
   }
 
+  /// جزئیاتِ یک برنامه.
   Future<AthleteProgramDetail> fetchProgramDetail(int programId) async {
     final response = await _apiService.get(
       endpoint: ServerEndpoints.program(programId),
@@ -194,6 +206,7 @@ class CoachToolsApi {
     return AthleteProgramDetail.fromJson(_requireMap(response));
   }
 
+  /// PDFِ برنامه (ورزشی/غذایی/هر دو) را بایت می‌گیرد.
   Future<Uint8List> downloadProgramPdf({
     required int programId,
     required String programType,
@@ -210,6 +223,7 @@ class CoachToolsApi {
     return bytes;
   }
 
+  /// فهرستِ تمپلیت‌ها (عمومی و شخصی).
   Future<TemplateCatalogResult> fetchTemplates() async {
     final response = await _apiService.get(
       endpoint: ServerEndpoints.coachTemplates,
@@ -248,6 +262,7 @@ class CoachToolsApi {
     );
   }
 
+  /// یک تمپلیتِ شخصی را حذف می‌کند.
   Future<FeatureActionResult> deleteTemplate(CoachTemplate template) async {
     final response = await _apiService.delete(
       endpoint: ServerEndpoints.coachTemplate(template.id),
@@ -261,6 +276,7 @@ class CoachToolsApi {
     );
   }
 
+  /// درخواستِ محاسبهٔ تغذیه (اگر سرویس وصل نباشد پیامِ مناسب برمی‌گردد).
   Future<FeatureActionResult> requestNutritionAnalysis(
     Map<String, dynamic> payload,
   ) async {
@@ -284,6 +300,7 @@ class CoachToolsApi {
     );
   }
 
+  /// درخواستِ پیش‌نویسِ یک بخش با AI.
   Future<FeatureActionResult> requestSectionDraft({
     required String sectionType,
     required String prompt,
@@ -308,6 +325,7 @@ class CoachToolsApi {
     );
   }
 
+  /// بدنهٔ پاسخ را Map می‌کند؛ ساختارِ نامعتبر ⇒ خطا.
   Map<String, dynamic> _requireMap(ApiResponse response) {
     if (!response.success) throw _exception(response);
     if (response.data is Map) {
@@ -316,6 +334,7 @@ class CoachToolsApi {
     throw const CoachToolsException('ساختار پاسخ سرور قابل خواندن نیست.');
   }
 
+  /// از پاسخِ ناموفق CoachToolsException با پیامِ سرور می‌سازد.
   CoachToolsException _exception(ApiResponse response) {
     return CoachToolsException(
       response.error ?? 'ارتباط با سرور ناموفق بود.',
@@ -326,6 +345,7 @@ class CoachToolsApi {
     );
   }
 
+  /// پارامترهای query را به endpoint می‌چسباند.
   String _withQuery(String endpoint, Map<String, String> parameters) {
     if (parameters.isEmpty) return endpoint;
     return '$endpoint?${Uri(queryParameters: parameters).query}';

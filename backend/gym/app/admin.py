@@ -1,3 +1,7 @@
+"""ادمینِ جنگوی چغر برای همهٔ مدل‌های app: کاربر، دستگاه/غذا/برنامه، ارائه‌دهنده‌های AI (زنجیره، تستِ اتصال، شنونده)، بسته و خریدِ توکن (تأییدِ رسیدِ کارت‌به‌کارت)، کدِ تخفیف، درگاه، پیامک، دفترِ حساب و صورت‌حساب، اقتصادِ واحد، محتوای سایت، کتابخانهٔ حرکت‌ها، اسکن، قاعده‌های قیمت و تمپلیت‌های مربی.
+چیدمانِ منو در app/admin_layout.py است؛ حسابداریِ دوطرفه در accounting/admin.py.
+"""
+
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.db import transaction
@@ -37,15 +41,19 @@ class ReadOnlyAdminMixin:
     """
 
     def has_add_permission(self, request):
+        """افزودنِ دستی ممنوع است (مدلِ فقط‌خواندنی/گزارش)."""
         return False
 
     def has_change_permission(self, request, obj=None):
+        """ویرایش ممنوع است."""
         return False
 
     def has_delete_permission(self, request, obj=None):
+        """حذف ممنوع است."""
         return False
 
     def get_actions(self, request):
+        """اکشنِ «حذفِ انتخاب‌شده‌ها» را برمی‌دارد."""
         actions = super().get_actions(request)
         actions.pop('delete_selected', None)
         return actions
@@ -144,6 +152,7 @@ class EquipmentAdmin(admin.ModelAdmin):
 
     @admin.display(description='عکس')
     def thumb_tag(self, obj):
+        """بندانگشتیِ دستگاه (تصویرِ خودش یا کاتالوگ) در فهرست."""
         url = obj.image.url if obj.image else (
             obj.catalog.display_image_url() if obj.catalog_id and obj.catalog else None)
         if not url:
@@ -183,12 +192,14 @@ class ClientProgramAdmin(admin.ModelAdmin):
 
     @admin.display(description='هزینه هوش مصنوعی', ordering='ai_cost')
     def ai_cost_display(self, obj):
+        """هزینهٔ AI برنامه به تومان؛ بدونِ تعرفه «— تعرفه ثبت نشده»."""
         if not obj.ai_cost:
             return '— تعرفه ثبت نشده'
         return f"{_toman(obj.ai_cost)} تومان"
 
     @admin.display(description='توکن مدل (ورودی/خروجی)')
     def ai_tokens_display(self, obj):
+        """توکنِ ورودی / خروجیِ مصرف‌شده."""
         if not obj.ai_input_tokens and not obj.ai_output_tokens:
             return '-'
         return f"{obj.ai_input_tokens:,} / {obj.ai_output_tokens:,}" 
@@ -231,6 +242,7 @@ class ClientProgramAdmin(admin.ModelAdmin):
 
     @admin.display(description='اعتبار')
     def validity_display(self, obj):
+        """وضعیتِ اعتبارِ برنامه (نامحدود، فعال، رو به پایان با روزِ باقی، منقضی)."""
         state, left = obj.validity_state()
         if state == obj.VALIDITY_NONE:
             return '—'
@@ -240,14 +252,17 @@ class ClientProgramAdmin(admin.ModelAdmin):
 
     @admin.display(boolean=True, description='برنامه ورزشی')
     def has_workout(self, obj):
+        """آیا برنامهٔ ورزشی دارد؟"""
         return bool(obj.generated_workout)
 
     @admin.display(boolean=True, description='برنامه غذایی')
     def has_meal_plan(self, obj):
+        """آیا برنامهٔ غذایی دارد؟"""
         return bool(obj.generated_meal_plan)
 
     @admin.display(description='برنامه ورزشی تولید شده')
     def generated_workout_display(self, obj):
+        """برنامهٔ ورزشی را (Markdown ⇐ HTML) برای نمایش در صفحهٔ ادمین می‌سازد."""
         if obj.generated_workout:
             html = markdown.markdown(
                 obj.generated_workout,
@@ -263,6 +278,7 @@ class ClientProgramAdmin(admin.ModelAdmin):
 
     @admin.display(description='برنامه غذایی تولید شده')
     def generated_meal_plan_display(self, obj):
+        """برنامهٔ غذایی را (Markdown ⇐ HTML) برای نمایش در ادمین می‌سازد."""
         if obj.generated_meal_plan:
             html = markdown.markdown(
                 obj.generated_meal_plan,
@@ -301,6 +317,7 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @admin.display(description='نوع', ordering='provider_type')
     def type_badge(self, obj):
+        """نشانِ نوعِ ارائه‌دهنده: 📡 شنونده، 🖥 محلی یا ابری."""
         # ⚠ پیش از این فقط دو حالت را می‌شناخت و «شنونده» را «ابری» نشان می‌داد
         if obj.provider_type == obj.PROVIDER_TYPE_LISTENER:
             return '📡 شنونده'
@@ -310,6 +327,7 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @admin.display(description='مدل')
     def effective_model(self, obj):
+        """نامِ مدلِ مؤثر: صریح، یا کشف‌شده از سرور."""
         explicit = (obj.model_name or '').strip()
         if explicit:
             return explicit
@@ -324,11 +342,13 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @admin.display(description='آدرس')
     def endpoint_display(self, obj):
+        """آدرسِ کوتاه‌شدهٔ ارائه‌دهنده (تا ۴۴ نویسه)."""
         url = obj.base_url or '-'
         return url if len(url) <= 44 else f'{url[:44]}…'
 
     @admin.display(description='تعرفه (ورودی / خروجی به ازای ۱M توکن)')
     def price_summary(self, obj):
+        """تعرفهٔ ورودی/خروجی به ازای هر میلیون توکن؛ بدونِ تعرفه «رایگان/ثبت نشده»."""
         if not obj.input_price_per_million and not obj.output_price_per_million:
             return '— رایگان/ثبت نشده' if obj.is_local else '— ثبت نشده'
         return (
@@ -338,6 +358,7 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @admin.display(description='وضعیت آخرین اتصال')
     def health_display(self, obj):
+        """سلامتِ اتصال: سبز (آخرین موفقیت) یا قرمز با پیامِ آخرین خطا."""
         if obj.last_error and (
             not obj.last_success_at
             or (obj.last_failure_at and obj.last_failure_at > obj.last_success_at)
@@ -360,12 +381,14 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @staticmethod
     def _bridge_base():
+        """آدرسِ پایهٔ پلِ شنونده (PUBLIC_BASE_URL + /api/ai-bridge)."""
         from django.conf import settings
         base = (getattr(settings, 'PUBLIC_BASE_URL', '') or '').rstrip('/')
         return (base or 'https://chagher.ir') + '/api/ai-bridge'
 
     @admin.display(description='شنونده')
     def listener_status(self, obj):
+        """وضعیتِ زندهٔ سرورِ شنونده (آخرین دیدار، نام) برای ارائه‌دهنده‌های نوعِ شنونده."""
         if obj.provider_type != obj.PROVIDER_TYPE_LISTENER:
             return '—'
         if not (obj.api_key or '').strip():
@@ -386,6 +409,7 @@ class APIConfigAdmin(admin.ModelAdmin):
 
     @admin.display(description='راهنمای راه‌اندازیِ شنونده')
     def listener_setup(self, obj):
+        """راهنمای راه‌اندازیِ شنونده با آدرس و کلید و صفِ کارهای AI."""
         from django.utils.html import escape
         from django.utils.safestring import mark_safe
         from .models import AIJob
@@ -526,6 +550,7 @@ while True:
         return mark_safe(html)
 
     def get_readonly_fields(self, request, obj=None):
+        """فیلدهای کشف‌شده/وضعیت همیشه فقط‌خواندنی‌اند."""
         # این فیلدها را خود سامانه پر می‌کند (کشف مدل، پارامترهای قابل‌قبول،
         # نتیجه‌ی آخرین اتصال)؛ ویرایش دستی‌شان فقط وضعیت واقعی را خراب می‌کند.
         base = ['discovered_model', 'discovered_at',
@@ -537,6 +562,7 @@ while True:
         return base
 
     def get_fieldsets(self, request, obj=None):
+        """بخش‌بندیِ فرم بسته به نوعِ ارائه‌دهنده (ابری، محلی، شنونده)."""
         base_fieldsets = [
             ('جایگاه در زنجیره', {
                 'fields': ('name', 'priority', 'is_active'),
@@ -604,11 +630,13 @@ while True:
 
     @admin.action(description='فعال‌کردن در زنجیره')
     def activate_selected(self, request, queryset):
+        """اکشن: ارائه‌دهنده‌های انتخابی را فعال می‌کند."""
         updated = queryset.update(is_active=True)
         self.message_user(request, f'{updated} ارائه‌دهنده فعال شد.')
 
     @admin.action(description='غیرفعال‌کردن')
     def deactivate_selected(self, request, queryset):
+        """اکشن: ارائه‌دهنده‌های انتخابی را غیرفعال می‌کند."""
         updated = queryset.update(is_active=False)
         self.message_user(request, f'{updated} ارائه‌دهنده غیرفعال شد.')
 
@@ -697,9 +725,11 @@ class TokenPackageAdmin(admin.ModelAdmin):
 
     @admin.display(description='قیمت این بسته (تومان)')
     def package_price_display(self, obj):
+        """قیمتِ محاسبه‌شدهٔ بسته."""
         return obj.calculate_price()
 
     def save_model(self, request, obj, form, change):
+        """تعدادِ توکنِ بسته باید مضربِ ۵۰ باشد؛ سپس ذخیره می‌کند."""
         if obj.token_amount % 50 != 0:
             from django.core.exceptions import ValidationError
             raise ValidationError('تعداد توکن باید مضربی از 50 باشد.')
@@ -707,11 +737,13 @@ class TokenPackageAdmin(admin.ModelAdmin):
 
     @admin.action(description='فعال‌کردن تعرفه‌های انتخاب‌شده')
     def activate_selected(self, request, queryset):
+        """اکشن: بسته‌های انتخابی را فعال می‌کند."""
         updated = queryset.update(is_active=True)
         self.message_user(request, f'{updated} تعرفه فعال شد.')
 
     @admin.action(description='غیرفعال‌کردن تعرفه‌های انتخاب‌شده')
     def deactivate_selected(self, request, queryset):
+        """اکشن: بسته‌های انتخابی را غیرفعال می‌کند."""
         updated = queryset.update(is_active=False)
         self.message_user(request, f'{updated} تعرفه غیرفعال شد.')
 
@@ -740,16 +772,19 @@ class DiscountCodeAdmin(admin.ModelAdmin):
     )
 
     def save_model(self, request, obj, form, change):
+        """کدِ تخفیف را بزرگ‌حرف/بدونِ فاصله می‌کند و ذخیره می‌کند."""
         obj.code = obj.code.strip().upper()
         super().save_model(request, obj, form, change)
 
     @admin.action(description='فعال‌کردن کدهای تخفیف انتخاب‌شده')
     def activate_codes(self, request, queryset):
+        """اکشن: کدهای انتخابی را فعال می‌کند."""
         updated = queryset.update(is_active=True)
         self.message_user(request, f'{updated} کد تخفیف فعال شد.')
 
     @admin.action(description='غیرفعال‌کردن کدهای تخفیف انتخاب‌شده')
     def deactivate_codes(self, request, queryset):
+        """اکشن: کدهای انتخابی را غیرفعال می‌کند."""
         updated = queryset.update(is_active=False)
         self.message_user(request, f'{updated} کد تخفیف غیرفعال شد.')
 
@@ -781,6 +816,7 @@ class CardPaymentAccountAdmin(admin.ModelAdmin):
 
     @admin.display(description='شماره کارت')
     def masked_card_display(self, obj):
+        """شمارهٔ کارتِ ستاره‌دار در فهرست."""
         return obj.masked_card_number
 
 
@@ -834,16 +870,19 @@ class TokenPurchaseAdmin(admin.ModelAdmin):
 
     @admin.display(description='مبلغ نهایی', ordering='final_price')
     def final_price_display(self, obj):
+        """مبلغِ نهاییِ خرید به تومان."""
         return f"{_toman(obj.final_price)} تومان"
 
     @admin.display(description='فایل رسید')
     def receipt_image_display(self, obj):
+        """نامِ فایلِ رسید یا «بارگذاری نشده»."""
         if not obj.receipt_image:
             return 'رسیدی بارگذاری نشده است.'
         return obj.receipt_image.name
 
     @admin.display(description='رسید')
     def receipt_link(self, obj):
+        """پیوندِ مشاهدهٔ رسید (از ویوی محافظت‌شده)."""
         # آدرس مستقیم فایل عمداً استفاده نمی‌شود: رسیدها در فضای خصوصی‌اند
         # و فقط از مسیر محافظت‌شده (با بررسی دسترسی) سرو می‌شوند.
         if not obj.receipt_image:
@@ -852,6 +891,7 @@ class TokenPurchaseAdmin(admin.ModelAdmin):
 
     @admin.display(description='پیش‌نمایش رسید')
     def receipt_preview(self, obj):
+        """پیش‌نمایشِ تصویرِ رسید در صفحهٔ سفارش."""
         if not obj.receipt_image:
             return 'رسیدی بارگذاری نشده است.'
         return format_html(
@@ -863,6 +903,7 @@ class TokenPurchaseAdmin(admin.ModelAdmin):
 
     @admin.action(description='✅ تایید رسید کارت‌به‌کارت و آزادسازی توکن')
     def approve_card_receipts(self, request, queryset):
+        """اکشن: رسیدِ کارت‌به‌کارتِ تأییدشده ⇐ سفارش پرداخت‌شده و توکن آزاد می‌شود (فقط همین‌جا؛ idempotent، بدونِ رسید رد می‌شود)."""
         from .views_extended import _complete_purchase
 
         approved = 0
@@ -894,6 +935,7 @@ class TokenPurchaseAdmin(admin.ModelAdmin):
 
     @admin.action(description='❌ رد رسید کارت‌به‌کارت')
     def reject_card_receipts(self, request, queryset):
+        """اکشن: رسیدِ کارت‌به‌کارت را رد می‌کند (وضعیتِ failed؛ توکنی داده نمی‌شود)."""
         rejected = queryset.exclude(status='paid').filter(
             payment_method=TokenPurchase.METHOD_CARD
         ).update(
@@ -1016,11 +1058,13 @@ class TokenPurchaseAdmin(admin.ModelAdmin):
 
     @admin.action(description='تغییر وضعیت خریدهای انتخاب‌شده به ناموفق')
     def mark_as_failed(self, request, queryset):
+        """اکشن: خریدهای غیرِپرداخت‌شده را «ناموفق» می‌کند."""
         updated = queryset.exclude(status='paid').update(status='failed')
         self.message_user(request, f'{updated} خرید به ناموفق تغییر وضعیت یافت.')
 
     @admin.action(description='تغییر وضعیت خریدهای انتخاب‌شده به لغوشده')
     def mark_as_cancelled(self, request, queryset):
+        """اکشن: خریدهای غیرِپرداخت‌شده را «لغوشده» می‌کند."""
         updated = queryset.exclude(status='paid').update(status='cancelled')
         self.message_user(request, f'{updated} خرید به لغوشده تغییر وضعیت یافت.')
 
@@ -1062,10 +1106,12 @@ class GymBrandAdmin(admin.ModelAdmin):
 
 @admin.register(GymClient)
 class GymClientAdmin(admin.ModelAdmin):
+    """ادمینِ مشتریانِ باشگاه (کدِ دسترسی، توکنِ رزرو، وضعیتِ اعتبارِ کد)."""
     actions = ['reclaim_tokens_action']
 
     @admin.action(description='بازگرداندن توکن‌های رزروشده به مربی')
     def reclaim_tokens_action(self, request, queryset):
+        """اکشن: توکنِ رزروشدهٔ مشتریانِ انتخابی را به کیفِ مربی برمی‌گرداند."""
         total = 0
         count = 0
         for client in queryset:
@@ -1087,6 +1133,7 @@ class GymClientAdmin(admin.ModelAdmin):
 
     @admin.display(description='وضعیت کد')
     def access_code_status(self, obj):
+        """وضعیتِ کدِ دسترسی: دائمی، منقضی یا زمان‌دار با زمانِ باقی."""
         if obj.access_code_expires_at is None:
             return 'دائمی'
         if obj.access_code_is_expired:
@@ -1117,10 +1164,12 @@ class GymClientAdmin(admin.ModelAdmin):
 
     @admin.display(description='نام باشگاه')
     def gym_owner_name(self, obj):
+        """نامِ باشگاهِ مالک."""
         return obj.gym_owner.gym_name or '-'
 
     @admin.display(description='شماره مربی')
     def gym_owner_phone(self, obj):
+        """شمارهٔ مربیِ مالک."""
         return obj.gym_owner.phone_number
 
 
@@ -1170,21 +1219,26 @@ class ProgramShareCodeAdmin(admin.ModelAdmin):
     list_per_page = 30
 
     def has_add_permission(self, request):
+        """ساختِ دستیِ کدِ اشتراک ممنوع است (از API ساخته می‌شود)."""
         return False
 
     def has_change_permission(self, request, obj=None):
+        """ویرایشِ کدِ اشتراک ممنوع است."""
         return False
 
     @admin.display(description='برنامه')
     def program_link(self, obj):
+        """«#شناسه — نامِ برنامه»."""
         return f'#{obj.program_id} — {obj.program.name}'
 
     @admin.display(description='مربی')
     def coach(self, obj):
+        """مربی (نامِ باشگاه یا شماره) که کد را ساخته."""
         return obj.created_by.gym_name or obj.created_by.phone_number
 
     @admin.display(description='وضعیت')
     def state_display(self, obj):
+        """وضعیتِ کد: مصرف‌شده (با زمان) / منقضی / فعال."""
         if obj.is_used:
             when = obj.used_at.strftime('%Y-%m-%d %H:%M') if obj.used_at else ''
             return format_html('<span style="color:#6b7280;">✓ مصرف‌شده {}</span>', when)
@@ -1300,6 +1354,7 @@ class SMSConfigAdmin(admin.ModelAdmin):
 
 
 def _ago(iso):
+    """فاصلهٔ زمانیِ یک زمانِ ISO تا حالا را به‌صورتِ «n ثانیه/دقیقه/ساعت پیش» می‌گوید."""
     from datetime import datetime
     try:
         sec = int((timezone.now() - datetime.fromisoformat(iso)).total_seconds())
@@ -1358,11 +1413,13 @@ class SMSOutboxAdmin(admin.ModelAdmin):
     fields = ['phone', 'code', 'purpose', 'sent', 'expires_at', 'created_at', 'sent_at']
 
     def changelist_view(self, request, extra_context=None):
+        """بالای فهرستِ صفِ پیامک بنرِ وضعیتِ دستگاهِ ارسال را نشان می‌دهد."""
         _sms_gateway_banner(request)
         return super().changelist_view(request, extra_context)
 
     @admin.display(description='وضعیت')
     def status_badge(self, obj):
+        """وضعیتِ پیامک: ارسال شد / منقضی / در انتظار."""
         if obj.sent:
             return format_html('<span style="color:green">{}</span>', 'ارسال شد ✓')
         if obj.is_expired:
@@ -1456,6 +1513,7 @@ class _PlatformSettingsPriceMixin:
 
     @admin.display(description='سنجش با تعرفه')
     def price_cross_check(self, obj):
+        """جدولِ هم‌خوانیِ قیمت‌ها (دستی/AI/اسکن) برای ادمین."""
         return _price_cross_check(obj)
 
 
@@ -1469,9 +1527,11 @@ class PlatformSettingsAdmin(_PlatformSettingsPriceMixin, admin.ModelAdmin):
 
     @admin.display(description='خلاصهٔ قیمت (همان که الان اعمال می‌شود)')
     def pricing_summary(self, obj):
+        """خلاصهٔ قیمت‌گذاریِ جاری."""
         return _pricing_summary(obj)
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """برچسب و راهنمای فارسیِ «برنامهٔ دستیِ رایگان» را روی فیلد می‌گذارد."""
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
         # نامِ قدیمیِ ستون «برای هر ورزشکار» است ولی حالا با «سهمِ رایگان شمرده شود» تعیین
         # می‌شود؛ فقط برچسبِ فرم عوض می‌شود (بی‌مهاجرت).
@@ -1592,6 +1652,7 @@ class LedgerEntryAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     @admin.display(description='توکن', ordering='tokens')
     def tokens_display(self, obj):
+        """تغییرِ توکن با رنگ (سبز مثبت، قرمز منفی)."""
         if not obj.tokens:
             return '-'
         color = '#15803d' if obj.tokens > 0 else '#b91c1c'
@@ -1605,6 +1666,7 @@ class LedgerEntryAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     @admin.display(description='مبلغ (تومان)', ordering='amount')
     def amount_display(self, obj):
+        """مبلغِ ریالی/تومانیِ ردیف با رنگ و علامت."""
         if not obj.amount:
             return '-'
         color = '#15803d' if obj.amount > 0 else '#b91c1c'
@@ -1634,6 +1696,7 @@ class AccountStatementAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     readonly_fields = ['phone_number', 'gym_name', 'account_type', 'statement_summary']
 
     def get_queryset(self, request):
+        """برای هر کاربر جمعِ پرداخت‌ها، توکنِ خریده/خرج‌شده، تعدادِ برنامه و هزینهٔ AI را annotate می‌کند."""
         qs = super().get_queryset(request)
         return qs.annotate(
             _paid_amount=Sum(
@@ -1651,30 +1714,37 @@ class AccountStatementAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     @admin.display(description='مبلغ پرداختی (تومان)', ordering='_paid_amount')
     def paid_amount_display(self, obj):
+        """جمعِ مبلغِ پرداخت‌شده."""
         return _toman(getattr(obj, '_paid_amount', 0))
 
     @admin.display(description='توکن خریداری‌شده', ordering='_tokens_bought')
     def tokens_bought_display(self, obj):
+        """توکنِ خریداری‌شده."""
         return f"{getattr(obj, '_tokens_bought', 0) or 0:,}"
 
     @admin.display(description='توکن مصرف‌شده', ordering='_tokens_spent')
     def tokens_spent_display(self, obj):
+        """توکنِ مصرف‌شده."""
         return f"{getattr(obj, '_tokens_spent', 0) or 0:,}"
 
     @admin.display(description='تعداد برنامه', ordering='_programs')
     def programs_count(self, obj):
+        """تعدادِ برنامه‌ها."""
         return getattr(obj, '_programs', 0) or 0
 
     @admin.display(description='هزینه هوش مصنوعی (تومان)', ordering='_ai_cost')
     def ai_cost_display(self, obj):
+        """هزینهٔ واقعیِ AI."""
         return _toman(getattr(obj, '_ai_cost', 0))
 
     @admin.display(description='موجودی فعلی')
     def current_balance_display(self, obj):
+        """موجودیِ توکنِ مؤثر."""
         return f"{obj.get_effective_token_balance():,}"
 
     @admin.display(description='خلاصه')
     def statement_summary(self, obj):
+        """خلاصهٔ مالیِ کاربر: پرداخت، توکن، هزینهٔ AI و سودِ ناخالص."""
         paid = TokenPurchase.objects.filter(user=obj, status='paid')
         total_paid = paid.aggregate(v=Sum('final_price'))['v'] or Decimal('0')
         tokens_bought = paid.aggregate(v=Sum('token_amount'))['v'] or 0
@@ -1735,22 +1805,27 @@ class AIUsageLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     @admin.display(description='توکن ورودی', ordering='input_tokens')
     def input_tokens_display(self, obj):
+        """توکنِ ورودیِ فراخوانی با فرمتِ هزارگان."""
         return _tokens(obj.input_tokens)
 
     @admin.display(description='توکن خروجی', ordering='output_tokens')
     def output_tokens_display(self, obj):
+        """توکنِ خروجی با فرمتِ هزارگان."""
         return _tokens(obj.output_tokens)
 
     @admin.display(description='هزینه (تومان)', ordering='cost')
     def cost_display(self, obj):
+        """هزینهٔ فراخوانی (تومان)."""
         return _toman(obj.cost)
 
     @admin.display(description='درآمد معادل (تومان)', ordering='revenue')
     def revenue_display(self, obj):
+        """درآمدِ منتسب به فراخوانی (تومان)."""
         return _toman(obj.revenue)
 
     @admin.display(description='سود ناخالص (تومان)')
     def margin_display(self, obj):
+        """حاشیهٔ سود (درآمد − هزینه)."""
         return _toman(obj.margin)
 
 
@@ -1781,6 +1856,7 @@ class UnitEconomicsReportAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
     ]
 
     def changelist_view(self, request, extra_context=None):
+        """صفحهٔ گزارشِ «اقتصادِ واحد» (درآمد، هزینهٔ AI، سود به تفکیکِ کار/مدل/زمان) را از queryset فیلترشده می‌سازد."""
         response = super().changelist_view(request, extra_context)
 
         # از همان queryset فیلترشده‌ی صفحه استفاده می‌کنیم تا جمع‌بندی با
@@ -1866,19 +1942,23 @@ class DiscountCodeUsageAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
 
     @admin.display(description='سازنده کد (دریافت‌کننده کمیسیون)')
     def code_creator(self, obj):
+        """سازندهٔ کدِ تخفیف (نامِ باشگاه یا شماره)."""
         creator = obj.discount_code.creator
         return creator.gym_name or creator.phone_number
 
     @admin.display(description='مبلغ خرید', ordering='purchase_amount')
     def purchase_amount_display(self, obj):
+        """مبلغِ خرید."""
         return _toman(obj.purchase_amount)
 
     @admin.display(description='تخفیف', ordering='discount_amount')
     def discount_amount_display(self, obj):
+        """مبلغِ تخفیف."""
         return _toman(obj.discount_amount)
 
     @admin.display(description='کمیسیون سازنده', ordering='commission_amount')
     def commission_display(self, obj):
+        """کمیسیونِ سازندهٔ کد (قهوه‌ای و پررنگ)."""
         return format_html(
             '<span style="color:#b45309;font-weight:700">{}</span>',
             _toman(obj.commission_amount),
@@ -1897,6 +1977,7 @@ class BrandStampMixin:
     stamp_fields = ()
 
     def _stamp_changed_files(self, request, obj, form):
+        """لوگو/تصویرِ برند را که در فرم عوض شده با مهرِ برند (branding.stamp_field) پردازش و جایگزین می‌کند."""
         from .branding import stamp_field
         changed = set(getattr(form, 'changed_data', []) or [])
         done = []
@@ -1911,6 +1992,7 @@ class BrandStampMixin:
             self.message_user(request, 'لوگو و نامِ چغر روی %s گذاشته شد.' % '، '.join(done))
 
     def save_model(self, request, obj, form, change):
+        """ذخیره و سپس مهرزدنِ فایل‌های تغییرکرده."""
         super().save_model(request, obj, form, change)
         self._stamp_changed_files(request, obj, form)
 
@@ -1926,6 +2008,7 @@ class ExerciseLibraryAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.action(description='سراسری‌کردن (برای همهٔ مربی‌ها)')
     def make_public(self, request, queryset):
+        """اکشن: حرکت‌های انتخابی را سراسری می‌کند (is_public، بدونِ مالک)."""
         n = queryset.update(is_public=True, owner=None)
         self.message_user(request, '%d حرکت سراسری شد.' % n)
     search_fields = ['external_id', 'name', 'name_fa', 'equipment_fa', 'target_fa']
@@ -1934,10 +2017,12 @@ class ExerciseLibraryAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.display(description='مدیا', boolean=True)
     def has_media(self, obj):
+        """آیا حرکت GIF دارد؟"""
         return bool(obj.gif)
 
     @admin.display(description='پیش‌نمایش')
     def media_preview(self, obj):
+        """پیش‌نمایشِ GIF حرکت."""
         if not obj.gif:
             return 'گیفی آپلود نشده است.'
         try:
@@ -1949,6 +2034,7 @@ class ExerciseLibraryAdmin(BrandStampMixin, admin.ModelAdmin):
 # ── اسکنِ دستگاه‌ها با دوربین ──
 
 class EquipmentScanItemInline(admin.TabularInline):
+    """دستگاه‌های شناسایی‌شدهٔ یک اسکن (فقط‌خواندنی)."""
     model = EquipmentScanItem
     extra = 0
     fields = ['name', 'muscle_group', 'confidence', 'in_library',
@@ -1958,6 +2044,7 @@ class EquipmentScanItemInline(admin.TabularInline):
 
 
 class EquipmentScanPhotoInline(admin.TabularInline):
+    """عکس‌های یک اسکن (فقط‌خواندنی)."""
     model = EquipmentScanPhoto
     extra = 0
     fields = ['image', 'created_at']
@@ -1981,10 +2068,12 @@ class EquipmentScanAdmin(admin.ModelAdmin):
 
     @admin.display(description='تشخیص‌ها')
     def item_count(self, obj):
+        """تعدادِ دستگاه‌های یافت‌شده."""
         return obj.items.count()
 
     @admin.display(description='تأییدشده')
     def confirmed_count(self, obj):
+        """تعدادِ تأییدشده."""
         return obj.items.filter(is_confirmed=True).count()
 
 
@@ -2031,6 +2120,7 @@ class EquipmentCatalogAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.display(description='عکس')
     def thumb_tag(self, obj):
+        """بندانگشتیِ تصویرِ دستگاهِ کاتالوگ."""
         url = obj.display_image_url()
         if not url:
             return '—'
@@ -2038,25 +2128,30 @@ class EquipmentCatalogAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.display(description='نام‌های دیگر')
     def alias_preview(self, obj):
+        """سه نامِ هم‌معنیِ اول."""
         items = obj.alias_list()
         return '، '.join(items[:3]) + ('…' if len(items) > 3 else '') if items else '—'
 
     @admin.display(description='عکس دارد', boolean=True)
     def has_image(self, obj):
+        """آیا تصویر دارد؟"""
         return bool(obj.display_image_url())
 
     @admin.action(description='فعال‌کردن')
     def activate(self, request, queryset):
+        """اکشن: دستگاه‌های انتخابی را فعال می‌کند."""
         n = queryset.update(is_active=True)
         self.message_user(request, '%d دستگاه فعال شد.' % n)
 
     @admin.action(description='غیرفعال‌کردن')
     def deactivate(self, request, queryset):
+        """اکشن: دستگاه‌های انتخابی را غیرفعال می‌کند."""
         n = queryset.update(is_active=False)
         self.message_user(request, '%d دستگاه غیرفعال شد.' % n)
 
     @admin.action(description='پرکردنِ عکس از کتابخانهٔ حرکت‌ها')
     def fill_images_from_library(self, request, queryset):
+        """اکشن: تصویرِ دستگاه را از حرکتِ مرتبطِ کتابخانه (GIF) پر می‌کند."""
         from .equipment_catalog import attach_exercise
         done = 0
         for row in queryset:
@@ -2068,6 +2163,7 @@ class EquipmentCatalogAdmin(BrandStampMixin, admin.ModelAdmin):
 # ── بررسیِ درستیِ حرکت ──
 
 class FormCheckFrameInline(admin.TabularInline):
+    """فریم‌های یک دورِ بررسیِ فرم (فقط‌خواندنی)."""
     model = FormCheckFrame
     extra = 0
     fields = ['verdict', 'message', 'confidence', 'image', 'created_at']
@@ -2089,6 +2185,7 @@ class FormCheckSessionAdmin(admin.ModelAdmin):
     inlines = [FormCheckFrameInline]
 
     def has_add_permission(self, request):
+        """ساختِ دستی ممنوع است."""
         return False
 
 
@@ -2104,10 +2201,12 @@ class AIJobAdmin(admin.ModelAdmin):
     search_fields = ['worker_name', 'error']
 
     def has_add_permission(self, request):
+        """ساختِ دستیِ کارِ AI ممنوع است (از API ساخته می‌شود)."""
         return False
 
     @admin.display(description='انتظار (ثانیه)')
     def waited_seconds(self, obj):
+        """زمانِ انتظارِ کار."""
         return obj.waited_seconds()
 
 
@@ -2149,6 +2248,7 @@ class PricingRuleAdmin(admin.ModelAdmin):
 
     @admin.display(description='حکم', ordering='mode')
     def verdict(self, obj):
+        """حکمِ قاعده: رایگان / n توکن / مسدود با رنگ."""
         color = {'free': '#15803d', 'tokens': '#126F85', 'blocked': '#b02a2a'}
         txt = obj.get_mode_display()
         if obj.mode == 'tokens':
@@ -2157,10 +2257,12 @@ class PricingRuleAdmin(admin.ModelAdmin):
 
     @admin.display(description='شرح')
     def human_short(self, obj):
+        """جملهٔ خوانایِ قاعده."""
         return obj.human()
 
     @admin.display(description='چطور کار می‌کند')
     def guide(self, obj):
+        """راهنمای نوشتنِ قاعده‌های قیمت بالای صفحه."""
         return format_html(
             '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;'
             'padding:14px;line-height:2.1;max-width:760px">'
@@ -2186,11 +2288,13 @@ class PricingRuleAdmin(admin.ModelAdmin):
 
     # ── آزمونِ قیمت ──
     def get_urls(self):
+        """آدرسِ simulate/ (شبیه‌سازِ قیمت) را اضافه می‌کند."""
         from django.urls import path as _p
         return [_p('simulate/', self.admin_site.admin_view(self.simulate),
                    name='pricing-simulate')] + super().get_urls()
 
     def changelist_view(self, request, extra_context=None):
+        """عنوان و پیوندِ شبیه‌ساز را به فهرست اضافه می‌کند."""
         from django.urls import reverse
         extra_context = extra_context or {}
         extra_context['title'] = 'قاعده‌های قیمت'
@@ -2296,6 +2400,7 @@ class ExerciseAliasAdmin(admin.ModelAdmin):
 
     @admin.display(description='حرکتِ اصلی', ordering='exercise__name_fa')
     def target_name(self, obj):
+        """نامِ حرکتی که این نامِ هم‌معنی به آن اشاره دارد."""
         return obj.exercise.name_fa or obj.exercise.name
 
 
@@ -2336,10 +2441,12 @@ class UnmatchedExerciseAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.display(description='از کجا آمده', ordering='source')
     def source_badge(self, obj):
+        """منبعِ ردیف (مربی/AI …)."""
         return obj.get_source_display() if obj.pk else '—'
 
     @admin.display(description='پیش‌نمایشِ گیف')
     def gif_preview(self, obj):
+        """پیش‌نمایشِ GIFِ بارگذاری‌شده."""
         if not (obj.pk and obj.new_gif):
             return 'هنوز گیفی آپلود نشده.'
         try:
@@ -2382,12 +2489,14 @@ class UnmatchedExerciseAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.display(description='وضعیت', ordering='status')
     def status_badge(self, obj):
+        """وضعیتِ رنگی: جدید / وصل‌شده / اضافه‌شده / نادیده."""
         colors = {'new': '#b45309', 'linked': '#15803d', 'added': '#126F85', 'ignored': '#6b7280'}
         return format_html('<b style="color:{}">{}</b>',
                            colors.get(obj.status, '#000'), obj.get_status_display())
 
     @admin.display(description='راهنما')
     def how_to(self, obj):
+        """راهنمای چگونگیِ رسیدگی به حرکت‌های ناشناخته."""
         return format_html(
             '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;'
             'padding:12px;line-height:2;max-width:620px">'
@@ -2438,6 +2547,7 @@ class UnmatchedExerciseAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.action(description='ساختِ حرکتِ تازه از روی این نام (بی‌گیف)')
     def act_create_exercise(self, request, queryset):
+        """اکشن: از ردیف‌های انتخابی حرکتِ تازه در کتابخانه می‌سازد و وصلشان می‌کند."""
         made = 0
         for row in queryset.filter(linked_exercise__isnull=True):
             self._spawn_exercise(row, request)
@@ -2452,11 +2562,13 @@ class UnmatchedExerciseAdmin(BrandStampMixin, admin.ModelAdmin):
 
     @admin.action(description='نادیده بگیر (بی‌ربط است)')
     def act_ignore(self, request, queryset):
+        """اکشن: ردیف‌ها را «نادیده» می‌کند."""
         n = queryset.update(status=UnmatchedExercise.STATUS_IGNORED)
         self.message_user(request, '%d ردیف نادیده گرفته شد.' % n)
 
     @admin.action(description='برگرداندن به «بررسی نشده»')
     def act_reopen(self, request, queryset):
+        """اکشن: ردیف‌ها را دوباره «جدید» می‌کند."""
         n = queryset.update(status=UnmatchedExercise.STATUS_NEW)
         self.message_user(request, '%d ردیف باز شد.' % n)
 
@@ -2470,6 +2582,7 @@ from django import forms as _forms  # noqa: E402
 
 
 class CoachTemplateAdminForm(_forms.ModelForm):
+    """فرمِ ادمینِ تمپلیت با فیلدهای متنیِ ورزشی/تغذیه/مکمل/دارو که به content تبدیل می‌شوند."""
     workout_text = _forms.CharField(
         label='حرکت‌ها', required=False,
         widget=_forms.Textarea(attrs={'rows': 12, 'dir': 'rtl', 'style': 'width:95%'}),
@@ -2490,11 +2603,13 @@ class CoachTemplateAdminForm(_forms.ModelForm):
         help_text='هر خط «نام: مقدار و زمانِ مصرف».')
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین فرم."""
         model = CoachTemplate
         fields = ['title', 'category', 'apply_mode', 'owner', 'summary', 'is_active',
                   'sort_order']
 
     def __init__(self, *args, **kwargs):
+        """فیلدهای متنی را از content موجود پر می‌کند."""
         super().__init__(*args, **kwargs)
         from . import coach_templates as _ct
         content = (self.instance.content or {}) if self.instance and self.instance.pk else {}
@@ -2504,6 +2619,7 @@ class CoachTemplateAdminForm(_forms.ModelForm):
         self.fields['medications_text'].initial = _ct.render_items_text(content.get('medications'))
 
     def clean(self):
+        """متن‌های فرم را به ساختارِ content تجزیه می‌کند (coach_templates) و خطای قالب را گزارش می‌دهد."""
         data = super().clean()
         from . import coach_templates as _ct
         raw = {
@@ -2520,6 +2636,7 @@ class CoachTemplateAdminForm(_forms.ModelForm):
         return data
 
     def save(self, commit=True):
+        """content ساخته‌شده را روی تمپلیت می‌گذارد و ذخیره می‌کند."""
         obj = super().save(commit=False)
         obj.content = self._content
         if commit:
@@ -2529,6 +2646,7 @@ class CoachTemplateAdminForm(_forms.ModelForm):
 
 @admin.register(CoachTemplate)
 class CoachTemplateAdmin(admin.ModelAdmin):
+    """ادمینِ تمپلیت‌های برنامهٔ مربی (عمومی یا شخصی)."""
     form = CoachTemplateAdminForm
     list_display = ['title', 'category', 'apply_mode', 'owner_label', 'sessions_count',
                     'has_nutrition', 'is_active', 'sort_order', 'updated_at']
@@ -2555,20 +2673,24 @@ class CoachTemplateAdmin(admin.ModelAdmin):
 
     @admin.display(description='مالک')
     def owner_label(self, obj):
+        """«عمومی (همهٔ مربی‌ها)» یا نامِ مالک."""
         if obj.owner_id is None:
             return format_html('<b style="color:#126F85">{}</b>', 'عمومی (همهٔ مربی‌ها)')
         return obj.owner.gym_name or obj.owner.phone_number
 
     @admin.display(description='جلسه')
     def sessions_count(self, obj):
+        """تعدادِ جلسه‌های تمپلیت."""
         return len((obj.content or {}).get('sessions') or [])
 
     @admin.display(boolean=True, description='تغذیه')
     def has_nutrition(self, obj):
+        """آیا بخشِ تغذیه دارد؟"""
         return bool((obj.content or {}).get('meal_days'))
 
     @admin.action(description='یک نسخهٔ «عمومی» از این تمپلیت(ها) بساز (برای همهٔ مربی‌ها)')
     def make_global_copy(self, request, queryset):
+        """اکشن: از تمپلیت‌های انتخابی نسخهٔ عمومی (بدونِ مالک) می‌سازد."""
         made = 0
         for template in queryset:
             CoachTemplate.objects.create(

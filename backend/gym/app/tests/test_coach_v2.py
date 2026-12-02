@@ -17,6 +17,7 @@ from app.models import (ClientProgram, CoachTemplate, CustomUser, ExerciseLibrar
 
 
 def _settings(**kw):
+    """تنظیماتِ پلتفرم را پاک و با مقدارهای آزمایشی (و kw) دوباره می‌سازد."""
     PlatformSettings.objects.all().delete()
     base = dict(manual_billing_mode='tokens', manual_free_scope='account',
                 manual_program_free_quota=1, manual_program_token_cost=25,
@@ -27,20 +28,27 @@ def _settings(**kw):
 
 
 class _FakeAIResponse:
+    """پاسخِ ساختگیِ مدلِ AI."""
     class _M:
+        """message ساختگی."""
         def __init__(self, c):
+            """متن را نگه می‌دارد."""
             self.content = c
 
     class _C:
+        """choice ساختگی."""
         def __init__(self, c):
+            """message و finish_reason=stop را می‌سازد."""
             self.message = _FakeAIResponse._M(c)
             self.finish_reason = 'stop'
 
     class _U:
+        """usage ساختگی (توکن‌های ثابت)."""
         prompt_tokens = 1000
         completion_tokens = 2000
 
     def __init__(self, text):
+        """choices و usage را از متن می‌سازد."""
         self.choices = [self._C(text)]
         self.usage = self._U()
 
@@ -50,6 +58,7 @@ def fake_model(payloads, seen=None):
     queue = list(payloads)
 
     def _call(messages, max_tokens, temperature=0.35, **kw):
+        """جایگزینِ call_model: پیام‌ها را ثبت و پاسخِ بعدیِ صف (یا استثنا) را برمی‌گرداند."""
         if seen is not None:
             seen.append(messages)
         text = queue.pop(0) if queue else '{}'
@@ -61,7 +70,9 @@ def fake_model(payloads, seen=None):
 
 
 class _Base(APITestCase):
+    """پایهٔ آزمون‌ها: مربی، حرکتِ کتابخانه و تنظیمات."""
     def setUp(self):
+        """مربی را وارد می‌کند و تنظیمات/کتابخانهٔ حرکت را می‌سازد."""
         self.st = _settings()
         self.coach = CustomUser.objects.create_user(phone_number='09120000101', password='x',
                                                     gym_name='باشگاهِ آزمون')
@@ -76,6 +87,7 @@ class _Base(APITestCase):
         reset_cache()
 
     def create(self, name='رضا احمدی', **extra):
+        """یک برنامهٔ دستی از طریقِ API می‌سازد (نام، اعتبار، یک جلسه)."""
         data = {'name': name, 'validity_days': 30,
                 'days': [{'title': 'سینه', 'exercises': [
                     {'exercise_id': '9101', 'sets': 4, 'reps': 10}]}]}
@@ -83,6 +95,7 @@ class _Base(APITestCase):
         return self.client.post('/api/programs/manual/', data, format='json')
 
     def balance(self):
+        """موجودیِ مؤثرِ توکنِ مربی (بعد از refresh)."""
         self.coach.refresh_from_db()
         return self.coach.get_effective_token_balance()
 
@@ -91,7 +104,9 @@ class _Base(APITestCase):
 # ۱) قیمت و کسرِ توکن
 # ===========================================================================
 class PricingTests(_Base):
+    """آزمونِ قیمت‌گذاریِ برنامهٔ دستی و AI."""
     def test_first_manual_free_then_25_tokens_per_program(self):
+        """اولین برنامهٔ دستی رایگان و بعدی ۲۵ توکن است."""
         res = self.create()
         self.assertEqual(res.status_code, 201, res.data)
         self.assertTrue(res.data['was_free'])
@@ -107,6 +122,7 @@ class PricingTests(_Base):
         self.assertEqual(self.balance(), 50)
 
     def test_quota_endpoint_reports_account_scope(self):
+        """endpoint سهمیه دامنهٔ «حساب» را گزارش می‌کند."""
         q = self.client.get('/api/programs/manual/quota/', {'name': 'هر کس'}).data
         self.assertTrue(q['next_is_free'])
         self.assertEqual(q['free_scope'], 'account')
@@ -117,6 +133,7 @@ class PricingTests(_Base):
         self.assertEqual(q['ai_prompt_cost'], 25)
 
     def test_not_enough_tokens_creates_nothing(self):
+        """با توکنِ ناکافی چیزی ساخته نمی‌شود."""
         self.create()
         self.coach.token_balance = 10
         self.coach.save(update_fields=['token_balance'])
@@ -126,6 +143,7 @@ class PricingTests(_Base):
         self.assertEqual(self.balance(), 10)
 
     def test_settings_are_editable_from_admin(self):
+        """قیمت‌ها از ادمین قابلِ تغییرند."""
         self.st.manual_program_free_quota = 2
         self.st.manual_program_token_cost = 7
         self.st.save()
@@ -134,6 +152,7 @@ class PricingTests(_Base):
         self.assertEqual(res.data['charged_tokens'], 7)
 
     def test_ai_program_is_never_free(self):
+        """برنامهٔ AI هرگز رایگان نیست."""
         from app.views import live_program_type_costs
         self.assertEqual(self.coach.ai_free_left(), 0)
         with mock.patch('app.views.generate_program',
@@ -152,6 +171,7 @@ class PricingTests(_Base):
         self.assertIsNotNone(res.data['program']['gym_client'])
 
     def test_migration_sets_owner_pricing_on_live_row(self):
+        """migration قیمتِ مالک را روی ردیفِ زنده می‌گذارد."""
         import importlib
         mig = importlib.import_module('app.migrations.0045_pricing_v2_settings')
         from django.apps import apps as real_apps
@@ -170,7 +190,9 @@ class PricingTests(_Base):
 # ۲) پروفایلِ ورزشکار و صفِ تمدید
 # ===========================================================================
 class AthleteProfileTests(_Base):
+    """آزمونِ پروفایلِ ورزشکار و صفِ تمدید."""
     def test_new_name_creates_profile_and_same_name_appends(self):
+        """نامِ تازه پروفایل می‌سازد و همان نام به آن اضافه می‌شود."""
         a = self.create(name='رضا احمدی', age=30, height=180, weight=82, gender='M').data
         b = self.create(name='رضا  احمدي').data       # فاصله و «ي» عربی ⇒ همان نفر
         self.assertEqual(a['athlete']['id'], b['athlete']['id'])
@@ -187,6 +209,7 @@ class AthleteProfileTests(_Base):
         self.assertEqual(rows[0]['programs'][0]['remaining_days'], 30)
 
     def test_auto_profile_access_code_does_not_log_in(self):
+        """کدِ دسترسیِ پروفایلِ خودکار وارد نمی‌کند."""
         a = self.create().data
         profile = GymClient.objects.get(pk=a['athlete']['id'])
         self.client.force_authenticate(user=None)
@@ -195,6 +218,7 @@ class AthleteProfileTests(_Base):
         self.assertEqual(res.status_code, 403)
 
     def test_access_code_page_unchanged_but_app_sees_all(self):
+        """صفحهٔ کدِ دسترسی تغییر نمی‌کند ولی اپ همه را می‌بیند."""
         GymClient.objects.create(gym_owner=self.coach, name='کدِ دستی')
         self.create(name='خودکار')
         normal = self.client.get('/api/gym-clients/').data
@@ -207,16 +231,19 @@ class AthleteProfileTests(_Base):
         self.assertEqual(res.status_code, 200, res.data)
 
     def test_selected_profile_is_used_and_filled(self):
+        """پروفایلِ انتخاب‌شده در ساختِ برنامه به‌کار می‌رود."""
         gc = GymClient.objects.create(gym_owner=self.coach, name='مریم', age=25, weight=60)
         res = self.create(name='مریم', gym_client=gc.id)
         self.assertEqual(res.data['program']['gym_client'], gc.id)
         self.assertEqual(res.data['program']['age'], 25)
 
     def _expire(self, program_id, days_ago=40):
+        """برنامه را days_ago روز قدیمی می‌کند."""
         ClientProgram.objects.filter(pk=program_id).update(
             created_at=timezone.now() - timedelta(days=days_ago))
 
     def test_expired_athlete_enters_queue_and_leaves_on_new_program(self):
+        """ورزشکارِ منقضی وارد صفِ تمدید و با برنامهٔ تازه از آن خارج می‌شود."""
         pid = self.create(name='آرش').data['program']['id']
         self.assertEqual(self.client.get('/api/coach/renewals/').data['count'], 0)
         self._expire(pid)
@@ -228,6 +255,7 @@ class AthleteProfileTests(_Base):
         self.assertEqual(self.client.get('/api/coach/renewals/').data['count'], 0)
 
     def test_dismiss_removes_from_queue_but_keeps_profile(self):
+        """رد کردن از صف بدونِ حذفِ پروفایل."""
         pid = self.create(name='نیما').data['program']['id']
         self._expire(pid)
         res = self.client.post('/api/coach/renewals/dismiss/', {'program_id': pid}, format='json')
@@ -242,6 +270,7 @@ class AthleteProfileTests(_Base):
         self.assertEqual(self.client.get('/api/coach/renewals/').data['count'], 1)
 
     def test_dismiss_by_athlete_and_isolation_between_coaches(self):
+        """رد کردن بر پایهٔ ورزشکار و جداییِ مربی‌ها."""
         pid = self.create(name='سارا').data['program']['id']
         self._expire(pid)
         other = CustomUser.objects.create_user(phone_number='09120000102', password='x')
@@ -255,11 +284,13 @@ class AthleteProfileTests(_Base):
         self.assertEqual(self.client.get('/api/coach/renewals/').data['count'], 0)
 
     def test_program_without_validity_never_expires(self):
+        """برنامهٔ بدونِ مدت هرگز منقضی نمی‌شود."""
         res = self.create(name='قدیمی', validity_days=None)
         self._expire(res.data['program']['id'], days_ago=400)
         self.assertEqual(self.client.get('/api/coach/renewals/').data['count'], 0)
 
     def test_backfill_links_old_programs_by_name(self):
+        """backfill برنامه‌های قدیمی را با نام وصل می‌کند."""
         from django.core.management import call_command
         old = ClientProgram.objects.create(user=self.coach, name='علی  رضایی', source='manual',
                                            generated_workout='x', age=40)
@@ -276,13 +307,16 @@ class AthleteProfileTests(_Base):
 # ۳) تمپلیت‌ها
 # ===========================================================================
 class TemplateTests(_Base):
+    """آزمونِ تمپلیت‌های مربی."""
     def _payload(self, title='گرم کردن مبتدی', mode='prepend', path=('گرم کردن', 'مبتدی')):
+        """بدنهٔ نمونهٔ یک تمپلیت (عنوان، حالت، مسیرِ دسته، جلسه)."""
         return {'title': title, 'apply_mode': mode, 'category_path': list(path),
                 'sessions': [{'title': '', 'exercises': [
                     {'name': 'دوچرخه ثابت', 'sets': '1', 'reps': '10'},
                     {'exercise_id': '9101', 'name': 'x', 'sets': '2', 'reps': '15'}]}]}
 
     def test_three_kinds_and_nesting(self):
+        """سه نوعِ تمپلیت و دسته‌بندیِ تودرتو."""
         for title, mode, path in (('چربی‌سوزی', 'replace', ()),
                                   ('مبتدی', 'prepend', ('گرم کردن',)),
                                   ('متوسط', 'prepend', ('گرم کردن',)),
@@ -301,6 +335,7 @@ class TemplateTests(_Base):
         self.assertEqual(rows[0]['sessions'][0]['exercises'][1]['name'], 'پرس سینه با هالتر')
 
     def test_templates_may_include_nutrition_and_supplements(self):
+        """تمپلیت می‌تواند تغذیه و مکمل داشته باشد."""
         data = self._payload('رژیم کامل', 'replace', ())
         data['meal_days'] = [{'day': 1, 'meals': [{'title': 'صبحانه', 'content': 'نان و پنیر'}]}]
         data['supplements'] = [{'title': 'کراتین', 'content': '۵ گرم'}]
@@ -311,6 +346,7 @@ class TemplateTests(_Base):
         self.assertEqual(res.data['medications'][0]['title'], 'آهن')
 
     def test_edit_and_delete_own(self):
+        """ویرایش و حذفِ تمپلیتِ خود."""
         tid = self.client.post('/api/coach-templates/', self._payload(), format='json').data['id']
         res = self.client.put('/api/coach-templates/%s/' % tid,
                               dict(self._payload(), title='گرم کردنِ تازه', apply_mode='append'),
@@ -325,6 +361,7 @@ class TemplateTests(_Base):
         self.assertFalse(CoachTemplate.objects.filter(pk=tid).exists())
 
     def test_admin_templates_go_to_every_coach_but_only_admin_edits(self):
+        """تمپلیتِ ادمین به همهٔ مربی‌ها می‌رسد ولی فقط ادمین ویرایشش می‌کند."""
         from app.coach_templates import clean_content
         g = CoachTemplate.objects.create(owner=None, title='سرد کردن', apply_mode='append',
                                          content=clean_content({'sessions': [{'exercises': [
@@ -341,6 +378,7 @@ class TemplateTests(_Base):
             self.assertEqual(self.client.delete('/api/coach-templates/%s/' % g.id).status_code, 403)
 
     def test_own_templates_are_private(self):
+        """تمپلیتِ شخصی خصوصی است."""
         tid = self.client.post('/api/coach-templates/', self._payload(), format='json').data['id']
         other = CustomUser.objects.create_user(phone_number='09120000203', password='x')
         self.client.force_authenticate(user=other)
@@ -348,6 +386,7 @@ class TemplateTests(_Base):
         self.assertEqual(self.client.get('/api/coach-templates/%s/' % tid).status_code, 404)
 
     def test_empty_or_bad_template_is_rejected(self):
+        """تمپلیتِ خالی/بد رد می‌شود."""
         res = self.client.post('/api/coach-templates/', {'title': 'خالی', 'sessions': []},
                                format='json')
         self.assertEqual(res.status_code, 400)
@@ -356,6 +395,7 @@ class TemplateTests(_Base):
         self.assertEqual(res.status_code, 400)
 
     def test_admin_text_editor_round_trip(self):
+        """ویرایشگرِ متنیِ ادمین رفت‌وبرگشت درست است."""
         from app import coach_templates as ct
         text = ('جلسه: پایین‌تنه\nپرس سینه با هالتر | 4 | 12 | 60\n+ قفسه سینه با دمبل | 4 | 10\n'
                 'اسکوات | 3 | 8')
@@ -373,6 +413,7 @@ class TemplateTests(_Base):
         self.assertEqual(again[0]['exercises'][1]['superset'], again[0]['exercises'][0]['superset'])
 
     def test_admin_form_saves_global_template(self):
+        """فرمِ ادمین تمپلیتِ عمومی را ذخیره می‌کند."""
         from app.admin import CoachTemplateAdminForm
         form = CoachTemplateAdminForm(data={
             'title': 'گرم کردن حرفه‌ای', 'category': 'گرم کردن', 'apply_mode': 'prepend',
@@ -389,7 +430,9 @@ class TemplateTests(_Base):
 # ۴) سوپرست
 # ===========================================================================
 class SupersetTests(_Base):
+    """آزمونِ سوپرست."""
     def test_superset_groups_are_kept_and_printed_in_owner_format(self):
+        """گروهِ سوپرست حفظ و با قالبِ مالک چاپ می‌شود."""
         res = self.create(days=[{'title': '', 'exercises': [
             {'exercise_id': '9101', 'sets': 3, 'reps': 10, 'superset': 7, 'superset_rounds': 4},
             {'exercise_id': '9102', 'sets': 3, 'reps': 12, 'superset': 7},
@@ -405,6 +448,7 @@ class SupersetTests(_Base):
         self.assertIn('2. شنا — 3×20', text)
 
     def test_legacy_app_note_is_understood(self):
+        """یادداشتِ قدیمیِ اپ فهمیده می‌شود."""
         res = self.create(days=[{'title': '', 'exercises': [
             {'name': 'الف', 'sets': 3, 'reps': 8, 'note': 'سوپرست 1، 3 دور'},
             {'name': 'ب', 'sets': 3, 'reps': 9, 'note': 'سوپرست 1، 3 دور'},
@@ -415,6 +459,7 @@ class SupersetTests(_Base):
         self.assertIn('الف × ب — 3 - 8 9', res.data['program']['generated_workout'])
 
     def test_pdf_model_links_every_superset_member(self):
+        """مدلِ PDF برای هر عضوِ سوپرست لینک دارد."""
         from pdf_generator.pdf_gen import workout_model
         res = self.create(days=[{'title': '', 'exercises': [
             {'exercise_id': '9101', 'sets': 3, 'reps': 10, 'superset': 1},
@@ -429,6 +474,7 @@ class SupersetTests(_Base):
         self.assertIn('3 - 10 12', nums)
 
     def test_ai_superset_line_gets_two_links_and_same_format(self):
+        """خطِ سوپرستِ AI دو لینک و همان قالب را می‌گیرد."""
         from pdf_generator.pdf_gen import _ai_move_item
         item = _ai_move_item('۳', 'پرس سینه با هالتر × قفسه سینه با دمبل — ۳×۱۲')
         self.assertTrue(item['superset'])
@@ -441,16 +487,19 @@ class SupersetTests(_Base):
 # ۵) محاسبهٔ هوشمند و درخواستِ سریع (فقط تغذیه)
 # ===========================================================================
 def _meal_days(calc=False):
+    """سه روزِ غذاییِ نمونه (با/بدونِ محاسبهٔ تغذیه)."""
     return [{'day': d, 'calculate_nutrition': calc, 'meals': [
         {'title': 'صبحانه', 'content': 'نان سنگک ۶۰ گرم، پنیر ۳۰ گرم'},
         {'title': 'ناهار', 'content': 'برنج ۱۵۰ گرم، مرغ ۱۵۰ گرم'}]} for d in range(1, 4)]
 
 
 class SmartCalcTests(_Base):
+    """آزمونِ «محاسبهٔ هوشمندِ تغذیه»."""
     TOTALS = {'days': [{'day': d, 'calories': 1800 + d, 'protein': 120, 'carbs': 200,
                         'fat': 60, 'fiber': 25} for d in range(1, 4)]}
 
     def test_on_appends_totals_like_ai_programs(self):
+        """روشن، جمعِ روز را مثلِ برنامهٔ AI اضافه می‌کند."""
         with mock.patch('ai_engine.ai_generator.call_model', fake_model([self.TOTALS])):
             res = self.create(meal_days=_meal_days(calc=True))
         self.assertEqual(res.status_code, 201, res.data)
@@ -460,6 +509,7 @@ class SmartCalcTests(_Base):
         self.assertEqual(res.data['manual_plan']['nutrition_totals']['2']['calories'], 1802)
 
     def test_off_adds_nothing_and_never_calls_the_model(self):
+        """خاموش چیزی اضافه نمی‌کند و مدل را صدا نمی‌زند."""
         with mock.patch('ai_engine.ai_generator.call_model',
                         side_effect=AssertionError('نباید صدا زده شود')):
             res = self.create(meal_days=_meal_days(calc=False))
@@ -468,6 +518,7 @@ class SmartCalcTests(_Base):
         self.assertNotIn('nutrition_totals', res.data['manual_plan'])
 
     def test_failure_still_builds_program_and_refunds_calc_cost(self):
+        """شکستِ محاسبه برنامه را می‌سازد و هزینهٔ محاسبه را برمی‌گرداند."""
         self.st.manual_smart_calc_token_cost = 5
         self.st.save()
         with mock.patch('ai_engine.ai_generator.call_model',
@@ -480,7 +531,9 @@ class SmartCalcTests(_Base):
 
 
 class NutritionPromptGuardTests(_Base):
+    """آزمونِ مهارِ پرامپتِ تغذیه (فقط تغذیه تغییر کند)."""
     def _ai_days(self, n=7, evil=False):
+        """پاسخِ ساختگیِ n روزه (با evil: تلاش برای تغییرِ غیرِ تغذیه)."""
         days = []
         for d in range(1, n + 1):
             days.append({'day': d, 'meals': [
@@ -494,6 +547,7 @@ class NutritionPromptGuardTests(_Base):
         return out
 
     def test_prompt_only_changes_nutrition_even_if_asked_otherwise(self):
+        """پرامپت فقط تغذیه را عوض می‌کند حتی اگر خلافش خواسته شود."""
         seen = []
         with mock.patch('ai_engine.ai_generator.call_model',
                         fake_model([self._ai_days(evil=True)], seen)):
@@ -524,6 +578,7 @@ class NutritionPromptGuardTests(_Base):
         self.assertEqual(res.data['charged_tokens'], 25)
 
     def test_empty_table_takes_the_days_the_answer_has(self):
+        """جدولِ خالی روزهای پاسخ را می‌گیرد."""
         # مربی روزی ننوشته ⇒ تعدادِ روز را درخواست/پاسخ تعیین می‌کند (۲٫۱: دیگر به ۷ پر نمی‌شود)
         with mock.patch('ai_engine.ai_generator.call_model',
                         fake_model([self._ai_days(n=3)])):
@@ -532,6 +587,7 @@ class NutritionPromptGuardTests(_Base):
         self.assertEqual([d['day'] for d in res.data['manual_plan']['meal_days']], [1, 2, 3])
 
     def test_with_smart_calc_totals_come_from_the_same_answer(self):
+        """با محاسبهٔ هوشمند جمع‌ها از همان پاسخ می‌آید."""
         with mock.patch('ai_engine.ai_generator.call_model', fake_model([self._ai_days()])):
             res = self.create(meal_days=_meal_days(calc=True), nutrition_prompt='کم‌کربوهیدرات کن')
         meal = res.data['program']['generated_meal_plan']
@@ -540,6 +596,7 @@ class NutritionPromptGuardTests(_Base):
         self.assertEqual(sorted(res.data['manual_plan']['nutrition_totals']), ['1', '2', '3'])
 
     def test_model_failure_refunds_everything_and_creates_nothing(self):
+        """شکستِ مدل همه‌چیز را برمی‌گرداند و چیزی نمی‌سازد."""
         self.create()            # برنامهٔ رایگان مصرف شد
         with mock.patch('ai_engine.ai_generator.call_model',
                         fake_model([RuntimeError('down'), RuntimeError('down')])):
@@ -553,15 +610,18 @@ class ManualDaysStayTests(_Base):
     """نسخهٔ ۲٫۱ (خواستهٔ مالک): در برنامهٔ دستی هیچ کمکِ هوش مصنوعی روز اضافه نمی‌کند."""
 
     def _days(self, numbers, calc=False):
+        """روزهای غذاییِ نوشته‌شده با شماره‌های numbers."""
         return [{'day': d, 'calculate_nutrition': calc, 'meals': [
             {'title': 'صبحانه', 'content': 'نان سنگک ۶۰ گرم، پنیر ۳۰ گرم'}]} for d in numbers]
 
     def _answer(self, numbers):
+        """پاسخِ ساختگیِ مدل برای روزهای numbers."""
         return {'days': [{'day': d, 'meals': [{'title': 'صبحانه', 'content': 'جو دوسر ۵۰ گرم'}],
                           'totals': {'calories': 1500 + d, 'protein': 100, 'carbs': 150,
                                      'fat': 50, 'fiber': 20}} for d in numbers]}
 
     def test_two_written_days_stay_two_days_with_prompt(self):
+        """دو روزِ نوشته‌شده با پرامپت دو روز می‌ماند."""
         seen = []
         with mock.patch('ai_engine.ai_generator.call_model',
                         fake_model([self._answer(range(1, 8))], seen)):
@@ -579,6 +639,7 @@ class ManualDaysStayTests(_Base):
         self.assertNotIn('۷ روز', prompt)
 
     def test_day_the_model_skips_keeps_the_coach_text(self):
+        """روزی که مدل جا بیندازد متنِ مربی می‌ماند."""
         days = self._days([1, 3])
         days[1]['meals'][0]['content'] = 'متنِ خودِ مربی برای روز سوم'
         with mock.patch('ai_engine.ai_generator.call_model',
@@ -590,6 +651,7 @@ class ManualDaysStayTests(_Base):
         self.assertEqual(plan_days[1]['meals'][0]['content'], 'متنِ خودِ مربی برای روز سوم')
 
     def test_smart_calc_alone_never_adds_days(self):
+        """محاسبهٔ هوشمندِ تنها روز اضافه نمی‌کند."""
         with mock.patch('ai_engine.ai_generator.call_model',
                         fake_model([{'days': [{'day': d, 'calories': 1800, 'protein': 120,
                                                'carbs': 200, 'fat': 60, 'fiber': 25}
@@ -602,6 +664,7 @@ class ManualDaysStayTests(_Base):
         self.assertNotIn('روز 3', res.data['program']['generated_meal_plan'])
 
     def test_global_smart_chip_with_prompt_counts_only_written_days(self):
+        """چیپِ سراسریِ هوشمند فقط روزهای نوشته‌شده را می‌شمارد."""
         # تیکِ «محاسبه هوشمند» در حالتِ هوش مصنوعی همهٔ ۷ روز را علامت می‌زند؛ روزهای خالی هم
         # می‌آیند ولی فقط روزهای نوشته‌شده برمی‌گردند
         days = self._days([1, 2], calc=True) + [
@@ -613,9 +676,11 @@ class ManualDaysStayTests(_Base):
         self.assertEqual([d['day'] for d in res.data['manual_plan']['meal_days']], [1, 2])
 
     def test_nutrition_helpers_ask_for_low_reasoning(self):
+        """کمکی‌های تغذیه استدلالِ کم می‌خواهند."""
         efforts = []
 
         def fake(messages, max_tokens, temperature=0.35, **kw):
+            """call_model ساختگی که reasoning_effort را ثبت می‌کند."""
             efforts.append(kw.get('reasoning_effort'))
             return _FakeAIResponse(json.dumps(self._answer([1, 2]))), {'model_name': 'fake'}
         with mock.patch('ai_engine.ai_generator.call_model', fake):
@@ -629,6 +694,7 @@ class AIProgramDefaultTests(TestCase):
     """پیش‌فرضِ ۲٫۱: برنامهٔ کامل همان یک درخواستِ قبلی است (راهِ همزمان خاموش)."""
 
     def test_both_is_still_one_call_without_reasoning_override(self):
+        """«هر دو» هنوز یک فراخوانی است و reasoning را بازنویسی نمی‌کند."""
         from ai_engine import ai_generator as G
         user = CustomUser.objects.create_user(phone_number='09120000303', password='x')
         program = ClientProgram.objects.create(user=user, name='علی', program_type='both',
@@ -636,6 +702,7 @@ class AIProgramDefaultTests(TestCase):
         calls = []
 
         def fake(messages, max_tokens, temperature=0.35, **kw):
+            """call_model ساختگی که آرگومان‌ها را ثبت می‌کند."""
             calls.append((max_tokens, kw))
             return _FakeAIResponse('## برنامه ورزشی\nتست\n\n## برنامه غذایی\nروز'), \
                 {'name': 'f', 'model_name': 'f'}
@@ -651,6 +718,7 @@ class AIProgramSpeedTests(TestCase):
     مصنوعی همان ۷ روزِ تغذیه را نگه می‌دارد."""
 
     def setUp(self):
+        """تنظیمات و ارائه‌دهنده را می‌سازد."""
         patcher = mock.patch.multiple('ai_engine.ai_generator', PARALLEL_BOTH=True,
                                       PROGRAM_REASONING_EFFORT='low')
         patcher.start()
@@ -664,6 +732,7 @@ class AIProgramSpeedTests(TestCase):
 
     @staticmethod
     def _days(numbers):
+        """متنِ روزهای غذاییِ n روزه با جمعِ هر روز."""
         fa = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
         return '\n\n'.join(
             '### روز %s\n\n**صبحانه:**\nنان ۶۰ گرم\n\n---------\n\nجمع روز %s: کالری ۲۰۰۰ | '
@@ -671,9 +740,11 @@ class AIProgramSpeedTests(TestCase):
                 str(n).translate(fa), str(n).translate(fa)) for n in numbers)
 
     def _fake(self, seen, threads=None, second_part_days=(5, 6, 7)):
+        """call_model ساختگیِ بخش‌های موازی را می‌سازد (ثبتِ پیام‌ها و ترد‌ها)."""
         import threading
 
         def fake(messages, max_tokens, temperature=0.35, **kw):
+            """بر پایهٔ پرامپت پاسخِ ورزشی یا روزهای غذایی را برمی‌گرداند."""
             if threads is not None:
                 threads.add(threading.current_thread().name)
             prompt = messages[1]['content']
@@ -698,6 +769,7 @@ class AIProgramSpeedTests(TestCase):
         return fake
 
     def test_both_is_built_from_three_parallel_parts(self):
+        """«هر دو» از سه بخشِ موازی ساخته می‌شود."""
         from ai_engine import ai_generator as G
         seen, threads = [], set()
         with mock.patch('ai_engine.ai_generator.call_model', self._fake(seen, threads)):
@@ -729,6 +801,7 @@ class AIProgramSpeedTests(TestCase):
         self.assertNotIn('### وعده تمرین', first + second)
 
     def test_mismatched_part_falls_back_to_one_meal_call(self):
+        """بخشِ ناهماهنگ به یک فراخوانیِ کاملِ غذایی برمی‌گردد."""
         from ai_engine import ai_generator as G
         seen = []
         with mock.patch('ai_engine.ai_generator.call_model',
@@ -742,6 +815,7 @@ class AIProgramSpeedTests(TestCase):
         self.assertEqual(usage.output_tokens, 24000)
 
     def test_meal_only_program_is_one_call_plus_totals(self):
+        """برنامهٔ فقط‌غذایی یک فراخوانی + جمع‌هاست."""
         from ai_engine import ai_generator as G
         seen = []
         self.program.program_type = 'meal'
@@ -753,6 +827,7 @@ class AIProgramSpeedTests(TestCase):
         self.assertIn('جمع روز ۷: کالری ۲۱۰۷', meal)
 
     def test_day_totals_are_replaced_only_inside_each_day(self):
+        """جمعِ روز فقط داخلِ همان روز جایگزین می‌شود."""
         from ai_engine import ai_generator as G
         text = ('## برنامه غذایی\n\nاستراتژی: x\n\n### روز ۱\n\n**صبحانه:**\nنان ۶۰ گرم\n\n'
                 '---------\n\nجمع روز ۱: کالری ۹۹۹ | پروتئین ۱g | کربوهیدرات ۱g | چربی ۱g | فیبر ۱g'
@@ -771,9 +846,11 @@ class AIProgramSpeedTests(TestCase):
         self.assertIn('کراتین', new)
 
     def test_one_failing_half_fails_the_whole_program(self):
+        """شکستِ یک نیمه کلِ برنامه را شکست می‌دهد."""
         from ai_engine import ai_generator as G
 
         def fake(messages, max_tokens, temperature=0.35, **kw):
+            """رفتار: بخشِ غذایی خطا می‌دهد، ورزشی پاسخ."""
             if 'یک بخش اصلی داشته باشد: `## برنامه غذایی`' in messages[1]['content']:
                 raise RuntimeError('provider down')
             return _FakeAIResponse('## برنامه ورزشی\nتست'), {'name': 'f', 'model_name': 'f'}
@@ -782,6 +859,7 @@ class AIProgramSpeedTests(TestCase):
                 G.generate_program(self.program.id, 'both')
 
     def test_rejected_reasoning_effort_is_dropped_and_retried(self):
+        """reasoning_effortِ ردشده حذف و دوباره تلاش می‌شود."""
         from unittest.mock import MagicMock
         from ai_engine.ai_generator import call_model
         from app.models import APIConfig
@@ -805,12 +883,15 @@ class AIProgramSpeedTests(TestCase):
 # ۶) PDF
 # ===========================================================================
 class ManualPdfTests(_Base):
+    """آزمونِ PDFِ برنامهٔ دستی."""
     def _program(self, **extra):
+        """برنامهٔ دستی می‌سازد (۲۰۱) و ClientProgram را برمی‌گرداند."""
         res = self.create(**extra)
         self.assertEqual(res.status_code, 201, res.data)
         return ClientProgram.objects.get(pk=res.data['program']['id'])
 
     def test_manual_nutrition_is_a_table_per_day_like_ai(self):
+        """تغذیهٔ دستی مثلِ AI جدولِ هر روز است."""
         from pdf_generator.pdf_gen import _build_html
         program = self._program(meal_days=_meal_days(),
                                 supplements=[{'title': 'کراتین', 'content': '۵ گرم'}],
@@ -825,12 +906,14 @@ class ManualPdfTests(_Base):
         self.assertIn('داروها', body)
 
     def test_manual_pdf_never_mentions_ai(self):
+        """PDFِ دستی هرگز به AI اشاره نمی‌کند."""
         from pdf_generator.pdf_gen import DISCLAIMER_TEXT, MANUAL_NOTE_TEXT, _build_html
         html = _build_html(self._program(meal_days=_meal_days()), 'both')
         self.assertNotIn(DISCLAIMER_TEXT, html)
         self.assertIn(MANUAL_NOTE_TEXT, html)
 
     def test_workout_is_centred_and_rtl_ordered(self):
+        """برنامهٔ ورزشی وسط‌چین و با ترتیبِ راست‌به‌چپ است."""
         from pdf_generator.pdf_gen import _build_html
         program = self._program(days=[
             {'title': 'الف', 'exercises': [{'exercise_id': '9101', 'sets': 3, 'reps': 8}]},
@@ -842,6 +925,7 @@ class ManualPdfTests(_Base):
         self.assertLess(body.index('data-session="2"'), body.index('data-session="1"'))
 
     def test_real_pdf_fits_and_links(self):
+        """PDFِ واقعی در صفحه جا می‌شود و لینک دارد."""
         from pdf_generator.pdf_gen import generate_pdf
         long_day = {'title': 'بلند', 'exercises': [
             {'name': 'حرکت %d' % i, 'sets': 3, 'reps': 10} for i in range(1, 26)]}
@@ -861,6 +945,7 @@ class ManualPdfTests(_Base):
         self.assertTrue(content.startswith(b'%PDF'))
 
     def test_existing_old_manual_programs_still_print(self):
+        """برنامه‌های دستیِ قدیمی هنوز چاپ می‌شوند."""
         from pdf_generator.pdf_gen import generate_pdf
         old = ClientProgram.objects.create(
             user=self.coach, name='قدیمی', source='manual', program_type='both',
@@ -876,7 +961,9 @@ class ManualPdfTests(_Base):
 
 
 class ValidityModelTests(TestCase):
+    """آزمونِ وضعیتِ اعتبارِ برنامه."""
     def test_state(self):
+        """وضعیت‌ها (بدونِ مدت، فعال، رو به پایان، منقضی)."""
         coach = CustomUser.objects.create_user(phone_number='09120000301', password='x')
         p = ClientProgram.objects.create(user=coach, name='x', validity_days=10)
         self.assertEqual(p.validity_state()[0], 'active')

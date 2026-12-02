@@ -1,3 +1,7 @@
+// مدلِ حرکتِ کتابخانه (CoachExercise) و نتیجهٔ صفحه‌بندی‌شدهٔ جست‌وجو (ExercisePageResult) + کمکی‌های تبدیلِ JSON.
+// استفاده: coach_tools_api، exercise_library_page، exercise_picker، manual_program_models.
+
+/// یک حرکتِ کتابخانه (نام، عضله، دستگاه، رسانه، مالک).
 class CoachExercise {
   const CoachExercise({
     required this.externalId,
@@ -43,8 +47,10 @@ class CoachExercise {
   final String brand;
   final String attribution;
 
+  /// آیا ساختهٔ خودِ مربی است؟
   bool get isCoachOwned => source.toLowerCase() == 'coach';
 
+  /// بهترین آدرسِ رسانه (GIF یا تصویر).
   String? get preferredMediaUrl {
     final gif = gifUrl?.trim();
     if (gif != null && gif.isNotEmpty) return gif;
@@ -52,6 +58,7 @@ class CoachExercise {
     return thumbnail == null || thumbnail.isEmpty ? null : thumbnail;
   }
 
+  /// از JSON می‌سازد.
   factory CoachExercise.fromJson(Map<String, dynamic> json) {
     final persianName = _text(json['name_fa']);
     final englishName = _text(json['name']);
@@ -93,6 +100,7 @@ class CoachExercise {
   }
 }
 
+/// یک صفحه از نتیجهٔ جست‌وجوی حرکت‌ها.
 class ExercisePageResult {
   const ExercisePageResult({
     required this.items,
@@ -106,8 +114,10 @@ class ExercisePageResult {
   final int page;
   final int pageSize;
 
+  /// آیا صفحهٔ بعدی هست؟
   bool get hasMore => page * pageSize < total;
 
+  /// از JSON می‌سازد.
   factory ExercisePageResult.fromJson(Map<String, dynamic> json) {
     final rawItems = json['results'];
     final items = rawItems is List
@@ -128,21 +138,25 @@ class ExercisePageResult {
   }
 }
 
+/// مقدار را به رشته می‌کند.
 String _text(dynamic value, {String fallback = ''}) {
   final result = value?.toString().trim() ?? '';
   return result.isEmpty ? fallback : result;
 }
 
+/// رشته یا null.
 String? _nullableText(dynamic value) {
   final result = _text(value);
   return result.isEmpty ? null : result;
 }
 
+/// عدد صحیح یا null.
 int? _integer(dynamic value) {
   if (value is int) return value;
   return int.tryParse(value?.toString() ?? '');
 }
 
+/// فهرستِ رشته از لیست یا متنِ جداشده با «،»/خط.
 List<String> _stringList(dynamic value) {
   if (value is List) {
     return value

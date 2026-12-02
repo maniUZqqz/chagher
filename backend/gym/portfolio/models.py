@@ -27,6 +27,7 @@ _year = dict(null=True, blank=True,
 
 
 def _unique_slug(model, text, pk, field='slug', fallback='item'):
+    """نامکِ (slug) یکتا برای مدلِ model از متنِ text می‌سازد (حروفِ فارسی مجاز)؛ اگر تکراری بود -2، -3… می‌گذارد؛ متنِ خالی ⇒ fallback."""
     base = slugify(text or '', allow_unicode=True)[:70] or fallback
     slug, n = base, 2
     while model.objects.filter(**{field: slug}).exclude(pk=pk).exists():
@@ -42,11 +43,13 @@ class MemberItem(models.Model):
     is_published = models.BooleanField('منتشر شود', default=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         abstract = True
 
 
 # ─────────────────────────── شبکه‌های اجتماعی ───────────────────────────
 class SocialLink(MemberItem):
+    """شبکهٔ اجتماعی/لینکِ یک عضو (نوع، نشانی، برچسب)."""
     KINDS = [
         ('linkedin', 'لینکدین'), ('instagram', 'اینستاگرام'), ('telegram', 'تلگرام'),
         ('github', 'گیت‌هاب'), ('gitlab', 'گیت‌لب'), ('website', 'وب‌سایت'),
@@ -67,16 +70,19 @@ class SocialLink(MemberItem):
     label = models.CharField('برچسب (اختیاری)', max_length=60, blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'شبکهٔ اجتماعی'
         verbose_name_plural = 'شبکه‌های اجتماعی'
         ordering = ['order', 'id']
 
     def save(self, *args, **kwargs):
+        """نشانی را نرمال می‌کند (@id ⇒ آدرسِ کامل، افزودنِ https://) و ذخیره می‌کند."""
         self.url = self.normalized_url(self.kind, self.url)
         super().save(*args, **kwargs)
 
     @classmethod
     def normalized_url(cls, kind, url):
+        """(متدِ کلاسی) نشانیِ ورودی را به URL کاملِ معتبر برای نوعِ kind تبدیل می‌کند."""
         url = (url or '').strip()
         if url.startswith('@') and kind in cls.HANDLE_BASE:
             return cls.HANDLE_BASE[kind] + url[1:]
@@ -86,18 +92,22 @@ class SocialLink(MemberItem):
 
     @property
     def icon(self):
+        """نامِ آیکونِ نوعِ شبکه برای قالب."""
         return self.ICONS.get(self.kind, 'link-45deg')
 
     @property
     def title(self):
+        """برچسبِ نمایشی: label یا نامِ نوع."""
         return self.label or self.get_kind_display()
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f'{self.get_kind_display()}: {self.url}'
 
 
 # ─────────────────────────── سوابقِ کاری ───────────────────────────
 class Experience(MemberItem):
+    """یک سابقهٔ کاری (سمت، سازمان، بازهٔ زمانی، شرح)."""
     TYPES = [('full', 'تمام‌وقت'), ('part', 'پاره‌وقت'), ('contract', 'قراردادی / پروژه‌ای'),
              ('freelance', 'آزادکار'), ('intern', 'کارآموزی'), ('volunteer', 'داوطلبانه')]
 
@@ -114,24 +124,29 @@ class Experience(MemberItem):
                                    help_text='هر خط یک بند (بولت) می‌شود.')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'سابقهٔ کاری'
         verbose_name_plural = 'سوابقِ کاری'
         ordering = ['order', '-is_current', '-start_year', '-start_month', 'id']
 
     @property
     def period(self):
+        """بازهٔ زمانیِ فارسی («فروردین ۱۴۰۱ — تا کنون»)."""
         return format_range(self.start_year, self.start_month, self.end_year, self.end_month,
                             self.is_current)
 
     @property
     def bullets(self):
+        """شرحِ سابقه را به فهرستِ بولت (هر خط یک مورد) می‌شکند."""
         return _bullets(self.description)
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f'{self.role} — {self.organisation}'
 
 
 def _bullets(text):
+    """متن را خط‌به‌خط به فهرست تبدیل می‌کند و نشانه‌های بولت (- • * …) را برمی‌دارد."""
     out = []
     for line in (text or '').splitlines():
         line = re.sub(r'^\s*[-•*–▪●]\s*', '', line).strip()
@@ -142,6 +157,7 @@ def _bullets(text):
 
 # ─────────────────────────── تحصیلات ───────────────────────────
 class Education(MemberItem):
+    """یک مدرکِ تحصیلی."""
     degree = models.CharField('مقطع', max_length=80, help_text='مثل کارشناسی، کارشناسی ارشد، دیپلم')
     field = models.CharField('رشته', max_length=150, blank=True)
     institution = models.CharField('دانشگاه / مؤسسه', max_length=150)
@@ -152,25 +168,30 @@ class Education(MemberItem):
     description = models.TextField('توضیح (اختیاری)', blank=True, help_text='معدل، پایان‌نامه، … — هر خط یک بند')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تحصیلات'
         verbose_name_plural = 'تحصیلات'
         ordering = ['order', '-is_current', '-end_year', '-start_year', 'id']
 
     @property
     def period(self):
+        """بازهٔ تحصیل («… — در حالِ تحصیل» برای جاری)."""
         return format_range(self.start_year, None, self.end_year, None, self.is_current,
                             current_label='در حالِ تحصیل')
 
     @property
     def bullets(self):
+        """شرح را به فهرستِ بولت می‌شکند."""
         return _bullets(self.description)
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f'{self.degree} {self.field} — {self.institution}'
 
 
 # ─────────────────────────── مدرک و دوره ───────────────────────────
 class Certification(MemberItem):
+    """گواهی/دوره (عنوان، صادرکننده، تاریخ، شناسه، لینک یا فایل)."""
     title = models.CharField('عنوانِ مدرک / دوره', max_length=200)
     issuer = models.CharField('صادرکننده', max_length=150, blank=True)
     year = models.PositiveSmallIntegerField('سال', help_text=YEAR_HELP, **_year)
@@ -181,24 +202,29 @@ class Certification(MemberItem):
                             validators=[FileExtensionValidator(['pdf', 'jpg', 'jpeg', 'png', 'webp'])])
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'مدرک یا دوره'
         verbose_name_plural = 'مدارک و دوره‌ها'
         ordering = ['order', '-year', '-month', 'id']
 
     @property
     def date_label(self):
+        """تاریخِ دریافتِ گواهی به‌صورتِ «ماه سال»."""
         return format_ym(self.year, self.month)
 
     @property
     def link(self):
+        """لینکِ گواهی: url یا آدرسِ فایلِ بارگذاری‌شده."""
         return self.url or (self.file.url if self.file else '')
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
 
 # ─────────────────────────── مهارت ───────────────────────────
 class Skill(MemberItem):
+    """یک مهارت با سطحِ ۱ تا ۵ و گروه."""
     LEVELS = [(1, 'مقدماتی'), (2, 'متوسط'), (3, 'خوب'), (4, 'پیشرفته'), (5, 'متخصص')]
 
     name = models.CharField('مهارت', max_length=80)
@@ -207,20 +233,24 @@ class Skill(MemberItem):
     level = models.PositiveSmallIntegerField('سطح', choices=LEVELS, default=3)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'مهارت'
         verbose_name_plural = 'مهارت‌ها'
         ordering = ['order', 'id']
 
     @property
     def percent(self):
+        """سطح را به درصد برای نوارِ مهارت برمی‌گرداند (سطح × ۲۰)."""
         return self.level * 20
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
 
 # ─────────────────────────── زبان ───────────────────────────
 class LanguageSkill(MemberItem):
+    """تسلط بر یک زبان (سطح)."""
     LEVELS = [('native', 'زبانِ مادری'), ('c2', 'تسلطِ کامل (C2)'), ('c1', 'پیشرفته (C1)'),
               ('b2', 'بالاتر از متوسط (B2)'), ('b1', 'متوسط (B1)'), ('a2', 'مقدماتی (A2)'),
               ('a1', 'آشنایی (A1)')]
@@ -230,20 +260,24 @@ class LanguageSkill(MemberItem):
     level = models.CharField('سطح', max_length=8, choices=LEVELS, default='b1')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'زبان'
         verbose_name_plural = 'زبان‌ها'
         ordering = ['order', 'id']
 
     @property
     def percent(self):
+        """سطحِ زبان را به درصدِ نوار تبدیل می‌کند."""
         return self.PERCENT.get(self.level, 50)
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.language
 
 
 # ─────────────────────────── افتخار ───────────────────────────
 class Award(MemberItem):
+    """یک جایزه/افتخار."""
     title = models.CharField('عنوان', max_length=200)
     issuer = models.CharField('اهداکننده', max_length=150, blank=True)
     year = models.PositiveSmallIntegerField('سال', help_text=YEAR_HELP, **_year)
@@ -251,35 +285,42 @@ class Award(MemberItem):
     url = models.URLField('لینک', blank=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'افتخار / جایزه'
         verbose_name_plural = 'افتخارات و جوایز'
         ordering = ['order', '-year', 'id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
 
 # ─────────────────────────── نمونه‌کار ───────────────────────────
 class PortfolioCategory(models.Model):
+    """دسته‌بندیِ نمونه‌کارها."""
     name = models.CharField('نامِ دسته', max_length=80)
     slug = models.SlugField('نامک', max_length=80, unique=True, allow_unicode=True, blank=True)
     order = models.PositiveSmallIntegerField('ترتیب', default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'دستهٔ نمونه‌کار'
         verbose_name_plural = 'دسته‌های نمونه‌کار'
         ordering = ['order', 'name']
 
     def save(self, *args, **kwargs):
+        """اگر نامک خالی بود از نامِ دسته می‌سازد و ذخیره می‌کند."""
         if not self.slug:
             self.slug = _unique_slug(PortfolioCategory, self.name, self.pk, fallback='category')
         super().save(*args, **kwargs)
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
 
 class PortfolioProject(models.Model):
+    """یک پروژهٔ نمونه‌کار: عنوان، دسته، کاور، توضیح، مشتری، تاریخ، برچسب‌ها، ویدیو و اعضای تیم."""
     title = models.CharField('عنوانِ پروژه', max_length=200)
     slug = models.SlugField('نامک (آدرس)', max_length=90, unique=True, allow_unicode=True, blank=True,
                             help_text='آخرِ آدرس: chagher.ir/portfolio/<b>نامک</b>/ — خالی بماند از عنوان ساخته می‌شود.')
@@ -312,28 +353,34 @@ class PortfolioProject(models.Model):
     updated_at = models.DateTimeField('آخرین تغییر', auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'نمونه‌کار (پروژه)'
         verbose_name_plural = 'نمونه‌کارها (پروژه‌ها)'
         ordering = ['-is_featured', 'order', '-year', '-month', '-id']
 
     def save(self, *args, **kwargs):
+        """اگر نامک خالی بود از عنوان می‌سازد و ذخیره می‌کند."""
         if not self.slug:
             self.slug = _unique_slug(PortfolioProject, self.title, self.pk, fallback='project')
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
+        """آدرسِ صفحهٔ پروژه (/portfolio/<نامک>/)."""
         return reverse('portfolio-detail', kwargs={'slug': self.slug})
 
     @property
     def tag_list(self):
+        """برچسب‌ها را (جداشده با «،» «,» «;») به لیست تبدیل می‌کند."""
         return [t.strip() for t in re.split(r'[,،;\n]', self.tags or '') if t.strip()]
 
     @property
     def date_label(self):
+        """تاریخِ پروژه به‌صورتِ «ماه سال»."""
         return format_ym(self.year, self.month)
 
     @property
     def paragraphs(self):
+        """شرح را به پاراگراف‌ها (جداشده با خطِ خالی) می‌شکند."""
         return [p.strip() for p in re.split(r'\n\s*\n', self.description or '') if p.strip()]
 
     @property
@@ -349,10 +396,12 @@ class PortfolioProject(models.Model):
         return ''
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
 
 class ProjectMember(models.Model):
+    """پیوندِ عضوِ تیم به پروژه با نقشش در آن پروژه."""
     project = models.ForeignKey(PortfolioProject, on_delete=models.CASCADE, related_name='credits',
                                 verbose_name='پروژه')
     member = models.ForeignKey('app.TeamMember', on_delete=models.CASCADE, related_name='project_credits',
@@ -361,16 +410,19 @@ class ProjectMember(models.Model):
     order = models.PositiveSmallIntegerField('ترتیب', default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'عضوِ پروژه'
         verbose_name_plural = 'اعضای پروژه'
         ordering = ['order', 'id']
         constraints = [models.UniqueConstraint(fields=['project', 'member'], name='portfolio_unique_credit')]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f'{self.member.name} در {self.project.title}'
 
 
 class ProjectImage(models.Model):
+    """تصویرِ گالریِ یک پروژه با عنوانِ کوتاه."""
     project = models.ForeignKey(PortfolioProject, on_delete=models.CASCADE, related_name='images',
                                 verbose_name='پروژه')
     image = models.ImageField('تصویر', upload_to='portfolio/gallery/')
@@ -378,9 +430,11 @@ class ProjectImage(models.Model):
     order = models.PositiveSmallIntegerField('ترتیب', default=0)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تصویرِ گالری'
         verbose_name_plural = 'گالریِ تصاویر'
         ordering = ['order', 'id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.caption or f'تصویر {self.pk}'

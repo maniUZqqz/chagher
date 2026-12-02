@@ -13,6 +13,7 @@ from app.models import CustomUser, PlatformSettings
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
@@ -26,11 +27,14 @@ B2B = 'chagher.ir'
 @override_settings(ALLOWED_HOSTS=['*'], B2C_HOSTS=[LANDING, PANEL],
                    B2C_PANEL_HOST=PANEL, B2B_HOST=B2B)
 class B2CTwoHostsTests(TestCase):
+    """آزمونِ دو میزبانِ B2C (لندینگِ app. و پنلِ my.)."""
     def setUp(self):
+        """تنظیماتِ میزبان‌ها را آماده می‌کند."""
         PlatformSettings.objects.all().delete()
         PlatformSettings.objects.create(ai_free_programs=5)
 
     def test_landing_host_shows_landing(self):
+        """میزبانِ لندینگ صفحهٔ معرفی را می‌دهد."""
         res = self.client.get('/', HTTP_HOST=LANDING)
         self.assertEqual(res.status_code, 200)
         self.assertIn('برنامهٔ ورزشی و غذاییِ اختصاصیِ خودت',
@@ -43,16 +47,19 @@ class B2CTwoHostsTests(TestCase):
         self.assertIn('/panel/me/', res['Location'])
 
     def test_landing_links_to_panel_host(self):
+        """لندینگ به میزبانِ پنل لینک می‌دهد."""
         res = self.client.get('/', HTTP_HOST=LANDING)
         self.assertIn(PANEL, res.content.decode('utf-8'))
 
     def test_b2b_landing_untouched(self):
+        """لندینگِ B2B دست‌نخورده است."""
         res = self.client.get('/', HTTP_HOST=B2B)
         self.assertEqual(res.status_code, 200)
         self.assertNotIn('برنامهٔ ورزشی و غذاییِ اختصاصیِ خودت',
                          res.content.decode('utf-8'))
 
     def test_athlete_cannot_open_coach_tool_on_any_host(self):
+        """ورزشکار روی هیچ میزبانی به ابزارِ مربی نمی‌رسد."""
         athlete = CustomUser.objects.create_user(
             phone_number='09120000080', password='x',
             account_type=CustomUser.ACCOUNT_TYPE_PERSONAL)
@@ -62,12 +69,14 @@ class B2CTwoHostsTests(TestCase):
             self.assertEqual(res.status_code, 302, host)
 
     def test_coach_keeps_access(self):
+        """مربی دسترسی‌اش را حفظ می‌کند."""
         coach = CustomUser.objects.create_user(phone_number='09120000081', password='x')
         self.client.force_login(coach)
         res = self.client.get(url('panel-manual-program'), HTTP_HOST=B2B)
         self.assertEqual(res.status_code, 200)
 
     def test_coach_tool_redirects_to_b2b_on_b2c_hosts(self):
+        """ابزارِ مربی روی میزبانِ B2C به B2B هدایت می‌شود."""
         coach = CustomUser.objects.create_user(phone_number='09120000082', password='x')
         self.client.force_login(coach)
         res = self.client.get(url('panel-manual-program'), HTTP_HOST=LANDING)

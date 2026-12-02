@@ -40,6 +40,7 @@ BAND_COLOR = (255, 255, 255)
 
 
 def _first_existing(paths):
+    """اولین مسیرِ موجود از فهرستِ paths را برمی‌گرداند (یا None)."""
     for p in paths:
         if p and os.path.exists(p):
             return p
@@ -47,6 +48,7 @@ def _first_existing(paths):
 
 
 def _load_font(size):
+    """فونتِ فارسیِ مناسبِ Pillow را با اندازهٔ size بار می‌کند؛ نبود ⇒ فونتِ پیش‌فرض."""
     from PIL import ImageFont
     path = _first_existing(FONT_CANDIDATES)
     if path:

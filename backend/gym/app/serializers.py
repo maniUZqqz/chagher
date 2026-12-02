@@ -1,3 +1,7 @@
+"""سریالایزرهای DRF: ورودی/خروجیِ API برای ثبت‌نام و ورود (با کدِ OTP)، بازیابی/تغییرِ رمز، کاربر، دستگاه و دسته، غذا، برنامه و تاریخچه، خرید و پرداخت، کدِ تخفیف، برند و مشتریِ باشگاه، درخواستِ توکن، محتوای سایت و کدِ اشتراکِ برنامه.
+مدل‌ها در app/models.py و ویوها در app/views*.py هستند.
+"""
+
 from rest_framework import serializers
 from django.contrib.auth import authenticate
 from drf_spectacular.utils import extend_schema_field
@@ -30,10 +34,12 @@ class RegisterSerializer(serializers.ModelSerializer):
     verification_code = serializers.CharField(write_only=True, min_length=4, max_length=4)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = CustomUser
         fields = ['phone_number', 'password', 'password_confirm', 'gym_name', 'verification_code']
 
     def validate(self, attrs):
+        """رمز و تکرارِ آن یکی باشد و کدِ پیامکیِ ثبت‌نام درست باشد (verify_registration_code)."""
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "رمزهای عبور مطابقت ندارند."})
 
@@ -46,6 +52,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        """مربی را با create_user می‌سازد (فیلدهای کمکیِ password_confirm و کد حذف می‌شوند)."""
         validated_data.pop('password_confirm')
         validated_data.pop('verification_code')
         return CustomUser.objects.create_user(
@@ -63,10 +70,12 @@ class PersonalRegisterSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = CustomUser
         fields = ['phone_number', 'password', 'password_confirm', 'full_name', 'verification_code']
 
     def validate(self, attrs):
+        """رمز/تکرار و کدِ پیامکی را می‌سنجد (ثبت‌نامِ کاربرِ شخصی)."""
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "رمزهای عبور مطابقت ندارند."})
 
@@ -78,6 +87,7 @@ class PersonalRegisterSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        """کاربرِ شخصی را با نامِ کامل و محیطِ تمرین می‌سازد."""
         validated_data.pop('password_confirm')
         validated_data.pop('verification_code')
         full_name = validated_data.pop('full_name', '')
@@ -100,6 +110,7 @@ class LoginSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
+        """با authenticate شماره/رمز را می‌سنجد و کاربر را در validated_data['user'] می‌گذارد؛ نادرست/غیرفعال ⇒ ValidationError."""
         phone_number = attrs.get('phone_number')
         password = attrs.get('password')
 
@@ -127,6 +138,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     new_password_confirm = serializers.CharField(write_only=True, min_length=8)
 
     def validate(self, attrs):
+        """رمزِ تازه و تکرارش باید یکی باشند."""
         if attrs['new_password'] != attrs['new_password_confirm']:
             raise serializers.ValidationError({"new_password": "رمزهای عبور مطابقت ندارند."})
         return attrs
@@ -139,6 +151,7 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password_confirm = serializers.CharField(write_only=True, min_length=8)
 
     def validate(self, attrs):
+        """رمزِ تازه/تکرار یکی و رمزِ فعلی درست باشد."""
         if attrs['new_password'] != attrs['new_password_confirm']:
             raise serializers.ValidationError({"new_password": "رمزهای عبور مطابقت ندارند."})
 
@@ -159,6 +172,7 @@ class UserSerializer(serializers.ModelSerializer):
     ai_free_left = serializers.SerializerMethodField()
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = CustomUser
         fields = ['id', 'phone_number', 'gym_name', 'token_balance', 'account_type',
                   'real_token_balance', 'ai_free_left']
@@ -166,14 +180,17 @@ class UserSerializer(serializers.ModelSerializer):
                             'real_token_balance', 'ai_free_left']
 
     def get_token_balance(self, obj) -> int:
+        """موجودیِ توکنِ نمایشی (برای مربی: کیفِ مشترک)."""
         # عددی که اپ نشان می‌دهد: توکنِ واقعی + ارزشِ برنامه‌های رایگانِ مانده.
         # کسرِ واقعی جای دیگری انجام می‌شود و دست‌نخورده است.
         return obj.display_token_balance()
 
     def get_real_token_balance(self, obj) -> int:
+        """موجودیِ توکنِ مؤثر (واقعیِ قابلِ خرج)."""
         return obj.get_effective_token_balance()
 
     def get_ai_free_left(self, obj) -> int:
+        """تعدادِ برنامهٔ رایگانِ باقیِ هوش مصنوعی."""
         return obj.ai_free_left()
 
 
@@ -186,10 +203,12 @@ class EquipmentCategorySerializer(serializers.ModelSerializer):
     )
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = EquipmentCategory
         fields = ['id', 'name', 'description', 'is_global']
 
     def get_is_global(self, obj) -> bool:
+        """دسته‌های عمومی مالک ندارند (True)."""
         return obj.owner_id is None
 
 
@@ -202,6 +221,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
     catalog_name = serializers.CharField(source='catalog.name', read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = Equipment
         fields = ['id', 'name', 'description', 'category', 'category_name',
                   'muscle_group', 'image', 'image_url', 'catalog', 'catalog_name',
@@ -210,6 +230,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
                             'created_at', 'updated_at']
 
     def get_image_url(self, obj):
+        """آدرسِ مطلقِ تصویرِ دستگاه (خودش یا کاتالوگ)."""
         url = obj.display_image_url()
         request = self.context.get('request')
         if url and request is not None:
@@ -217,6 +238,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
         return url
 
     def validate_category(self, category):
+        """دسته باید عمومی یا متعلق به همین کاربر باشد."""
         # دسته باید سراسری یا متعلق به خود مربی باشد — نه دسته باشگاه دیگر
         request = self.context.get('request')
         if category and category.owner_id and request and category.owner_id != request.user.id:
@@ -224,6 +246,7 @@ class EquipmentSerializer(serializers.ModelSerializer):
         return category
 
     def create(self, validated_data):
+        """کاربرِ درخواست را مالکِ دستگاه می‌کند."""
         # افزودن کاربر فعلی به دستگاه
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
@@ -234,11 +257,13 @@ class EquipmentSerializer(serializers.ModelSerializer):
 class MealSerializer(serializers.ModelSerializer):
     """سریالایزر غذاها"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = Meal
         fields = ['id', 'name', 'description', 'calories', 'protein', 'carbs', 'fat', 'allergens', 'created_at', 'updated_at']
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def create(self, validated_data):
+        """کاربرِ درخواست را مالکِ غذا می‌کند."""
         # افزودن کاربر فعلی به غذا
         validated_data['user'] = self.context['request'].user
         return super().create(validated_data)
@@ -253,19 +278,23 @@ class _ValidityFieldsMixin(serializers.Serializer):
     validity_status = serializers.SerializerMethodField()
 
     def get_expires_at(self, obj):
+        """تاریخِ انقضای برنامه (ISO) یا None."""
         end = obj.expires_at
         return end.isoformat() if end else None
 
     def get_remaining_days(self, obj):
+        """روزهای باقیِ اعتبارِ برنامه."""
         return obj.validity_state()[1]
 
     def get_validity_status(self, obj) -> str:
+        """وضعیتِ اعتبار (active / expiring / expired …)."""
         return obj.validity_state()[0]
 
 
 class ClientProgramSerializer(_ValidityFieldsMixin, serializers.ModelSerializer):
     """سریالایزر برنامه مشتری"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = ClientProgram
         fields = [
             'id', 'name', 'age', 'gender', 'height', 'weight',
@@ -361,6 +390,7 @@ class ProgramHistorySerializer(_ValidityFieldsMixin, serializers.ModelSerializer
     user_phone = serializers.CharField(source='user.phone_number', read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = ClientProgram
         fields = ['id', 'user_id', 'name', 'user_phone', 'exercise_history', 'created_at',
                   'program_days', 'program_type', 'source', 'gym_client',
@@ -375,6 +405,7 @@ class TokenPackageSerializer(serializers.ModelSerializer):
     calculated_price = serializers.SerializerMethodField()
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = TokenPackage
         fields = ['id', 'name', 'token_amount', 'price_per_50_tokens', 'calculated_price', 'is_active']
         read_only_fields = ['id']
@@ -397,6 +428,7 @@ class PurchaseTokenSerializer(serializers.Serializer):
     )
 
     def validate_token_amount(self, value):
+        """تعدادِ توکن باید مضربِ ۵۰ باشد."""
         if value % 50 != 0:
             raise serializers.ValidationError('تعداد توکن باید مضربی از 50 باشد.')
         return value
@@ -409,6 +441,7 @@ class CardPaymentAccountSerializer(serializers.ModelSerializer):
     formatted_card_number = serializers.CharField(read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = CardPaymentAccount
         fields = [
             'id', 'title', 'card_number', 'formatted_card_number',
@@ -442,6 +475,7 @@ class TokenPurchaseStatusSerializer(serializers.ModelSerializer):
     has_receipt = serializers.SerializerMethodField()
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = TokenPurchase
         fields = [
             'id', 'token_amount', 'original_price', 'discount_amount', 'final_price',
@@ -452,6 +486,7 @@ class TokenPurchaseStatusSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_has_receipt(self, obj) -> bool:
+        """آیا رسیدِ کارت‌به‌کارت بارگذاری شده؟"""
         return bool(obj.receipt_image)
 
 
@@ -462,6 +497,7 @@ class DiscountCodeSerializer(serializers.ModelSerializer):
     creator_phone = serializers.CharField(source='creator.phone_number', read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = DiscountCode
         fields = [
             'id', 'code', 'discount_percent', 'is_active', 'single_use_per_user',
@@ -482,6 +518,7 @@ class GymBrandSerializer(serializers.ModelSerializer):
     """سریالایزر برندسازی باشگاه"""
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = GymBrand
         fields = [
             'id', 'gym_name', 'logo', 'primary_color', 'secondary_color',
@@ -541,6 +578,7 @@ class GymClientSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = GymClient
         fields = [
             'id', 'gym_owner', 'gym_owner_name', 'access_code',
@@ -557,10 +595,12 @@ class GymClientSerializer(serializers.ModelSerializer):
         ]
 
     def _apply_validity(self, instance, days, minutes):
+        """مهلتِ اعتبارِ کدِ دسترسی (روز/دقیقه) را روی مشتری می‌گذارد و ذخیره می‌کند."""
         instance.set_access_code_validity(days=days or 0, minutes=minutes or 0)
         instance.save(update_fields=['access_code_expires_at', 'updated_at'])
 
     def create(self, validated_data):
+        """مشتری را می‌سازد و در صورتِ دادنِ مدتِ اعتبار آن را اعمال می‌کند."""
         validity_days = validated_data.pop('access_code_validity_days', None)
         validity_minutes = validated_data.pop('access_code_validity_minutes', None)
         instance = super().create(validated_data)
@@ -569,6 +609,7 @@ class GymClientSerializer(serializers.ModelSerializer):
         return instance
 
     def update(self, instance, validated_data):
+        """مشتری را به‌روز می‌کند و مدتِ اعتبارِ جدیدِ کد را (اگر آمده) اعمال می‌کند."""
         validity_days = validated_data.pop('access_code_validity_days', None)
         validity_minutes = validated_data.pop('access_code_validity_minutes', None)
         instance = super().update(instance, validated_data)
@@ -592,6 +633,7 @@ class GymClientSerializer(serializers.ModelSerializer):
             return None
 
     def get_client_token_balance(self, obj) -> int:
+        """موجودیِ توکنِ مشتری: کاربرِ متصل یا توکنِ رزروشده."""
         if obj.client_user:
             return obj.client_user.token_balance
         return obj.pending_tokens
@@ -625,6 +667,7 @@ class TokenRequestSerializer(serializers.ModelSerializer):
     gym_owner_name = serializers.CharField(source='gym_owner.gym_name', read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = TokenRequest
         fields = [
             'id', 'client', 'client_name', 'gym_owner', 'gym_owner_name',
@@ -650,6 +693,7 @@ class AdjustClientTokensSerializer(serializers.Serializer):
     )
 
     def validate_amount(self, value):
+        """مقدارِ تغییرِ توکن نباید صفر باشد."""
         if value == 0:
             raise serializers.ValidationError('مقدار توکن نمی‌تواند صفر باشد.')
         return value
@@ -660,6 +704,7 @@ class AdjustClientTokensSerializer(serializers.Serializer):
 class HomePageSerializer(serializers.ModelSerializer):
     """سریالایزر صفحه اصلی"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = HomePage
         fields = ['id', 'title', 'subtitle', 'hero_image', 'description', 'app_download_link', 'web_app_link']
 
@@ -669,6 +714,7 @@ class BlogPostSerializer(serializers.ModelSerializer):
     author_name = serializers.CharField(source='author.gym_name', read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = BlogPost
         fields = ['id', 'title', 'slug', 'author', 'author_name', 'image', 'summary', 'content', 'created_at']
         read_only_fields = ['id', 'created_at']
@@ -677,6 +723,7 @@ class BlogPostSerializer(serializers.ModelSerializer):
 class ContactMessageSerializer(serializers.ModelSerializer):
     """سریالایزر پیام تماس"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = ContactMessage
         fields = ['id', 'name', 'email', 'phone', 'subject', 'message', 'created_at']
         read_only_fields = ['id', 'created_at']
@@ -685,6 +732,7 @@ class ContactMessageSerializer(serializers.ModelSerializer):
 class TeamMemberSerializer(serializers.ModelSerializer):
     """سریالایزر اعضای تیم"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = TeamMember
         fields = ['id', 'name', 'role', 'photo', 'icon', 'bio', 'linkedin', 'email', 'order']
 
@@ -692,6 +740,7 @@ class TeamMemberSerializer(serializers.ModelSerializer):
 class FeatureSerializer(serializers.ModelSerializer):
     """سریالایزر امکانات"""
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = Feature
         fields = ['id', 'title', 'description', 'icon', 'image', 'order']
 
@@ -719,6 +768,7 @@ class ProgramShareCodeSerializer(serializers.ModelSerializer):
     is_expired = serializers.BooleanField(read_only=True)
 
     class Meta:
+        """مدلِ پایه و فیلدهای همین سریالایزر."""
         model = ProgramShareCode
         fields = [
             'id', 'code', 'program', 'program_name', 'program_created_at',

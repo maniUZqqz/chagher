@@ -1,3 +1,5 @@
+// صفحهٔ «ساختِ برنامهٔ دستی» (ManualProgramEditorPage): ورزشکار، جلسه‌ها، تغذیه، مکمل، اعتبار و ثبت. فراخوان: coach_tools_page.dart.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,8 +17,10 @@ import '../widgets/program_result_card.dart';
 import '../widgets/template_drawer.dart';
 import '../widgets/training_editor.dart';
 
+/// بخش‌های ویرایشگر: تمرین، تغذیه، مکمل و دارو.
 enum _EditorSection { workout, nutrition, extras }
 
+/// صفحهٔ «ساختِ برنامهٔ دستی»: انتخابِ ورزشکار، ویرایشِ جلسه‌ها/تغذیه/مکمل، سهمیه و ثبتِ برنامه.
 class ManualProgramEditorPage extends StatefulWidget {
   const ManualProgramEditorPage({
     super.key,
@@ -27,11 +31,13 @@ class ManualProgramEditorPage extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onOpenTemplates;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<ManualProgramEditorPage> createState() =>
       ManualProgramEditorPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ ManualProgramEditorPage: داده‌ها، رویدادها و ساختِ صفحه.
 class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -52,6 +58,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
   ManualProgramResult? _result;
   _EditorSection _activeSection = _EditorSection.workout;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
@@ -59,6 +66,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _loadAthletes();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _quotaDebounce?.cancel();
@@ -69,6 +77,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     super.dispose();
   }
 
+  /// حرکتِ انتخاب‌شده در کتابخانه را به اولین جلسه می‌افزاید و پیام می‌دهد.
   void addExerciseFromLibrary(CoachExercise exercise) {
     setState(() {
       _draft.workoutEnabled = true;
@@ -88,6 +97,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _showMessage('«${exercise.name}» به جلسه اول اضافه شد.', ok: true);
   }
 
+  /// برنامهٔ تازه را با یک حرکت شروع می‌کند (فرمِ قبلی پاک می‌شود).
   void startNewWithExercise(CoachExercise exercise) {
     setState(() {
       _draft = ManualProgramDraft.fresh();
@@ -105,6 +115,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _showMessage('برنامه تازه با «${exercise.name}» ساخته شد.', ok: true);
   }
 
+  /// برنامهٔ تازه برای ورزشکارِ مشخص را شروع و سهمیه‌اش را می‌خواند.
   void startNewForAthlete(CoachAthlete athlete) {
     setState(() {
       if (!_athletes.any((item) => item.id == athlete.id)) {
@@ -126,6 +137,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _loadQuota();
   }
 
+  /// فهرستِ ورزشکارانِ مربی را برای انتخاب می‌خواند.
   Future<void> _loadAthletes() async {
     setState(() {
       _loadingAthletes = true;
@@ -143,6 +155,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     }
   }
 
+  /// با تغییرِ نامِ ورزشکار (با debounce) سهمیه را دوباره می‌خواند.
   void _onAthleteNameChanged() {
     _draft.athleteName = _athleteNameController.text;
     _quotaDebounce?.cancel();
@@ -153,6 +166,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _quotaDebounce = Timer(const Duration(milliseconds: 500), _loadQuota);
   }
 
+  /// سهمیه/هزینهٔ برنامهٔ دستی را برای ورزشکارِ فعلی می‌خواند.
   Future<void> _loadQuota() async {
     if (_draft.athleteName.trim().isEmpty) return;
     setState(() => _loadingQuota = true);
@@ -170,6 +184,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     }
   }
 
+  /// ورزشکارِ انتخاب‌شده را روی فرم می‌گذارد و سهمیه را به‌روز می‌کند.
   void _selectAthlete(int? athleteId) {
     setState(() {
       _draft.athleteId = athleteId;
@@ -181,12 +196,14 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _loadQuota();
   }
 
+  /// آیا پیش‌نویس چیزی دارد؟ (برای هشدارِ جایگزینی).
   bool get _draftHasContent =>
       _draft.sessions.any((session) => session.exercises.isNotEmpty) ||
       _draft.hasNutrition ||
       _draft.supplements.any((item) => item.title.trim().isNotEmpty) ||
       _draft.medications.any((item) => item.title.trim().isNotEmpty);
 
+  /// تمپلیت را روی پیش‌نویس اعمال می‌کند؛ در حالتِ «جایگزینی» اول تأیید می‌گیرد.
   Future<void> _applyTemplate(CoachTemplate template) async {
     if (template.applyMode == TemplateApplyMode.replace && _draftHasContent) {
       final confirmed = await showDialog<bool>(
@@ -231,6 +248,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _showMessage('تمپلیت «${template.title}» اعمال شد.', ok: true);
   }
 
+  /// وقتی جلسهٔ تازه اضافه شد تمپلیتِ «افزودن به هر جلسه» را روی آن اعمال می‌کند.
   void _onSessionAdded(int sessionIndex) {
     // تمپلیت‌های «ابتدا/انتهای جلسه» که قبلاً زده شده‌اند به جلسهٔ تازه هم می‌روند
     final target = _draft.sessions[sessionIndex];
@@ -240,6 +258,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     setState(() {});
   }
 
+  /// پیش‌نویس را می‌سنجد؛ پیامِ خطای فارسی یا null.
   String? _validateDraft() {
     if (_draft.athleteName.trim().isEmpty) return 'نام ورزشکار لازم است.';
     if (_draft.nutritionAiMode && _draft.nutritionPrompt.trim().isEmpty) {
@@ -265,6 +284,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     return null;
   }
 
+  /// فرم را اعتبارسنجی و برنامه را روی سرور می‌سازد؛ نتیجه (توکن، PDF) را نشان می‌دهد.
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     final formValid = _formKey.currentState?.validate() ?? false;
@@ -318,6 +338,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     }
   }
 
+  /// بعد از دیدنِ نتیجه فرم را برای برنامهٔ بعدی پاک می‌کند.
   void _resetAfterResult() {
     setState(() {
       _draft = ManualProgramDraft.fresh();
@@ -333,11 +354,13 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     });
   }
 
+  /// کشوی تمپلیت‌ها را می‌بندد و به صفحهٔ مدیریتِ تمپلیت‌ها می‌رود.
   void _openTemplateSettings() {
     Navigator.of(context).maybePop();
     widget.onOpenTemplates();
   }
 
+  /// پیامِ موفقیت/خطا را در SnackBar نشان می‌دهد.
   void _showMessage(String message, {required bool ok}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -349,6 +372,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
       );
   }
 
+  /// صفحه با کشوی تمپلیت‌ها؛ نتیجه یا ویرایشگر.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -389,6 +413,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     );
   }
 
+  /// کارتِ نتیجهٔ برنامهٔ ساخته‌شده.
   Widget _buildResult() {
     final result = _result!;
     return ProgramResultCard(
@@ -399,6 +424,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     );
   }
 
+  /// فرمِ اصلی: ورزشکار، سهمیه، تب‌ها، بخشِ فعال، اعتبار و دکمهٔ ساخت.
   Widget _buildEditor() {
     return Form(
       key: _formKey,
@@ -456,6 +482,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     );
   }
 
+  /// تب‌های تمرین/تغذیه/مکمل.
   Widget _buildSectionNavigation() {
     final items = <_EditorSectionItem>[
       const _EditorSectionItem(
@@ -490,6 +517,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     );
   }
 
+  /// بخشِ فعالِ ویرایشگر را عوض می‌کند.
   void _selectSection(_EditorSection section) {
     setState(() {
       _activeSection = section;
@@ -499,6 +527,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     });
   }
 
+  /// ویرایشگرِ بخشِ فعال (TrainingEditor / NutritionEditor / OptionalPlanEditor).
   Widget _buildActiveSection() {
     switch (_activeSection) {
       case _EditorSection.workout:
@@ -572,6 +601,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     }
   }
 
+  /// بخشِ ورزشکار: انتخاب/نام، سن و… و بنرِ سهمیه.
   Widget _buildAthleteSection() {
     return CoachSurface(
       child: Column(
@@ -653,6 +683,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     );
   }
 
+  /// انتخابِ مدتِ اعتبارِ برنامه (۷/۱۴/۳۰ روز یا دلخواه).
   Widget _buildValidityBar() {
     const quickOptions = <MapEntry<String, int>>[
       MapEntry('۷ روز', 7),
@@ -686,6 +717,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
   }
 }
 
+/// داده‌ٔ یک تبِ ناوبری (بخش، عنوان، آیکن).
 class _EditorSectionItem {
   const _EditorSectionItem({
     required this.section,
@@ -698,6 +730,7 @@ class _EditorSectionItem {
   final IconData icon;
 }
 
+/// دکمهٔ تبِ یک بخش.
 class _SectionTab extends StatelessWidget {
   const _SectionTab({
     required this.item,
@@ -709,6 +742,7 @@ class _SectionTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// تبِ انتخاب‌شده/نشده با رنگ.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -762,6 +796,7 @@ class _SectionTab extends StatelessWidget {
   }
 }
 
+/// قابِ یک بخشِ برنامه با عنوان و رنگِ گرادیان.
 class _ProgramSection extends StatelessWidget {
   const _ProgramSection({
     required this.title,
@@ -773,6 +808,7 @@ class _ProgramSection extends StatelessWidget {
   final IconData icon;
   final Widget child;
 
+  /// قابِ عنوان‌دار دور محتوای بخش.
   @override
   Widget build(BuildContext context) {
     return CoachSurface(
@@ -814,6 +850,7 @@ class _ProgramSection extends StatelessWidget {
   }
 }
 
+/// بنرِ سهمیه: «رایگان است» یا «هزینه n توکن».
 class _QuotaBanner extends StatelessWidget {
   const _QuotaBanner({
     required this.quota,
@@ -827,6 +864,7 @@ class _QuotaBanner extends StatelessWidget {
   /// هزینهٔ «درخواستِ سریع از هوش مصنوعی» برای تغذیه، جدا از خودِ برنامه.
   final int extraCost;
 
+  /// بنر با نوارِ پیشرفتِ سهمیه.
   @override
   Widget build(BuildContext context) {
     if (loading && quota == null) {

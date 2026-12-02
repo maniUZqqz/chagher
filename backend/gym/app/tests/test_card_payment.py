@@ -33,6 +33,7 @@ def _png_bytes():
 
 
 def _receipt_file(name='receipt.png'):
+    """فایلِ رسیدِ PNG ساختگی."""
     return SimpleUploadedFile(name, _png_bytes(), content_type='image/png')
 
 
@@ -44,6 +45,7 @@ class MediaIsolatedTestCase(BaseAPITestCase):
 
     @classmethod
     def setUpClass(cls):
+        """MEDIA_ROOT و PRIVATE_MEDIA_ROOT را به پوشه‌های موقت می‌برد تا آزمون به فایل‌های واقعی دست نزند."""
         cls._media_root = tempfile.mkdtemp(prefix='gym-test-media-')
         cls._private_root = tempfile.mkdtemp(prefix='gym-test-private-')
         cls._media_override = override_settings(
@@ -55,6 +57,7 @@ class MediaIsolatedTestCase(BaseAPITestCase):
 
     @classmethod
     def tearDownClass(cls):
+        """پوشه‌های موقت را پاک می‌کند."""
         super().tearDownClass()
         cls._media_override.disable()
         shutil.rmtree(cls._media_root, ignore_errors=True)
@@ -68,6 +71,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
     card_url = '/api/payment-card/'
 
     def setUp(self):
+        """مربی، کارتِ فعال و آدرس‌ها را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -89,6 +93,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
     # ---------------- اطلاعات کارت ----------------
 
     def test_card_info_returned_when_active(self):
+        """اطلاعاتِ کارتِ فعال برگردانده می‌شود."""
         response = self.client.get(self.card_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data['enabled'])
@@ -101,6 +106,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         )
 
     def test_card_info_disabled_when_no_active_account(self):
+        """بدونِ کارتِ فعال enabled=false."""
         CardPaymentAccount.objects.update(is_active=False)
         response = self.client.get(self.card_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -108,6 +114,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertIsNone(response.data['card_account'])
 
     def test_only_one_card_stays_active(self):
+        """فقط یک کارت فعال می‌ماند."""
         second = CardPaymentAccount.objects.create(
             title='کارت شریک دوم', card_number='5022291122334455',
             card_holder='شریک دوم', is_active=True,
@@ -119,6 +126,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
     # ---------------- ثبت سفارش ----------------
 
     def test_card_purchase_creates_awaiting_receipt_order(self):
+        """خریدِ کارتی سفارشِ awaiting_receipt می‌سازد و توکن نمی‌دهد."""
         response = self.client.post(self.purchase_url, {
             'token_amount': 100, 'payment_method': 'card',
         })
@@ -140,6 +148,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(self.user.token_balance, 0)
 
     def test_card_purchase_rejected_without_active_card(self):
+        """بدونِ کارتِ فعال خریدِ کارتی رد می‌شود."""
         CardPaymentAccount.objects.update(is_active=False)
         response = self.client.post(self.purchase_url, {
             'token_amount': 100, 'payment_method': 'card',
@@ -150,12 +159,14 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
     # ---------------- بارگذاری رسید ----------------
 
     def _create_card_purchase(self):
+        """یک خریدِ کارتی می‌سازد و برمی‌گرداند."""
         self.client.post(self.purchase_url, {
             'token_amount': 100, 'payment_method': 'card',
         })
         return TokenPurchase.objects.get()
 
     def test_receipt_upload_moves_to_review_without_granting_tokens(self):
+        """بارگذاریِ رسید سفارش را به «در بررسی» می‌برد، بدونِ توکن."""
         purchase = self._create_card_purchase()
 
         response = self.client.post(
@@ -175,6 +186,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(self.user.token_balance, 0)
 
     def test_other_user_cannot_upload_receipt(self):
+        """کاربرِ دیگر نمی‌تواند رسید بفرستد."""
         purchase = self._create_card_purchase()
         intruder = create_user(phone='09129999999')
         self.auth(intruder)
@@ -190,6 +202,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(purchase.status, 'awaiting_receipt')
 
     def test_receipt_rejected_for_gateway_purchase(self):
+        """رسید برای خریدِ درگاهی پذیرفته نمی‌شود."""
         purchase = TokenPurchase.objects.create(
             user=self.user, token_amount=100,
             original_price=Decimal('200000'), final_price=Decimal('200000'),
@@ -203,6 +216,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_receipt_rejected_after_paid(self):
+        """بعد از پرداخت رسید پذیرفته نمی‌شود."""
         purchase = self._create_card_purchase()
         purchase.status = 'paid'
         purchase.save(update_fields=['status'])
@@ -217,6 +231,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
     # ---------------- تایید مدیر ----------------
 
     def _approve(self, purchase, actor):
+        """اکشنِ تأییدِ رسید را مثلِ ادمین اجرا می‌کند."""
         model_admin = TokenPurchaseAdmin(TokenPurchase, django_admin.site)
         request = MagicMock()
         request.user = actor
@@ -224,6 +239,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         model_admin.approve_card_receipts(request, queryset)
 
     def test_admin_approval_grants_tokens_once(self):
+        """تأییدِ ادمین توکن را فقط یک بار می‌دهد."""
         purchase = self._create_card_purchase()
         self.client.post(
             f'/api/purchase-token/{purchase.id}/receipt/',
@@ -246,6 +262,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(self.user.token_balance, 100)
 
     def test_admin_approval_refuses_order_without_receipt(self):
+        """سفارشِ بدونِ رسید تأیید نمی‌شود."""
         purchase = self._create_card_purchase()
         staff = create_user(phone='09120000777', is_staff=True)
 
@@ -257,6 +274,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         self.assertEqual(self.user.token_balance, 0)
 
     def test_admin_rejection_lets_user_retry(self):
+        """رد کردنِ رسید به کاربر اجازهٔ تلاشِ دوباره می‌دهد."""
         purchase = self._create_card_purchase()
         self.client.post(
             f'/api/purchase-token/{purchase.id}/receipt/',
@@ -291,6 +309,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
 
     @patch('app.views_extended.PaymentGateway.get_active_gateway')
     def test_gateway_callback_cannot_settle_card_purchase(self, mock_gateway):
+        """کالبکِ درگاه نمی‌تواند خریدِ کارتی را تسویه کند."""
         gateway = MagicMock()
         gateway.verify_payment.return_value = {'success': True, 'ref_id': 'FAKE'}
         mock_gateway.return_value = gateway
@@ -310,6 +329,7 @@ class CardPaymentFlowTests(MediaIsolatedTestCase):
         gateway.verify_payment.assert_not_called()
 
     def test_my_purchases_lists_only_own_orders(self):
+        """my-purchases فقط سفارش‌های خودِ کاربر را می‌دهد."""
         self._create_card_purchase()
         other = create_user(phone='09128888888')
         TokenPurchase.objects.create(
@@ -328,6 +348,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
     """رسید بانکی داده‌ی حساس است و نباید عمومی سرو شود."""
 
     def setUp(self):
+        """سفارشِ دارای رسید و کاربران را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -354,6 +375,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         self.purchase.refresh_from_db()
 
     def test_receipt_is_stored_outside_public_media(self):
+        """رسید بیرون از MEDIA_ROOT ذخیره می‌شود."""
         from django.conf import settings
 
         path = self.purchase.receipt_image.path
@@ -361,6 +383,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         self.assertFalse(path.startswith(settings.MEDIA_ROOT))
 
     def test_owner_can_fetch_receipt(self):
+        """صاحبِ سفارش رسید را می‌گیرد."""
         response = self.client.get(
             f'/api/purchase-token/{self.purchase.id}/receipt/file/'
         )
@@ -369,6 +392,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         self.assertEqual(response['Cache-Control'], 'private, no-store')
 
     def test_staff_can_fetch_receipt(self):
+        """staff رسید را می‌گیرد."""
         staff = create_user(phone='09120000777', is_staff=True)
         self.auth(staff)
         response = self.client.get(
@@ -377,6 +401,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_other_user_cannot_fetch_receipt(self):
+        """کاربرِ دیگر ۴۰۴/۴۰۳ می‌گیرد."""
         intruder = create_user(phone='09129999999')
         self.auth(intruder)
         response = self.client.get(
@@ -385,6 +410,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_anonymous_cannot_fetch_receipt(self):
+        """ناشناس ۴۰۱ می‌گیرد."""
         self.unauth()
         response = self.client.get(
             f'/api/purchase-token/{self.purchase.id}/receipt/file/'
@@ -395,6 +421,7 @@ class ReceiptPrivacyTests(MediaIsolatedTestCase):
         )
 
     def test_receipt_url_points_at_protected_route(self):
+        """آدرسِ رسید به مسیرِ محافظت‌شده اشاره می‌کند."""
         self.assertEqual(
             self.purchase.receipt_url,
             f'/api/purchase-token/{self.purchase.id}/receipt/file/',
@@ -410,6 +437,7 @@ class AdminReceiptPageTests(MediaIsolatedTestCase):
     """
 
     def setUp(self):
+        """ادمین و سفارش را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -436,6 +464,7 @@ class AdminReceiptPageTests(MediaIsolatedTestCase):
         self.unauth()
 
     def test_admin_change_page_renders_with_receipt(self):
+        """صفحهٔ ویرایشِ سفارش با رسید باز می‌شود."""
         admin_user = create_user(
             phone='09120000555', is_staff=True, is_superuser=True
         )
@@ -451,6 +480,7 @@ class AdminReceiptPageTests(MediaIsolatedTestCase):
         self.assertNotIn('/media/payment_receipts/', body)
 
     def test_admin_changelist_renders(self):
+        """فهرستِ سفارش‌ها باز می‌شود."""
         admin_user = create_user(
             phone='09120000556', is_staff=True, is_superuser=True
         )
@@ -459,6 +489,7 @@ class AdminReceiptPageTests(MediaIsolatedTestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_ledger_admin_is_read_only(self):
+        """ادمینِ دفترِ حساب فقط‌خواندنی است."""
         admin_user = create_user(
             phone='09120000557', is_staff=True, is_superuser=True
         )
@@ -476,6 +507,7 @@ class LedgerTests(MediaIsolatedTestCase):
     """دفتر حساب باید فقط افزودنی باشد و هر رویداد مالی را ثبت کند."""
 
     def setUp(self):
+        """تنظیماتِ دفتر و کاربر را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -492,6 +524,7 @@ class LedgerTests(MediaIsolatedTestCase):
         self.auth(self.user)
 
     def test_entry_cannot_be_edited_or_deleted(self):
+        """ردیفِ دفتر ویرایش/حذف نمی‌شود."""
         entry = LedgerEntry.record(
             LedgerEntry.TYPE_TOKEN_GRANT, user=self.user, tokens=50,
             reference='test#1',
@@ -509,6 +542,7 @@ class LedgerTests(MediaIsolatedTestCase):
         self.assertEqual(entry.tokens, 50)
 
     def test_approved_card_purchase_writes_income_and_grant(self):
+        """تأییدِ خریدِ کارتی درآمد و اعطای توکن را در دفتر می‌نویسد."""
         self.client.post('/api/purchase-token/', {
             'token_amount': 100, 'payment_method': 'card',
         })
@@ -539,6 +573,7 @@ class LedgerTests(MediaIsolatedTestCase):
         self.assertEqual(grant.tokens, 100)
 
     def test_discount_commission_recorded_as_platform_cost(self):
+        """کمیسیونِ کدِ تخفیف به‌عنوان هزینهٔ پلتفرم ثبت می‌شود."""
         partner = create_user(phone='09127777777')
         DiscountCode.objects.create(
             code='PARTNER20', discount_percent=20, creator=partner,
@@ -577,6 +612,7 @@ class AICostTests(BaseAPITestCase):
     """هزینه واقعی مدل باید بر اساس تعرفه ثبت‌شده روی هر برنامه بنشیند."""
 
     def setUp(self):
+        """ارائه‌دهنده و برنامه‌ٔ نمونه را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -588,11 +624,13 @@ class AICostTests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_cost_is_zero_when_no_pricing_configured(self):
+        """بدونِ تعرفه هزینه صفر است."""
         self.assertEqual(
             APIConfig.estimate_cost(1_000_000, 1_000_000), Decimal('0.0000')
         )
 
     def test_cost_uses_configured_model_pricing(self):
+        """هزینه با تعرفهٔ تنظیم‌شده حساب می‌شود."""
         APIConfig.objects.create(
             name='متیس', api_key='k', model_name='gpt-4o-mini',
             input_price_per_million=Decimal('30000'),
@@ -605,6 +643,7 @@ class AICostTests(BaseAPITestCase):
 
     @patch('app.views.generate_program')
     def test_generated_program_stores_model_usage_and_cost(self, mock_generate):
+        """برنامهٔ ساخته‌شده مصرف و هزینه را ذخیره می‌کند."""
         from ai_engine.ai_generator import AIUsage
 
         APIConfig.objects.create(

@@ -13,32 +13,43 @@ from app.models import APIConfig
 
 
 class _FakeMessage:
+    """message ساختگیِ پاسخِ OpenAI."""
     def __init__(self, content):
+        """متنِ پاسخ را نگه می‌دارد."""
         self.content = content
 
 
 class _FakeChoice:
+    """choice ساختگی."""
     def __init__(self, content):
+        """message را از متن می‌سازد."""
         self.message = _FakeMessage(content)
 
 
 class _FakeUsage:
+    """usage ساختگی (شمارِ توکن)."""
     def __init__(self, prompt_tokens=100, completion_tokens=50):
+        """توکنِ ورودی و خروجی را نگه می‌دارد."""
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
 
 
 class _FakeResponse:
+    """پاسخِ کاملِ ساختگیِ OpenAI."""
     def __init__(self, content='خروجی نمونه', prompt_tokens=100, completion_tokens=50):
+        """choices و usage را از متن و شمارِ توکن می‌سازد."""
         self.choices = [_FakeChoice(content)]
         self.usage = _FakeUsage(prompt_tokens, completion_tokens)
 
 
 class _FakeCompletions:
+    """شیِ chat.completions ساختگی که رفتارش را تابعِ behaviour تعیین می‌کند."""
     def __init__(self, behaviour):
+        """تابعِ رفتار را نگه می‌دارد."""
         self._behaviour = behaviour
 
     def create(self, **kwargs):
+        """رفتار را اجرا می‌کند؛ اگر نتیجه استثنا بود آن را raise می‌کند."""
         result = self._behaviour(kwargs)
         if isinstance(result, Exception):
             raise result
@@ -49,6 +60,7 @@ class _FakeClient:
     """کلاینت ساختگی که رفتارش را بر اساس base_url تعیین می‌کند."""
 
     def __init__(self, behaviour):
+        """کلاینتی با chat.completions ساختگی می‌سازد."""
         self.chat = type('Chat', (), {'completions': _FakeCompletions(behaviour)})()
 
 
@@ -57,6 +69,7 @@ def _make_client_factory(per_url):
     calls = []
 
     def factory(config):
+        """جایگزینِ build_client: آدرسِ هر ارائه‌دهنده را ثبت می‌کند و خطای ConnectionError یا پاسخِ ساختگیِ همان آدرس را می‌دهد."""
         calls.append(config['base_url'])
         outcome = per_url.get(config['base_url'])
         if isinstance(outcome, Exception) and isinstance(outcome, ConnectionError):
@@ -72,7 +85,9 @@ MESSAGES = [{'role': 'user', 'content': 'سلام'}]
 
 
 class FailoverTests(TestCase):
+    """آزمونِ زنجیرهٔ اولویتِ ارائه‌دهنده‌ها."""
     def setUp(self):
+        """دو ارائه‌دهنده (محلی و ابری) با اولویت می‌سازد."""
         self.local = APIConfig.objects.create(
             name='اولامای خودم',
             provider_type=APIConfig.TYPE_LOCAL,
@@ -103,6 +118,7 @@ class FailoverTests(TestCase):
         )
 
     def test_first_provider_is_used_when_healthy(self):
+        """تا وقتی اولی سالم است فقط همان صدا زده می‌شود."""
         factory = _make_client_factory({
             'http://localhost:11434/v1': _FakeResponse('از مدل محلی'),
         })
@@ -126,6 +142,7 @@ class FailoverTests(TestCase):
         self.assertEqual(config['name'], 'متیس')
 
     def test_falls_through_twice(self):
+        """با خرابیِ اول و دوم، سومی جواب می‌دهد."""
         factory = _make_client_factory({
             'http://localhost:11434/v1': ConnectionError('down'),
             'https://api.metisai.ir/openai/v1': RuntimeError('اعتبار تمام شد'),
@@ -148,6 +165,7 @@ class FailoverTests(TestCase):
         self.assertEqual(config['name'], 'متیس')
 
     def test_raises_only_when_every_provider_fails(self):
+        """فقط وقتی همه شکست بخورند AllProvidersFailed می‌آید."""
         factory = _make_client_factory({
             'http://localhost:11434/v1': ConnectionError('down'),
             'https://api.metisai.ir/openai/v1': RuntimeError('۵۰۰'),
@@ -160,6 +178,7 @@ class FailoverTests(TestCase):
         self.assertEqual(len(ctx.exception.attempts), 3)
 
     def test_inactive_provider_is_skipped(self):
+        """ارائه‌دهندهٔ غیرفعال رد می‌شود."""
         self.metis.is_active = False
         self.metis.save(update_fields=['is_active'])
 
@@ -189,12 +208,14 @@ class FailoverTests(TestCase):
         self.assertEqual(config['name'], 'اوپن‌ای‌آی')
 
     def test_no_active_provider_raises_clear_error(self):
+        """بدونِ ارائه‌دهندهٔ فعال خطای روشن می‌دهد."""
         APIConfig.objects.update(is_active=False)
         with self.assertRaises(ValueError) as ctx:
             call_model(MESSAGES, max_tokens=100)
         self.assertIn('هیچ ارائه‌دهنده فعالی', str(ctx.exception))
 
     def test_health_is_recorded(self):
+        """موفقیت/شکستِ هر ارائه‌دهنده در سلامتِ اتصال ثبت می‌شود."""
         factory = _make_client_factory({
             'http://localhost:11434/v1': ConnectionError('Connection refused'),
             'https://api.metisai.ir/openai/v1': _FakeResponse('ok'),
@@ -215,6 +236,7 @@ class ProviderPricingTests(TestCase):
     """هزینه باید با تعرفه‌ی ارائه‌دهنده‌ای حساب شود که واقعاً پاسخ داده."""
 
     def setUp(self):
+        """ارائه‌دهنده‌های دارای تعرفه را می‌سازد."""
         self.free_local = APIConfig.objects.create(
             name='محلی رایگان',
             provider_type=APIConfig.TYPE_LOCAL,
@@ -235,6 +257,7 @@ class ProviderPricingTests(TestCase):
         )
 
     def test_cost_uses_the_provider_that_answered(self):
+        """هزینه با تعرفهٔ ارائه‌دهنده‌ای حساب می‌شود که واقعاً پاسخ داده."""
         from decimal import Decimal
 
         cost = APIConfig.estimate_cost(
@@ -248,6 +271,7 @@ class ProviderPricingTests(TestCase):
         self.assertEqual(free_cost, Decimal('0.0000'))
 
     def test_usage_carries_provider_config(self):
+        """AIUsage پیکربندیِ ارائه‌دهندهٔ پاسخ‌دهنده را همراه دارد."""
         from ai_engine.ai_generator import AIUsage
 
         usage = AIUsage.from_response(
@@ -267,6 +291,7 @@ class LocalOnlyLinkTests(TestCase):
     """
 
     def _client_with_models(self, model_ids, content='خروجی'):
+        """کلاینتِ ساختگی که فهرستِ مدل‌های model_ids را برمی‌گرداند."""
         client = MagicMock()
         client.models.list.return_value = type(
             'L', (), {'data': [type('M', (), {'id': mid})() for mid in model_ids]}
@@ -277,6 +302,7 @@ class LocalOnlyLinkTests(TestCase):
     # ---------------- نرمال‌سازی آدرس ----------------
 
     def test_bare_host_gets_v1_appended(self):
+        """آدرسِ بدونِ مسیر، /v1 می‌گیرد."""
         provider = APIConfig.objects.create(
             name='سرور من', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://192.168.1.50:11434', model_name='',
@@ -284,6 +310,7 @@ class LocalOnlyLinkTests(TestCase):
         self.assertEqual(provider.base_url, 'http://192.168.1.50:11434/v1')
 
     def test_trailing_slash_is_handled(self):
+        """اسلشِ پایانی مشکل نمی‌سازد."""
         provider = APIConfig.objects.create(
             name='سرور من', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://192.168.1.50:11434/', model_name='',
@@ -291,6 +318,7 @@ class LocalOnlyLinkTests(TestCase):
         self.assertEqual(provider.base_url, 'http://192.168.1.50:11434/v1')
 
     def test_existing_v1_is_not_doubled(self):
+        """/v1 موجود دوباره اضافه نمی‌شود."""
         provider = APIConfig.objects.create(
             name='سرور من', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://192.168.1.50:11434/v1', model_name='',
@@ -308,6 +336,7 @@ class LocalOnlyLinkTests(TestCase):
     # ---------------- کشف خودکار نام مدل ----------------
 
     def test_model_name_is_discovered_from_server(self):
+        """نامِ مدل از /models سرور خوانده می‌شود."""
         provider = APIConfig.objects.create(
             name='اولاما', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://localhost:11434', model_name='',
@@ -322,6 +351,7 @@ class LocalOnlyLinkTests(TestCase):
         self.assertIsNotNone(provider.discovered_at)
 
     def test_explicit_model_name_wins_over_discovery(self):
+        """نامِ صریح بر کشفِ خودکار می‌چربد."""
         provider = APIConfig.objects.create(
             name='اولاما', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://localhost:11434', model_name='qwen2.5',
@@ -362,6 +392,7 @@ class LocalOnlyLinkTests(TestCase):
         self.assertIsNone(provider.discovered_model)
 
     def test_server_without_models_gives_actionable_error(self):
+        """سرورِ بدونِ مدل خطای قابلِ‌اقدام می‌دهد."""
         provider = APIConfig.objects.create(
             name='خالی', provider_type=APIConfig.TYPE_LOCAL,
             base_url='http://localhost:11434', model_name='',
@@ -373,6 +404,7 @@ class LocalOnlyLinkTests(TestCase):
         self.assertIn('ollama pull', str(ctx.exception))
 
     def test_cloud_provider_still_requires_model_name(self):
+        """ارائه‌دهندهٔ ابری همچنان نامِ مدل می‌خواهد."""
         provider = APIConfig.objects.create(
             name='ابری', provider_type=APIConfig.TYPE_API,
             api_key='k', model_name='',
@@ -424,6 +456,7 @@ class LocalOnlyLinkTests(TestCase):
         healthy.chat.completions.create.return_value = _FakeResponse('از ابری')
 
         def build(config):
+            """سازندهٔ ساختگی: برای localhost خراب، برای بقیه سالم."""
             return broken if 'localhost' in config['base_url'] else healthy
 
         with patch('ai_engine.ai_generator.build_client', side_effect=build):
@@ -433,7 +466,9 @@ class LocalOnlyLinkTests(TestCase):
 
 
 class BuildClientTests(TestCase):
+    """آزمونِ ساختِ کلاینتِ OpenAI."""
     def test_cloud_provider_without_key_is_rejected(self):
+        """ارائه‌دهندهٔ ابریِ بدونِ کلید رد می‌شود."""
         provider = APIConfig.objects.create(
             name='ابری ناقص', provider_type=APIConfig.TYPE_API, api_key=''
         )

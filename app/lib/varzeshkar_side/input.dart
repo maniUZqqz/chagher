@@ -1,3 +1,5 @@
+// پنلِ مشتریِ باشگاه (VarzeshkarSide): ورود با کدِ دسترسی، ساختِ برنامه، دانلودِ PDF و درخواستِ توکن از مربی؛ شاملِ دکمه‌های PDF و کارت‌های نتیجه. فراخوان: session_bootstrap و which_one.
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -14,13 +16,16 @@ import '../rigester-login/which_one.dart' show AuthChoicePage;
 // می‌زنند: پنل ورزشکار هویت رنگی آبی خودش را دارد و نباید با فیروزه‌ای
 // پنل مربی یکی شود.
 
+/// نوعِ دستگاه: موبایل، تبلت یا دسکتاپ.
 enum AppDeviceType { mobile, tablet, desktop }
 
+/// نقطه‌های شکستِ عرضِ صفحه برای پنلِ ورزشکار.
 class AppBreakpoints {
   static const double mobile = 600;
   static const double tablet = 1024;
 }
 
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -30,6 +35,7 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 
 /// برچسب و آیکون نوع PDF — بخش نمایشی.
 extension ProgramPdfTypeX on ProgramPdfType {
+  /// برچسبِ فارسیِ نوعِ PDF (ورزشی/غذایی).
   String get label {
     switch (this) {
       case ProgramPdfType.workout:
@@ -41,6 +47,7 @@ extension ProgramPdfTypeX on ProgramPdfType {
     }
   }
 
+  /// آیکنِ نوعِ PDF.
   IconData get icon {
     switch (this) {
       case ProgramPdfType.workout:
@@ -58,6 +65,7 @@ extension ProgramPdfTypeX on ProgramPdfType {
 /// خود مدل در `core/network/athlete_api.dart` است؛ اینها تصمیم رابط
 /// کاربری‌اند و نباید در لایه‌ی شبکه بنشینند.
 extension TokenRequestView on TokenRequest {
+  /// رنگِ وضعیتِ درخواستِ توکن (در انتظار/تأییدشده/ردشده).
   Color get statusColor {
     switch (status) {
       case 'pending':
@@ -71,6 +79,7 @@ extension TokenRequestView on TokenRequest {
     }
   }
 
+  /// برچسبِ فارسیِ وضعیتِ درخواست.
   String get statusLabel {
     switch (status) {
       case 'pending':
@@ -86,11 +95,13 @@ extension TokenRequestView on TokenRequest {
 }
 
 // ==================== لودینگ داخل کارت (جایگزین فرم) ====================
+/// کارتِ انتظارِ «لطفاً صبر کنید…» با انیمیشنِ چرخان هنگامِ ساختِ برنامه.
 class _LoadingInsideCard extends StatelessWidget {
   const _LoadingInsideCard({this.message = 'در حال ساخت برنامه...'});
 
   final String message;
 
+  /// کارتِ متحرکِ انتظار.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -248,6 +259,7 @@ class _LoadingInsideCard extends StatelessWidget {
 }
 
 // ==================== کارت آماده‌بودن برنامه (الگو گرفته از کارت NewProgram) ====================
+/// کارتِ «برنامه آماده است» با دکمهٔ دانلود.
 class _ProgramReadyCard extends StatelessWidget {
   const _ProgramReadyCard({
     required this.days,
@@ -261,6 +273,7 @@ class _ProgramReadyCard extends StatelessWidget {
   final Widget child;
   final double width;
 
+  /// کارتِ آمادهٔ PDF با نشانِ «آماده».
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -372,6 +385,7 @@ class _ProgramReadyCard extends StatelessWidget {
 // ==================== کلاس کمکی برای ذخیره و باز کردن PDF ====================
 // ==================== ApiService ====================
 // ==================== دکمه دانلود PDF ====================
+/// دکمهٔ دانلودِ PDF (ورزشی/غذایی/هر دو) با حالتِ انتظار/موفقیت.
 class PdfDownloadButton extends StatefulWidget {
   final int programId;
   final ProgramPdfType type;
@@ -384,23 +398,28 @@ class PdfDownloadButton extends StatefulWidget {
     this.showAllTypes = false,
   });
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<PdfDownloadButton> createState() => _PdfDownloadButtonState();
 }
 
+/// حالتِ دانلود: آماده، در حال دانلود، انجام‌شده.
 enum _DownloadState { idle, loading, success, error }
 
+/// حالتِ (State) و منطقِ ویجتِ PdfDownloadButton: داده‌ها، رویدادها و ساختِ صفحه.
 class _PdfDownloadButtonState extends State<PdfDownloadButton> {
   _DownloadState _state = _DownloadState.idle;
   List<ProgramPdfType> _typesToDownload = [];
   double _downloadProgress = 0;
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _initTypes();
   }
 
+  /// نوع‌های PDFِ قابلِ دانلود را آماده می‌کند.
   void _initTypes() {
     if (widget.showAllTypes) {
       _typesToDownload = [
@@ -413,6 +432,7 @@ class _PdfDownloadButtonState extends State<PdfDownloadButton> {
     }
   }
 
+  /// PDFها را دانلود و (با تأخیرِ کوتاه) ذخیره و باز می‌کند و پیام می‌دهد.
   Future<void> _download() async {
     setState(() {
       _state = _DownloadState.loading;
@@ -462,6 +482,7 @@ class _PdfDownloadButtonState extends State<PdfDownloadButton> {
     }
   }
 
+  /// دکمه با متن و نشانگرِ حالت.
   @override
   Widget build(BuildContext context) {
     final isLoading = _state == _DownloadState.loading;
@@ -535,6 +556,7 @@ class _PdfDownloadButtonState extends State<PdfDownloadButton> {
 }
 
 // ==================== دکمه دانلود گروهی ====================
+/// دکمه‌های دانلودِ گروهیِ PDF (برای هر نوعِ موجود).
 class PdfBatchDownloadButton extends StatelessWidget {
   final int programId;
   final bool hasExercisePlan;
@@ -547,6 +569,7 @@ class PdfBatchDownloadButton extends StatelessWidget {
     required this.hasFoodPlan,
   });
 
+  /// PDFهای موجود را کنارِ هم می‌چیند.
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -583,13 +606,16 @@ class PdfBatchDownloadButton extends StatelessWidget {
 }
 
 // ==================== صفحه اصلی ====================
+/// پنلِ مشتریِ باشگاه (ورزشکار): ورود با کدِ دسترسی، ساختِ برنامه، دانلودِ PDF، موجودیِ توکن و درخواستِ توکن از مربی.
 class VarzeshkarSide extends StatefulWidget {
   const VarzeshkarSide({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<VarzeshkarSide> createState() => _VarzeshkarSideState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ VarzeshkarSide: داده‌ها، رویدادها و ساختِ صفحه.
 class _VarzeshkarSideState extends State<VarzeshkarSide> {
   bool _isLoggedIn = false;
   Map<String, dynamic>? _userProfile;
@@ -644,12 +670,14 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _checkExistingLogin();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _accessCodeController.dispose();
@@ -694,6 +722,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     await _loadTokenRequests();
   }
 
+  /// با کدِ دسترسی وارد می‌شود، پروفایل/توکن‌ها را می‌خواند و در صورتِ «کدِ دانلود» برنامه را مصرف می‌کند.
   Future<void> _login() async {
     if (_accessCodeController.text.trim().isEmpty) {
       setState(() => _errorMessage = 'کد دسترسی را وارد کنید');
@@ -780,6 +809,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     });
   }
 
+  /// موجودیِ توکن را از سرور می‌گیرد و نشان می‌دهد.
   Future<void> _refreshTokenBalance() async {
     setState(() => _isRefreshing = true);
     try {
@@ -813,6 +843,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// پروفایلِ مشتری، برندِ باشگاه و پروفایلِ کاربر را می‌خواند.
   Future<void> _loadUserData() async {
     Map<String, dynamic> profile = {};
     Map<String, dynamic> brand = {};
@@ -864,6 +895,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     Logger.log('User data loaded');
   }
 
+  /// درخواست‌های توکنِ مشتری را می‌خواند.
   Future<void> _loadTokenRequests() async {
     setState(() => _isLoadingRequests = true);
     try {
@@ -881,6 +913,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// از مربی توکن می‌خواهد و فهرست را تازه می‌کند.
   Future<void> _requestTokens() async {
     final amount = _tokenRequestAmount;
     final message = _tokenMessageController.text.trim();
@@ -926,6 +959,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// فیلدهای عددیِ مرحلهٔ ۱ را می‌سنجد.
   bool _validatePageOne() {
     setState(() {
       _nameError = _nameController.text.trim().isEmpty;
@@ -938,6 +972,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     return !_nameError && !_weightError && !_heightError && !_checkboxError;
   }
 
+  /// مرحلهٔ بعد؛ در آخر ساختِ برنامه.
   void _onNextPressed() {
     if (_currentPage == 0 && !_validatePageOne()) return;
 
@@ -950,6 +985,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     setState(() => _currentPage++);
   }
 
+  /// مرحلهٔ قبل.
   void _onPrevPressed() {
     if (_currentPage == 0) return;
     setState(() => _currentPage--);
@@ -968,6 +1004,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// درخواستِ ساختِ برنامه را با مشخصاتِ فرم می‌فرستد و نتیجه (شناسه‌ها/PDF) را نگه می‌دارد.
   Future<void> _generateProgram() async {
     setState(() {
       _isLoading = true;
@@ -1076,6 +1113,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// خروج: نشست پاک و به صفحهٔ ورود برمی‌گردد.
   void _logout() async {
     await AthleteApi.logout();
     if (!mounted) return;
@@ -1122,6 +1160,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
   }
 
   // ==================== ویجت لوگو ====================
+  /// لوگوی چغر.
   Widget _buildLogo({double? width}) {
     return Image.asset(
       'assets/logo.webp',
@@ -1131,6 +1170,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// صفحه + دیالوگِ درخواستِ توکن.
   @override
   Widget build(BuildContext context) {
     if (_showTokenRequestDialog) {
@@ -1150,6 +1190,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     return _buildMainWidget(context);
   }
 
+  /// بر پایهٔ وضعیت: دانلودِ برنامه / ورود / چیدمانِ مناسبِ دستگاه.
   Widget _buildMainWidget(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
 
@@ -1354,6 +1395,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// صفحهٔ ورود با کدِ دسترسی («پنل مشتری»).
   Widget _buildLoginScreen() {
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1502,6 +1544,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// چیدمانِ دسکتاپ: نوارِ کناری + محتوا.
   Widget _buildDesktopLayout() {
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1544,6 +1587,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// چیدمانِ تبلت با AppBar و کشو.
   Widget _buildTabletLayout() {
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1614,6 +1658,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// چیدمانِ موبایل با AppBar و کشو.
   Widget _buildMobileLayout() {
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1673,6 +1718,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// کشوی موبایل: باشگاه، توکن، درخواست‌ها و خروج.
   Widget _buildMobileDrawer() {
     return Drawer(
       width: 300,
@@ -1975,6 +2021,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// نوارِ کناری: لوگو، نامِ باشگاه، موجودی توکن، «درخواست توکن» و خروج.
   Widget _buildSidebar() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -2237,6 +2284,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// محتوای اصلی: انتظار، نتیجه یا فرمِ ساختِ برنامه.
   Widget _buildMainContent() {
     if (_isLoading) {
       return Column(
@@ -2295,6 +2343,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// کارتِ فرم.
   Widget _buildFormContainer() {
     return Container(
       width: 600,
@@ -2307,6 +2356,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// محتوای مرحلهٔ جاری.
   Widget _buildPageContent() {
     switch (_currentPage) {
       case 0:
@@ -2320,6 +2370,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     }
   }
 
+  /// نشانگرِ «n/۳».
   Widget _pageIndicator() {
     return Align(
       alignment: Alignment.centerRight,
@@ -2334,6 +2385,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// مرحلهٔ ۱: مشخصاتِ ورزشکار.
   Widget _buildPageOne() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2410,6 +2462,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// مرحلهٔ ۲: سطح/هدف و گزینه‌ها.
   Widget _buildPageTwo() {
     const options = ['کم', 'متوسط', 'زیاد'];
     return Column(
@@ -2449,6 +2502,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// مرحلهٔ ۳: حساسیت و توضیحات.
   Widget _buildPageThree() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2469,6 +2523,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// دکمه‌های قبلی/بعدی/تأیید.
   Widget _buildNavigationButtons() {
     final bool isFirstPage = _currentPage == 0;
     final bool isLastPage = _currentPage == _totalPages - 1;
@@ -2540,6 +2595,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// صفحهٔ پایان: «برنامه ساخته شد» و کارتِ دانلود.
   Widget _buildCompletedView() {
     return Center(
       child: SingleChildScrollView(
@@ -2701,6 +2757,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// دیالوگِ درخواستِ توکن (شمارنده، ارسال، فهرستِ درخواست‌ها).
   Widget _buildTokenRequestDialog() {
     return Center(
       child: Material(
@@ -2885,6 +2942,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// فیلدِ متنیِ اجباری.
   Widget _formTextField({
     required TextEditingController controller,
     required String hintText,
@@ -2922,6 +2980,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// فیلدِ متنیِ اختیاری.
   Widget _optionalTextField({
     required TextEditingController controller,
     required String hintText,
@@ -2950,6 +3009,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// دکمهٔ چیپِ انتخابی.
   Widget _chipButton({required String text, required VoidCallback onTap}) {
     return Material(
       color: textfildColor,
@@ -2971,6 +3031,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// شمارندهٔ روزهای برنامه.
   Widget _daysStepper() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -3004,6 +3065,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// شمارندهٔ تعدادِ توکنِ درخواستی.
   Widget _tokenAmountStepper() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -3035,6 +3097,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// گزینهٔ چک‌باکسی.
   Widget _checkboxOption({
     required String label,
     required bool value,
@@ -3070,6 +3133,7 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
     );
   }
 
+  /// گزینهٔ انتخابِ سطحِ تمرین.
   Widget _trainingOption({
     required String label,
     required bool selected,

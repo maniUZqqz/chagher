@@ -1,11 +1,15 @@
+// ویرایشگرِ برنامهٔ غذایی (دستی یا با هوش مصنوعی). فراخوان: manual_program_editor_page و templates_page.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
 import '../models/manual_program_models.dart';
 import 'coach_tools_common.dart';
 
+/// شیوهٔ تغذیه: دستی یا با هوش مصنوعی.
 enum NutritionEditorMode { manual, ai }
 
+/// ویرایشگرِ برنامهٔ غذایی: حالتِ دستی (روز/وعده) یا «با هوش مصنوعی» (پرامپت و گزینهٔ محاسبهٔ تغذیه).
 class NutritionEditor extends StatefulWidget {
   const NutritionEditor({
     super.key,
@@ -30,13 +34,16 @@ class NutritionEditor extends StatefulWidget {
   /// هزینهٔ «درخواستِ سریع» (از سرور)؛ نال یعنی هنوز معلوم نیست.
   final int? aiPromptCost;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<NutritionEditor> createState() => _NutritionEditorState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ NutritionEditor: داده‌ها، رویدادها و ساختِ صفحه.
 class _NutritionEditorState extends State<NutritionEditor> {
   int _selectedDayIndex = 0;
 
+  /// وعدهٔ خالی به یک روز اضافه می‌کند.
   void _addMeal(MealDayDraft day) {
     setState(() {
       day.enabled = true;
@@ -45,6 +52,7 @@ class _NutritionEditorState extends State<NutritionEditor> {
     widget.onChanged();
   }
 
+  /// انتخابگرِ حالت و ویرایشگرِ آن حالت.
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -67,6 +75,7 @@ class _NutritionEditorState extends State<NutritionEditor> {
     );
   }
 
+  /// ویرایشگرِ حالتِ AI: پرامپت، چیپ‌های «محاسبهٔ هوشمند» و روزها.
   Widget _buildAiEditor() {
     final writtenDays = widget.days.where((day) => day.hasContent).length;
     final calculateAll =
@@ -136,6 +145,7 @@ class _NutritionEditorState extends State<NutritionEditor> {
     );
   }
 
+  /// ویرایشگرِ دستی: روزها (چیپ) و وعده‌های هر روز با جابه‌جایی.
   Widget _buildManualEditor() {
     if (widget.days.isEmpty) return const SizedBox.shrink();
     if (_selectedDayIndex >= widget.days.length) _selectedDayIndex = 0;
@@ -254,12 +264,14 @@ class _NutritionEditorState extends State<NutritionEditor> {
   }
 }
 
+/// سوئیچِ «دستی / با هوش مصنوعی».
 class _NutritionModeSelector extends StatelessWidget {
   const _NutritionModeSelector({required this.mode, required this.onChanged});
 
   final NutritionEditorMode mode;
   final ValueChanged<NutritionEditorMode> onChanged;
 
+  /// دو دکمهٔ انتخابِ حالت.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -293,6 +305,7 @@ class _NutritionModeSelector extends StatelessWidget {
   }
 }
 
+/// دکمهٔ یکی از حالت‌ها.
 class _ModeButton extends StatelessWidget {
   const _ModeButton({
     required this.label,
@@ -306,6 +319,7 @@ class _ModeButton extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// دکمهٔ انتخاب‌شده/نشده.
   @override
   Widget build(BuildContext context) {
     return Material(
@@ -343,6 +357,7 @@ class _ModeButton extends StatelessWidget {
   }
 }
 
+/// ویرایشگرِ یک وعده (عنوان و محتوا با دستهٔ کشیدن و حذف).
 class _MealEditor extends StatelessWidget {
   const _MealEditor({
     super.key,
@@ -359,6 +374,7 @@ class _MealEditor extends StatelessWidget {
   final VoidCallback onChanged;
   final VoidCallback onDelete;
 
+  /// کارتِ وعده با فیلدها.
   @override
   Widget build(BuildContext context) {
     return Container(

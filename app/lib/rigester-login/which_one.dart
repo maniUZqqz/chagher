@@ -1,3 +1,5 @@
+// صفحهٔ انتخابِ نوعِ ورود (AuthChoicePage): مربی، ورزشکار با کدِ باشگاه یا ورزشکارِ شخصی. فراخوان: session_bootstrap، sidbar و input.dart.
+
 import 'package:chegher_1/rigester-login/rigester_page.dart';
 import 'package:flutter/material.dart';
 import '../colors.dart';
@@ -9,9 +11,11 @@ import '../loging_system/loging_system.dart';
 import '../varzeshkar_side/input.dart' show VarzeshkarSide;
 
 
+/// صفحهٔ انتخابِ ورود: «ورود/ثبت‌نامِ مربی»، «ورزشکار با کدِ باشگاه» یا «ورزشکارِ شخصی».
 class AuthChoicePage extends StatelessWidget {
   const AuthChoicePage({super.key});
 
+  /// لوگو، توضیح و دکمه‌های انتخابِ مسیر.
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -355,6 +359,7 @@ class AuthChoicePage extends StatelessWidget {
     });
   }
 
+  /// پیامِ خطا/موفقیت در SnackBar.
   void _showMessage(BuildContext context, String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -383,12 +388,14 @@ class AuthChoicePage extends StatelessWidget {
   }
 }
 
+/// دکمهٔ بزرگِ یکی از مسیرها.
 class _ChoiceButton extends StatelessWidget {
   const _ChoiceButton({required this.text, required this.onPressed});
 
   final String text;
   final VoidCallback onPressed;
 
+  /// دکمهٔ رنگی با متن.
   @override
   Widget build(BuildContext context) {
     return SizedBox(

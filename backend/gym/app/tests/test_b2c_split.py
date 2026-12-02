@@ -14,6 +14,7 @@ from app.models import CustomUser, PlatformSettings
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
@@ -25,11 +26,14 @@ B2B = 'chagher.ir'
 
 @override_settings(ALLOWED_HOSTS=['*'], B2C_HOSTS=[B2C], B2B_HOST=B2B)
 class B2CSplitTests(TestCase):
+    """آزمونِ جداسازیِ دنیای ورزشکار (B2C) از باشگاه (B2B) با میزبان."""
     def setUp(self):
+        """میزبان‌ها و تنظیمات را آماده می‌کند."""
         PlatformSettings.objects.all().delete()
         PlatformSettings.objects.create(ai_free_programs=5)
 
     def test_b2c_host_gets_athlete_landing(self):
+        """میزبانِ B2C لندینگِ ورزشکار را می‌دهد."""
         res = self.client.get('/', HTTP_HOST=B2C)
         self.assertEqual(res.status_code, 200)
         html = res.content.decode('utf-8')
@@ -38,12 +42,14 @@ class B2CSplitTests(TestCase):
         self.assertIn(B2B, html, 'باید راهِ پنلِ باشگاه‌ها را هم نشان بدهد')
 
     def test_b2b_host_unchanged(self):
+        """میزبانِ B2B تغییری نمی‌کند."""
         res = self.client.get('/', HTTP_HOST=B2B)
         self.assertEqual(res.status_code, 200)
         self.assertNotIn('برنامهٔ ورزشی و غذاییِ اختصاصیِ خودت',
                          res.content.decode('utf-8'))
 
     def test_free_program_count_comes_from_admin(self):
+        """تعدادِ برنامهٔ رایگان از تنظیماتِ ادمین می‌آید."""
         cfg = PlatformSettings.get_solo()
         cfg.ai_free_programs = 7
         cfg.save()
@@ -51,11 +57,13 @@ class B2CSplitTests(TestCase):
         self.assertIn('7', res.content.decode('utf-8'))
 
     def test_coach_tool_is_closed_on_b2c_host(self):
+        """ابزارِ مربی روی میزبانِ B2C بسته است."""
         res = self.client.get(url('panel-manual-program'), HTTP_HOST=B2C)
         self.assertEqual(res.status_code, 302)
         self.assertIn(B2B, res['Location'])
 
     def _athlete(self):
+        """کاربرِ ورزشکار می‌سازد و وارد می‌کند."""
         athlete = CustomUser.objects.create_user(
             phone_number='09120000070', password='x',
             account_type=CustomUser.ACCOUNT_TYPE_PERSONAL)
@@ -74,6 +82,7 @@ class B2CSplitTests(TestCase):
         self.assertEqual(res.status_code, 200, 'با کلیدِ خاموش نباید هدایت شود')
 
     def test_athlete_panel_redirects_when_split_is_on(self):
+        """با جداسازیِ روشن، پنلِ ورزشکار به میزبانِ خودش هدایت می‌شود."""
         self._athlete()
         cfg = PlatformSettings.get_solo()
         cfg.b2c_split_active = True
@@ -83,6 +92,7 @@ class B2CSplitTests(TestCase):
         self.assertIn(B2C, res['Location'])
 
     def test_coach_stays_on_b2b(self):
+        """مربی روی B2B می‌ماند."""
         coach = CustomUser.objects.create_user(phone_number='09120000071', password='x')
         self.client.force_login(coach)
         res = self.client.get(url('panel-manual-program'), HTTP_HOST=B2B)

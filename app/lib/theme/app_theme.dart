@@ -1,3 +1,5 @@
+// ساختِ ThemeData هماهنگ با توکن‌های colors.dart (دکمه، فیلد، دیالوگ، اسنک‌بار…). در MyApp (main.dart) به‌کار می‌رود.
+
 import 'package:flutter/material.dart';
 
 import '../colors.dart';

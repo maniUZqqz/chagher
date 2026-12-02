@@ -17,12 +17,14 @@ from app.models import (AthleteProfile, ClientProgram, CustomUser, Equipment,
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 def a_photo(name='gym.jpg'):
+    """عکسِ JPEG کوچکِ ساختگی برای بارگذاری."""
     from PIL import Image
     buf = io.BytesIO()
     Image.new('RGB', (40, 30), (90, 90, 90)).save(buf, 'JPEG')
@@ -37,6 +39,7 @@ FAKE_VISION = (
 
 
 class FakeUsage:
+    """مصرفِ AI ساختگی."""
     model_name = 'fake-ai'
     input_tokens = 100
     output_tokens = 200
@@ -44,7 +47,9 @@ class FakeUsage:
 
 
 class B2CFlowTests(APITestCase):
+    """آزمونِ مسیرِ ورزشکارِ شخصی (B2C): وضعیت، پروفایل و پیش‌فرض‌ها."""
     def setUp(self):
+        """کاربرِ شخصی می‌سازد و وارد می‌کند."""
         self.user = CustomUser.objects.create_user(
             phone_number='09120000020', password='x',
             account_type=CustomUser.ACCOUNT_TYPE_PERSONAL,
@@ -55,6 +60,7 @@ class B2CFlowTests(APITestCase):
 
     # ------------------------------------------------------------------
     def test_status_shows_steps(self):
+        """my-status گام‌های بعدی را نشان می‌دهد."""
         res = self.client.get(url('my-status'))
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data['account_type'], CustomUser.ACCOUNT_TYPE_PERSONAL)
@@ -64,6 +70,7 @@ class B2CFlowTests(APITestCase):
         self.assertEqual(keys, ['profile', 'scan', 'tokens', 'program'])
 
     def test_profile_save_and_defaults(self):
+        """ذخیرهٔ پروفایل و پیش‌فرض‌های فرمِ برنامه."""
         res = self.client.patch(url('athlete-profile'), {
             'full_name': 'سعید کریمی', 'age': 28, 'gender': 'M',
             'height': 178, 'weight': 82, 'goal': 'کاهشِ چربی',

@@ -1,3 +1,5 @@
+// داشبوردِ ابزارهای مربی (کارتِ ساختِ برنامه، میان‌برها، ورزشکارانِ منقضی). فراخوان: coach_tools_page.dart.
+
 import 'package:flutter/material.dart';
 
 import '../../colors.dart';
@@ -5,6 +7,7 @@ import '../models/athlete_model.dart';
 import '../widgets/coach_tools_common.dart';
 import '../widgets/expired_athletes_carousel.dart';
 
+/// داشبوردِ ابزارهای مربی: کارتِ «ساختِ برنامهٔ دستی»، میان‌برها و بنرِ ورزشکارانِ منقضی.
 class CoachToolsDashboardPage extends StatelessWidget {
   const CoachToolsDashboardPage({
     super.key,
@@ -21,6 +24,7 @@ class CoachToolsDashboardPage extends StatelessWidget {
   final ValueChanged<CoachAthlete> onCreateProgramForAthlete;
   final VoidCallback onOpenLibrary;
 
+  /// نوارِ عنوان، فهرستِ منقضی‌ها و دکمه‌های ابزار.
   @override
   Widget build(BuildContext context) {
     return CoachPageFrame(
@@ -44,6 +48,7 @@ class CoachToolsDashboardPage extends StatelessWidget {
   }
 }
 
+/// چیدمانِ کارتِ اصلی و ابزارها (واکنش‌گرا).
 class _DashboardActions extends StatelessWidget {
   const _DashboardActions({
     required this.onCreateProgram,
@@ -57,6 +62,7 @@ class _DashboardActions extends StatelessWidget {
   final VoidCallback onOpenLibrary;
   final VoidCallback onOpenTemplates;
 
+  /// کارتِ بزرگِ ساختِ برنامه + ابزارهای ورزشکارها/حرکات/تمپلیت‌ها در شبکه.
   @override
   Widget build(BuildContext context) {
     final athletes = _DashboardTool(
@@ -153,18 +159,22 @@ class _DashboardActions extends StatelessWidget {
   }
 }
 
+/// کارتِ بزرگِ «ساختِ برنامه» با جلوهٔ هاور.
 class _DashboardHero extends StatefulWidget {
   const _DashboardHero({required this.onTap});
 
   final VoidCallback onTap;
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<_DashboardHero> createState() => _DashboardHeroState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ _DashboardHero: داده‌ها، رویدادها و ساختِ صفحه.
 class _DashboardHeroState extends State<_DashboardHero> {
   bool _hovered = false;
 
+  /// کارتِ گرادیانی با انیمیشنِ بزرگ‌شدن هنگامِ هاور.
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
@@ -271,12 +281,14 @@ class _DashboardHeroState extends State<_DashboardHero> {
   }
 }
 
+/// حبابِ تزئینیِ پس‌زمینهٔ کارتِ اصلی.
 class _HeroOrb extends StatelessWidget {
   const _HeroOrb({required this.size, required this.color});
 
   final double size;
   final Color color;
 
+  /// دایرهٔ نیمه‌شفاف.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -287,6 +299,7 @@ class _HeroOrb extends StatelessWidget {
   }
 }
 
+/// کارتِ یک ابزار (عنوان، توضیح، آیکن).
 class _DashboardTool extends StatelessWidget {
   const _DashboardTool({
     required this.title,
@@ -302,6 +315,7 @@ class _DashboardTool extends StatelessWidget {
   final Color color;
   final VoidCallback onTap;
 
+  /// کارتِ کلیک‌پذیر با حاشیه و رنگِ ابزار.
   @override
   Widget build(BuildContext context) {
     return Material(

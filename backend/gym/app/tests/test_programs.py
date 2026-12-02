@@ -22,9 +22,11 @@ def _usage(input_tokens=1200, output_tokens=800, model_name='test-model'):
 
 
 class EquipmentAPITests(BaseAPITestCase):
+    """آزمونِ API ِ دستگاه‌ها."""
     url = '/api/equipments/'
 
     def setUp(self):
+        """مربی را وارد می‌کند."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -35,6 +37,7 @@ class EquipmentAPITests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_create_and_list(self):
+        """ساخت و فهرستِ دستگاه."""
         response = self.client.post(self.url, {
             'name': 'پرس سینه',
             'muscle_group': 'سینه',
@@ -47,6 +50,7 @@ class EquipmentAPITests(BaseAPITestCase):
         self.assertEqual(len(response.data), 1)
 
     def test_other_users_equipment_not_visible(self):
+        """دستگاهِ کاربرِ دیگر دیده نمی‌شود."""
         Equipment.objects.create(user=self.other, name='اسکات')
         response = self.client.get(self.url)
         self.assertEqual(len(response.data), 0)
@@ -57,6 +61,7 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
     url = '/api/equipment-categories/'
 
     def setUp(self):
+        """دو مربی و دسته‌ها را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -67,17 +72,20 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_create_assigns_owner(self):
+        """دستهٔ تازه مالکِ کاربرِ جاری دارد."""
         response = self.client.post(self.url, {'name': 'قدرتی'})
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         category = EquipmentCategory.objects.get()
         self.assertEqual(category.owner, self.user)
 
     def test_other_coach_categories_not_visible(self):
+        """دسته‌های مربیِ دیگر دیده نمی‌شود."""
         EquipmentCategory.objects.create(owner=self.other, name='دسته باشگاه دیگر')
         response = self.client.get(self.url)
         self.assertEqual(len(response.data), 0)
 
     def test_global_categories_visible_but_readonly(self):
+        """دسته‌های عمومی دیده می‌شوند ولی ویرایش‌ناپذیرند."""
         category = EquipmentCategory.objects.create(owner=None, name='دسته سراسری')
         response = self.client.get(self.url)
         self.assertEqual(len(response.data), 1)
@@ -89,6 +97,7 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_cannot_edit_or_delete_other_coach_category(self):
+        """ویرایش/حذفِ دستهٔ دیگری ممنوع است."""
         category = EquipmentCategory.objects.create(owner=self.other, name='دسته دیگری')
         response = self.client.patch(f'{self.url}{category.id}/', {'name': 'هک'})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
@@ -97,6 +106,7 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
         self.assertTrue(EquipmentCategory.objects.filter(pk=category.pk).exists())
 
     def test_own_category_editable(self):
+        """دستهٔ خود ویرایش‌پذیر است."""
         category = EquipmentCategory.objects.create(owner=self.user, name='دسته من')
         response = self.client.patch(f'{self.url}{category.id}/', {'name': 'دسته جدید'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -104,6 +114,7 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
         self.assertEqual(category.name, 'دسته جدید')
 
     def test_equipment_cannot_use_other_coach_category(self):
+        """دستگاه نمی‌تواند دستهٔ مربیِ دیگر را بگیرد."""
         category = EquipmentCategory.objects.create(owner=self.other, name='دسته دیگری')
         response = self.client.post('/api/equipments/', {
             'name': 'پرس سینه', 'category': category.id,
@@ -112,9 +123,11 @@ class EquipmentCategoryAPITests(BaseAPITestCase):
 
 
 class MealAPITests(BaseAPITestCase):
+    """آزمونِ API ِ غذاها."""
     url = '/api/meals/'
 
     def setUp(self):
+        """مربی را وارد می‌کند."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -125,6 +138,7 @@ class MealAPITests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_create_and_list(self):
+        """ساخت و فهرستِ غذا."""
         response = self.client.post(self.url, {
             'name': 'قرمه‌سبزی',
             'description': 'خورشت سنتی',
@@ -137,6 +151,7 @@ class MealAPITests(BaseAPITestCase):
         self.assertEqual(Meal.objects.get().user, self.user)
 
     def test_other_users_meal_not_visible(self):
+        """غذای کاربرِ دیگر دیده نمی‌شود."""
         Meal.objects.create(
             user=self.other, name='کوکو', description='-', calories=1,
             protein=1, carbs=1, fat=1,
@@ -146,9 +161,11 @@ class MealAPITests(BaseAPITestCase):
 
 
 class GenerateProgramAPITests(BaseAPITestCase):
+    """آزمونِ تولیدِ برنامه (generate_program ساختگی)."""
     url = '/api/programs/generate/'
 
     def setUp(self):
+        """مربی با توکن و تنظیمات."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -160,6 +177,7 @@ class GenerateProgramAPITests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_insufficient_tokens_returns_402(self):
+        """توکنِ ناکافی ⇒ ۴۰۲."""
         self.user.token_balance = 10
         self.user.save()
         response = self.client.post(self.url, {'name': 'علی'})
@@ -168,6 +186,7 @@ class GenerateProgramAPITests(BaseAPITestCase):
 
     @patch('app.views.generate_program', return_value=('برنامه ورزشی تستی', 'برنامه غذایی تستی', _usage()))
     def test_generate_success_deducts_tokens(self, mock_generate):
+        """تولیدِ موفق توکن را کم می‌کند."""
         response = self.client.post(self.url, {
             'name': 'علی',
             'age': 25,
@@ -218,6 +237,7 @@ class GenerateProgramAPITests(BaseAPITestCase):
         mock_generate.assert_called_once_with(program.id, 'meal')
 
     def test_invalid_program_type_rejected(self):
+        """نوعِ برنامهٔ نامعتبر رد می‌شود."""
         response = self.client.post(self.url, {'name': 'علی', 'program_type': 'invalid'})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -231,6 +251,7 @@ class GenerateProgramAPITests(BaseAPITestCase):
 
     @patch('app.views.generate_program', side_effect=ValueError('خطای تستی AI'))
     def test_generate_ai_failure_returns_500(self, mock_generate):
+        """شکستِ AI ⇒ ۵۰۰ و بازگشتِ توکن."""
         response = self.client.post(self.url, {'name': 'علی'})
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         # پیام خطای داخلی به کلاینت درز نمی‌کند
@@ -260,6 +281,7 @@ class GenerateProgramAPITests(BaseAPITestCase):
         )
 
     def test_invalid_program_days(self):
+        """تعدادِ روزِ نامعتبر رد می‌شود."""
         response = self.client.post(self.url, {'name': 'علی', 'program_days': 9})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -287,6 +309,7 @@ class ExtraNotesInPromptTests(BaseAPITestCase):
     """
 
     def setUp(self):
+        """مربی و ارائه‌دهنده را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -299,6 +322,7 @@ class ExtraNotesInPromptTests(BaseAPITestCase):
         )
 
     def test_extra_notes_reaches_ai_prompt(self):
+        """توضیحاتِ اضافیِ ورزشکار به پرامپت می‌رسد."""
         from ai_engine.ai_generator import generate_program
 
         with patch('ai_engine.ai_generator.build_client') as mock_build:
@@ -354,6 +378,7 @@ class ExtraNotesInPromptTests(BaseAPITestCase):
         )
 
         def build(config):
+            """سازندهٔ ساختگی: ارائه‌دهندهٔ اول (localhost) خراب، بقیه سالم."""
             if 'localhost' in config['base_url']:
                 raise ConnectionError('Connection refused')
             client = MagicMock()
@@ -375,7 +400,9 @@ class ExtraNotesInPromptTests(BaseAPITestCase):
 
 
 class EditProgramAPITests(BaseAPITestCase):
+    """آزمونِ ویرایشِ برنامه."""
     def setUp(self):
+        """مربی و برنامه را می‌سازد."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -393,6 +420,7 @@ class EditProgramAPITests(BaseAPITestCase):
 
     @patch('app.views.edit_program_with_feedback', return_value=('برنامه اصلاح‌شده', 'غذای اصلاح‌شده', _usage()))
     def test_edit_success(self, mock_edit):
+        """ویرایشِ موفق."""
         url = f'/api/programs/{self.program.id}/edit/'
         response = self.client.post(url, {'feedback': 'روز سوم را سبک‌تر کن'})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -412,6 +440,7 @@ class EditProgramAPITests(BaseAPITestCase):
         self.assertEqual(PROGRAM_TYPE_COSTS['both'], 50)
 
     def test_edit_insufficient_tokens_reports_25(self):
+        """توکنِ ناکافی هزینهٔ ۲۵ را گزارش می‌کند."""
         self.user.token_balance = 24
         self.user.save()
         response = self.client.post(
@@ -421,6 +450,7 @@ class EditProgramAPITests(BaseAPITestCase):
         self.assertEqual(response.data['required_tokens'], 25)
 
     def test_edit_other_users_program_404(self):
+        """برنامهٔ دیگری ۴۰۴."""
         other = create_user(phone='09127654321')
         other.token_balance = 100
         other.save()
@@ -431,7 +461,9 @@ class EditProgramAPITests(BaseAPITestCase):
 
 
 class ProgramDetailHistoryTests(BaseAPITestCase):
+    """آزمونِ جزئیات و تاریخچهٔ برنامه."""
     def setUp(self):
+        """مربی و برنامه‌ها."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -445,17 +477,20 @@ class ProgramDetailHistoryTests(BaseAPITestCase):
         self.auth(self.user)
 
     def test_program_detail(self):
+        """جزئیاتِ برنامه."""
         response = self.client.get(f'/api/programs/{self.program.id}/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['name'], 'علی')
 
     def test_program_detail_scoped_to_owner(self):
+        """فقط صاحبِ برنامه می‌بیند."""
         other = create_user(phone='09127654321')
         self.auth(other)
         response = self.client.get(f'/api/programs/{self.program.id}/')
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_history_lists_generated_programs(self):
+        """تاریخچه برنامه‌های ساخته‌شده را می‌دهد."""
         ClientProgram.objects.create(user=self.user, name='بدون خروجی')  # نباید در تاریخچه بیاید
         response = self.client.get('/api/programs/history/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -475,11 +510,13 @@ class ProgramDetailHistoryTests(BaseAPITestCase):
 
     @patch('app.views.generate_workout_pdf', return_value=(b'%PDF-1.4 fake', 'pdf'))
     def test_workout_pdf_download(self, mock_pdf):
+        """دانلودِ PDFِ ورزشی."""
         response = self.client.get(f'/api/programs/{self.program.id}/pdf-workout/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response['Content-Type'], 'application/pdf')
 
     def test_workout_pdf_without_program_400(self):
+        """PDFِ ورزشی بدونِ برنامهٔ ورزشی ⇒ ۴۰۰."""
         empty = ClientProgram.objects.create(user=self.user, name='خالی')
         response = self.client.get(f'/api/programs/{empty.id}/pdf-workout/')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -494,6 +531,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
     """
 
     def setUp(self):
+        """مربی، مشتری و برنامه‌ها."""
         # قاعدهٔ «۵ برنامهٔ رایگانِ هوش مصنوعی» این‌جا خاموش است؛ این آزمون
         # ریاضیِ کسرِ توکن را می‌سنجد، نه سهمیهٔ رایگان را.
         from app.models import PlatformSettings as _PS
@@ -509,6 +547,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
         self.auth(self.coach)
 
     def test_client_filter_includes_coach_made_program(self):
+        """فیلترِ client_id برنامهٔ ساختهٔ مربی را هم دارد."""
         by_coach = ClientProgram.objects.create(
             user=self.coach, name='رضا', generated_workout='ساخت مربی')
         by_athlete = ClientProgram.objects.create(
@@ -529,6 +568,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
         self.assertEqual([item['id'] for item in response.data], [program.id])
 
     def test_client_filter_excludes_other_clients(self):
+        """برنامهٔ مشتریانِ دیگر نمی‌آید."""
         ClientProgram.objects.create(user=self.coach, name='رضا', generated_workout='مال رضا')
         ClientProgram.objects.create(user=self.coach, name='سارا', generated_workout='مال سارا')
 
@@ -536,6 +576,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
         self.assertEqual([item['name'] for item in response.data], ['رضا'])
 
     def test_client_filter_rejects_other_coachs_client(self):
+        """مشتریِ مربیِ دیگر رد می‌شود."""
         stranger = create_user(phone='09127654321', gym_name='باشگاه دیگر')
         foreign = GymClient.objects.create(gym_owner=stranger, name='کسی')
         response = self.client.get(f'/api/programs/history/?client_id={foreign.id}')
@@ -543,6 +584,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
 
     @patch('app.views.edit_program_with_feedback', return_value=('اصلاح‌شده', 'غذای اصلاح‌شده', _usage()))
     def test_coach_can_edit_program_he_made_for_client(self, mock_edit):
+        """مربی برنامهٔ ساخته‌اش برای مشتری را ویرایش می‌کند."""
         program = ClientProgram.objects.create(
             user=self.coach, name='رضا',
             generated_workout='اولیه', generated_meal_plan='غذای اولیه')
@@ -556,6 +598,7 @@ class CoachClientProgramHistoryTests(BaseAPITestCase):
 
     @patch('app.views.edit_program_with_feedback', return_value=('اصلاح‌شده', 'غذای اصلاح‌شده', _usage()))
     def test_coach_can_edit_program_athlete_made(self, mock_edit):
+        """مربی برنامهٔ ساختهٔ خودِ ورزشکار را هم ویرایش می‌کند."""
         program = ClientProgram.objects.create(
             user=self.athlete, name='رضا',
             generated_workout='اولیه', generated_meal_plan='غذای اولیه')

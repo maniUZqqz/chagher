@@ -14,6 +14,7 @@ from .utils import BaseAPITestCase, create_user
 
 
 def create_personal(phone='09150000001'):
+    """کاربرِ شخصی با شمارهٔ phone می‌سازد."""
     return CustomUser.objects.create_user(
         phone_number=phone, password='StrongPass123',
         account_type=CustomUser.ACCOUNT_TYPE_PERSONAL,
@@ -21,13 +22,16 @@ def create_personal(phone='09150000001'):
 
 
 class CoachInstructionAPITests(BaseAPITestCase):
+    """آزمونِ API ِ دستورالعملِ ثابتِ مربی."""
     url = '/api/coach-instructions/'
 
     def setUp(self):
+        """مربی را وارد می‌کند."""
         self.coach = create_user(phone='09121234567', gym_name='باشگاه تست')
         self.auth(self.coach)
 
     def test_empty_when_not_set(self):
+        """بدونِ تنظیم خالی برمی‌گردد."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['program_instructions'], '')
@@ -46,18 +50,21 @@ class CoachInstructionAPITests(BaseAPITestCase):
         self.assertEqual(brand.gym_name, 'باشگاه تست')
 
     def test_update_existing(self):
+        """ویرایشِ دستورالعملِ موجود."""
         GymBrand.objects.create(user=self.coach, gym_name='باشگاه تست',
                                 program_instructions='قدیمی')
         self.client.put(self.url, {'program_instructions': 'جدید'})
         self.assertEqual(GymBrand.objects.get(user=self.coach).program_instructions, 'جدید')
 
     def test_clear_instructions(self):
+        """پاک‌کردنِ دستورالعمل."""
         GymBrand.objects.create(user=self.coach, gym_name='ب', program_instructions='چیزی')
         response = self.client.put(self.url, {'program_instructions': ''})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(GymBrand.objects.get(user=self.coach).program_instructions, '')
 
     def test_personal_user_forbidden(self):
+        """کاربرِ شخصی ۴۰۳ می‌گیرد."""
         self.auth(create_personal())
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_403_FORBIDDEN)
 
@@ -66,6 +73,7 @@ class CoachInstructionInPromptTests(BaseAPITestCase):
     """دستورالعمل باید به موتور AI برسد"""
 
     def test_coach_own_program_uses_instructions(self):
+        """برنامهٔ مربی دستورالعمل را در پرامپت دارد."""
         from ai_engine.ai_generator import get_coach_instructions
         coach = create_user(phone='09121234567')
         GymBrand.objects.create(user=coach, gym_name='ب',
@@ -87,6 +95,7 @@ class CoachInstructionInPromptTests(BaseAPITestCase):
         self.assertIn('تکنیک', get_coach_instructions(program))
 
     def test_personal_user_has_no_coach_instructions(self):
+        """کاربرِ شخصی دستورالعملِ مربی ندارد."""
         from ai_engine.ai_generator import get_coach_instructions
         personal = create_personal()
         program = ClientProgram.objects.create(user=personal, name='رضا')
@@ -97,6 +106,7 @@ class PendingTokenExpiryTests(BaseAPITestCase):
     """بازگشت خودکار توکن رزروشده روی کد استفاده‌نشده"""
 
     def setUp(self):
+        """مربی و مشتری را می‌سازد."""
         self.coach = create_user(phone='09121234567', gym_name='باشگاه تست')
         self.coach.token_balance = 200
         self.coach.save()
@@ -104,32 +114,38 @@ class PendingTokenExpiryTests(BaseAPITestCase):
         self.auth(self.coach)
 
     def _reserve(self, amount=50):
+        """amount توکن برای مشتری رزرو می‌کند."""
         response = self.client.post(
             f'/api/gym-clients/{self.gym_client.id}/adjust-tokens/', {'amount': amount})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.gym_client.refresh_from_db()
 
     def _age_reservation(self, days):
+        """زمانِ رزرو را days روز عقب می‌برد."""
         GymClient.objects.filter(pk=self.gym_client.pk).update(
             tokens_reserved_at=timezone.now() - timedelta(days=days))
         self.gym_client.refresh_from_db()
 
     def test_reservation_stamps_time(self):
+        """رزرو زمان ثبت می‌کند."""
         self._reserve(50)
         self.assertEqual(self.gym_client.pending_tokens, 50)
         self.assertIsNotNone(self.gym_client.tokens_reserved_at)
 
     def test_not_expired_before_deadline(self):
+        """پیش از مهلت منقضی نیست."""
         self._reserve(50)
         self._age_reservation(10)
         self.assertFalse(self.gym_client.pending_tokens_expired(30))
 
     def test_expired_after_deadline(self):
+        """بعد از مهلت منقضی است."""
         self._reserve(50)
         self._age_reservation(31)
         self.assertTrue(self.gym_client.pending_tokens_expired(30))
 
     def test_reclaim_returns_tokens_to_coach(self):
+        """بازپس‌گیری توکن را به مربی برمی‌گرداند."""
         self._reserve(50)
         self.coach.refresh_from_db()
         self.assertEqual(self.coach.token_balance, 150)
@@ -144,6 +160,7 @@ class PendingTokenExpiryTests(BaseAPITestCase):
         self.assertIsNone(self.gym_client.tokens_reserved_at)
 
     def test_reclaim_is_idempotent(self):
+        """بازپس‌گیریِ دوباره چیزی عوض نمی‌کند."""
         self._reserve(50)
         self.gym_client.reclaim_pending_tokens()
         again = self.gym_client.reclaim_pending_tokens()
@@ -160,11 +177,13 @@ class PendingTokenExpiryTests(BaseAPITestCase):
         self.assertFalse(self.gym_client.pending_tokens_expired(30))
 
     def test_zero_days_disables_expiry(self):
+        """مهلتِ صفر انقضا را خاموش می‌کند."""
         self._reserve(50)
         self._age_reservation(365)
         self.assertFalse(self.gym_client.pending_tokens_expired(0))
 
     def test_activation_clears_reservation_timestamp(self):
+        """فعال‌سازیِ کد زمانِ رزرو را پاک می‌کند."""
         self._reserve(50)
         self.unauth()
         self.client.post('/api/client-access/', {'access_code': self.gym_client.access_code})
@@ -188,11 +207,13 @@ class ReclaimCommandTests(BaseAPITestCase):
     """دستور مدیریتی بازگشت توکن"""
 
     def setUp(self):
+        """مربی را می‌سازد."""
         self.coach = create_user(phone='09121234567')
         self.coach.token_balance = 200
         self.coach.save()
 
     def _expired_client(self, amount=50, days=40):
+        """مشتری‌ای با رزروِ days روزه می‌سازد."""
         client = GymClient.objects.create(gym_owner=self.coach, pending_tokens=amount)
         GymClient.objects.filter(pk=client.pk).update(
             tokens_reserved_at=timezone.now() - timedelta(days=days))
@@ -200,11 +221,13 @@ class ReclaimCommandTests(BaseAPITestCase):
         return client
 
     def _run(self, *args):
+        """دستورِ reclaim_expired_tokens را اجرا و خروجی را برمی‌گرداند."""
         out = StringIO()
         call_command('reclaim_expired_tokens', *args, stdout=out)
         return out.getvalue()
 
     def test_command_reclaims_expired(self):
+        """دستور رزروهای منقضی را برمی‌گرداند."""
         client = self._expired_client()
         self._run()
         client.refresh_from_db()
@@ -213,6 +236,7 @@ class ReclaimCommandTests(BaseAPITestCase):
         self.assertEqual(self.coach.token_balance, 250)
 
     def test_dry_run_changes_nothing(self):
+        """--dry-run چیزی عوض نمی‌کند."""
         client = self._expired_client()
         output = self._run('--dry-run')
         client.refresh_from_db()
@@ -220,6 +244,7 @@ class ReclaimCommandTests(BaseAPITestCase):
         self.assertIn('آزمایشی', output)
 
     def test_fresh_reservation_untouched(self):
+        """رزروِ تازه دست نمی‌خورد."""
         client = GymClient.objects.create(gym_owner=self.coach, pending_tokens=50)
         GymClient.objects.filter(pk=client.pk).update(tokens_reserved_at=timezone.now())
         self._run()
@@ -227,12 +252,14 @@ class ReclaimCommandTests(BaseAPITestCase):
         self.assertEqual(client.pending_tokens, 50)
 
     def test_custom_days_argument(self):
+        """--days مهلتِ دلخواه را اعمال می‌کند."""
         client = self._expired_client(days=10)
         self._run('--days', '5')
         client.refresh_from_db()
         self.assertEqual(client.pending_tokens, 0)
 
     def test_zero_expiry_disables(self):
+        """مهلتِ ۰ دستور را غیرفعال می‌کند."""
         settings_obj = PlatformSettings.get_solo()
         settings_obj.pending_token_expiry_days = 0
         settings_obj.save()
@@ -244,9 +271,11 @@ class ReclaimCommandTests(BaseAPITestCase):
         self.assertIn('غیرفعال', output)
 
     def test_settings_default_is_30_days(self):
+        """مهلتِ پیش‌فرضِ تنظیمات ۳۰ روز است."""
         self.assertEqual(PlatformSettings.get_solo().pending_token_expiry_days, 30)
 
     def test_only_one_active_settings(self):
+        """فقط یک تنظیماتِ فعال می‌تواند باشد."""
         PlatformSettings.get_solo()
         PlatformSettings.objects.create(name='دوم', is_active=True)
         self.assertEqual(PlatformSettings.objects.filter(is_active=True).count(), 1)

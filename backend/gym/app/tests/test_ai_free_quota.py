@@ -10,12 +10,14 @@ from app.models import ClientProgram, CustomUser, PlatformSettings
 
 
 def url(name, *args):
+    """آدرسِ نامِ name را (بدونِ پیشوندِ FORCE_SCRIPT_NAME) می‌سازد."""
     path = reverse(name, args=args)
     prefix = getattr(settings, 'FORCE_SCRIPT_NAME', '') or ''
     return path[len(prefix):] if prefix and path.startswith(prefix) else path
 
 
 class FakeUsage:
+    """مصرفِ AI ساختگی برای جایگزینِ generate_program."""
     model_name = 'fake-ai'
     input_tokens = 10
     output_tokens = 20
@@ -23,7 +25,9 @@ class FakeUsage:
 
 
 class AIFreeQuotaTests(APITestCase):
+    """آزمونِ سهمیهٔ برنامهٔ AI ِ رایگان."""
     def setUp(self):
+        """مربی، سهمیهٔ ۲ برنامه و تنظیماتِ فعال می‌سازد."""
         self.coach = CustomUser.objects.create_user(phone_number='09120000050', password='x')
         self.coach.token_balance = 0          # عمداً صفر: سهمیهٔ رایگان باید کار کند
         self.coach.save(update_fields=['token_balance'])
@@ -32,6 +36,7 @@ class AIFreeQuotaTests(APITestCase):
         self.cfg = PlatformSettings.objects.create(ai_free_programs=2)
 
     def _generate(self):
+        """یک تولیدِ برنامهٔ ورزشی با generate_program ساختگی انجام می‌دهد."""
         with mock.patch('app.views.generate_program',
                         return_value=('## جلسه 1\n1. اسکوات', None, FakeUsage())):
             return self.client.post(url('generate-program'), {
@@ -56,11 +61,13 @@ class AIFreeQuotaTests(APITestCase):
         self.assertEqual(res.status_code, 402, res.data)
 
     def test_quota_is_reported(self):
+        """سهمیهٔ باقی‌مانده گزارش می‌شود و با هر تولید کم می‌شود."""
         self.assertEqual(self.coach.ai_free_left(), 2)
         self._generate()
         self.assertEqual(self.coach.ai_free_left(), 1)
 
     def test_admin_can_disable_quota(self):
+        """ادمین با صفر کردنِ سهمیه آن را خاموش می‌کند."""
         self.cfg.ai_free_programs = 0
         self.cfg.save()
         res = self._generate()

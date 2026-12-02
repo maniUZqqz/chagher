@@ -1,3 +1,7 @@
+"""تنظیماتِ مخصوصِ سرورِ تولید: روی gym.settings سوار می‌شود (HTTP/HTTPS پشتِ nginx، کوکیِ امن، پیامکِ تست).
+سرویسِ cheghar آن را با DJANGO_SETTINGS_MODULE=gym.settings_server می‌خواند؛ settings.py دست‌نخورده می‌ماند.
+"""
+
 import os
 """
 تنظیماتِ مخصوصِ همین سرور (185.239.3.189) — روی gym/settings.py سوار می‌شود.

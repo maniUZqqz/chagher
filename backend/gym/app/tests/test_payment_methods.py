@@ -5,13 +5,16 @@ from app.tests.utils import BaseAPITestCase, create_user
 
 
 class PaymentMethodsViewTests(BaseAPITestCase):
+    """آزمونِ endpoint ِ روش‌های پرداخت."""
     url = '/api/payment-methods/'
 
     def setUp(self):
+        """کاربر را وارد می‌کند."""
         self.user = create_user(phone='09121234567')
         self.auth(self.user)
 
     def _card(self):
+        """کارتِ کارت‌به‌کارتِ نمونه می‌سازد."""
         return CardPaymentAccount.objects.create(
             title='حساب اصلی',
             card_number='6037991234567890',
@@ -20,6 +23,7 @@ class PaymentMethodsViewTests(BaseAPITestCase):
         )
 
     def _gateway(self, gateway_type='zarinpal', active=True):
+        """درگاهِ نمونه (فعال یا نه) می‌سازد."""
         return PaymentGatewayConfig.objects.create(
             gateway_type=gateway_type,
             merchant_id='m' * 36,
@@ -28,10 +32,12 @@ class PaymentMethodsViewTests(BaseAPITestCase):
         )
 
     def test_requires_authentication(self):
+        """بدونِ ورود ۴۰۱."""
         self.unauth()
         self.assertEqual(self.client.get(self.url).status_code, 401)
 
     def test_nothing_available_by_default(self):
+        """پیش‌فرض هیچ روشی نیست."""
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.data['card']['available'])
@@ -40,6 +46,7 @@ class PaymentMethodsViewTests(BaseAPITestCase):
         self.assertFalse(response.data['gateway']['is_mock'])
 
     def test_card_becomes_available_once_configured(self):
+        """با تنظیمِ کارت، روشِ کارتی دیده می‌شود."""
         self._card()
         response = self.client.get(self.url)
         self.assertTrue(response.data['card']['available'])
@@ -63,6 +70,7 @@ class PaymentMethodsViewTests(BaseAPITestCase):
         self.assertTrue(response.data['gateway']['is_mock'])
 
     def test_deactivated_gateway_disappears(self):
+        """درگاهِ غیرفعال ناپدید می‌شود."""
         gateway = self._gateway('zarinpal')
         gateway.is_active = False
         gateway.save()
@@ -70,6 +78,7 @@ class PaymentMethodsViewTests(BaseAPITestCase):
         self.assertFalse(response.data['gateway']['available'])
 
     def test_both_methods_can_be_offered_together(self):
+        """هر دو روش هم‌زمان ممکن است."""
         self._card()
         self._gateway('zarinpal')
         response = self.client.get(self.url)

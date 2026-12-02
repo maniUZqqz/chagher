@@ -1,3 +1,5 @@
+// نتیجهٔ بررسیِ نشستِ ذخیره‌شده (SessionCheck) و SessionResolver که توکن را با سرور می‌سنجد؛ توسطِ SessionBootstrap و پنلِ ورزشکار استفاده می‌شود.
+
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;

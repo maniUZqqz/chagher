@@ -1,3 +1,7 @@
+"""مدل‌های دیتابیسِ اپِ app (حدود ۶۰ جدول): کاربر (CustomUser با نقش مربی/مشتریِ باشگاه/شخصی) و کیفِ توکن، دستگاه/غذا/برنامه (ClientProgram)، ارائه‌دهنده‌های AI (APIConfig) و مصرفِ آن‌ها، بسته/خرید/پرداخت (درگاه، کارت‌به‌کارت)، کدِ تخفیف، دفترِ حساب (LedgerEntry)، برند و مشتریِ باشگاه، کدِ اشتراکِ برنامه، محتوای سایت، تنظیماتِ پلتفرم و پیامک، کتابخانهٔ حرکت‌ها و کاتالوگِ تجهیزات، اسکن/فرم‌چک، تمپلیتِ مربی و صفِ کارِ AI.
+نمای‌ها در app/views*.py، سریالایزرها در app/serializers.py و ادمین در app/admin.py هستند.
+"""
+
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.db import models, transaction
@@ -28,19 +32,23 @@ class PrivateMediaStorage(FileSystemStorage):
 
     @property
     def base_location(self):
+        """ریشهٔ ذخیره‌سازیِ خصوصی (PRIVATE_MEDIA_ROOT) برای فایل‌های حساس مثلِ رسیدِ پرداخت."""
         return settings.PRIVATE_MEDIA_ROOT
 
     @property
     def location(self):
+        """مسیرِ مطلقِ پوشهٔ خصوصی."""
         import os as _os
         return _os.path.abspath(self.base_location)
 
     @property
     def base_url(self):
+        """آدرسِ عمومی ندارد (None)؛ فایل فقط از راهِ ویوی احراز‌شده خوانده می‌شود."""
         return None
 
     @base_url.setter
     def base_url(self, value):
+        """تنظیمِ base_url را نادیده می‌گیرد (جنگو هنگامِ ساخت صدایش می‌زند)."""
         # FileSystemStorage در __init__ مقدار می‌دهد؛ نادیده گرفته می‌شود
         pass
 
@@ -49,6 +57,7 @@ class CustomUserManager(BaseUserManager):
     """مدیر سفارشی برای کاربر با شماره تلفن"""
 
     def create_user(self, phone_number, password=None, **extra_fields):
+        """کاربرِ تازه با شمارهٔ تلفن (بدونِ username) و رمزِ هش‌شده می‌سازد؛ شماره خالی ⇒ ValueError."""
         if not phone_number:
             raise ValueError('شماره تلفن الزامی است')
         user = self.model(phone_number=phone_number, **extra_fields)
@@ -57,6 +66,7 @@ class CustomUserManager(BaseUserManager):
         return user
 
     def create_superuser(self, phone_number, password=None, **extra_fields):
+        """مدیرِ کل (staff + superuser + فعال) با شماره و رمز می‌سازد."""
         extra_fields.setdefault('is_staff', True)
         extra_fields.setdefault('is_superuser', True)
         extra_fields.setdefault('is_active', True)
@@ -110,10 +120,12 @@ class CustomUser(AbstractUser):
     objects = CustomUserManager()
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'کاربر'
         verbose_name_plural = 'کاربران'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.phone_number} - {self.gym_name or 'بدون نام باشگاه'}"
 
     # ------------------------------------------------------------------
@@ -126,14 +138,17 @@ class CustomUser(AbstractUser):
 
     @property
     def is_coach(self):
+        """آیا حساب «مربی» است؟"""
         return self.account_type == self.ACCOUNT_TYPE_COACH
 
     @property
     def is_gym_client(self):
+        """آیا حساب «مشتریِ باشگاه» است؟"""
         return self.account_type == self.ACCOUNT_TYPE_GYM_CLIENT
 
     @property
     def is_personal(self):
+        """آیا حساب «کاربرِ شخصی (B2C)» است؟"""
         return self.account_type == self.ACCOUNT_TYPE_PERSONAL
 
     def _gym_wallet(self):
@@ -274,6 +289,7 @@ class CustomUser(AbstractUser):
         return max(0, quota - used)
 
     def save(self, *args, **kwargs):
+        """ذخیره می‌کند؛ هرگاه موجودیِ توکن مستقیم (بیرون از add/deduct) عوض شود ردپایش را در دفتر (LedgerEntry) می‌نویسد و کیفِ مشترکِ برندِ مربی را هم‌گام می‌کند."""
         update_fields = kwargs.get('update_fields')
         explicit_token_change = (
             update_fields is not None and 'token_balance' in update_fields
@@ -318,10 +334,12 @@ class EquipmentCategory(models.Model):
     description = models.TextField(blank=True, null=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'دسته‌بندی دستگاه'
         verbose_name_plural = 'دسته‌بندی‌های دستگاه'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
 
@@ -388,11 +406,13 @@ class Equipment(models.Model):
         return changed
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'دستگاه'
         verbose_name_plural = 'دستگاه‌ها'
         ordering = ['-created_at']
 
     def save(self, *args, **kwargs):
+        """دستگاه را ذخیره می‌کند و اگر کاتالوگ وصل نشده، با نامِ دستگاه به کاتالوگِ تجهیزات وصلش می‌کند."""
         creating = self.pk is None
         super().save(*args, **kwargs)
         # گره‌زدن بعد از ذخیره انجام می‌شود تا ساختِ ردیفِ کاتالوگ، ذخیرهٔ خودِ
@@ -416,6 +436,7 @@ class Equipment(models.Model):
         return None
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} ({self.user.phone_number})"
 
 
@@ -433,11 +454,13 @@ class Meal(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'غذا'
         verbose_name_plural = 'غذاها'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} ({self.user.phone_number})"
 
 
@@ -582,11 +605,13 @@ class ClientProgram(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name='تاریخ آخرین ویرایش')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'برنامه مشتری'
         verbose_name_plural = 'برنامه‌های مشتری'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} - {self.user.phone_number} - {self.created_at.strftime('%Y-%m-%d')}"
 
     # ── وضعیتِ اعتبار — یک جا، تا API و ادمین و PDF یک عدد بگویند ──
@@ -596,6 +621,7 @@ class ClientProgram(models.Model):
 
     @property
     def expires_at(self):
+        """تاریخِ انقضای برنامه = زمانِ ساخت + validity_days (بدونِ مدت ⇒ None)."""
         if not self.validity_days or not self.created_at:
             return None
         return self.created_at + timedelta(days=int(self.validity_days))
@@ -784,11 +810,13 @@ class APIConfig(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name='تاریخ آخرین ویرایش')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'ارائه‌دهنده هوش مصنوعی'
         verbose_name_plural = 'ارائه‌دهنده‌های هوش مصنوعی'
         ordering = ['priority', 'id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         status = '✓ فعال' if self.is_active else '✗ غیرفعال'
         return f"#{self.priority} {self.name} — {self.model_name} ({status})"
 
@@ -800,9 +828,11 @@ class APIConfig(models.Model):
 
     @property
     def is_local(self):
+        """آیا ارائه‌دهنده از نوعِ «مدلِ محلی/سرورِ خودم» است؟"""
         return self.provider_type == self.TYPE_LOCAL
 
     def save(self, *args, **kwargs):
+        """آدرسِ پایه را نرمال می‌کند (افزودنِ /v1) و اگر آدرس/نوع/مدل عوض شده باشد نتیجهٔ کشفِ پارامتر و کشِ فهرستِ مدل‌ها را پاک می‌کند."""
         self.base_url = self.normalized_base_url()
         # تغییر آدرس، نوع یا مدل، کشف قبلی را بی‌اعتبار می‌کند — هم نام مدل
         # و هم پارامترهایی که آن مدل می‌پذیرفت، چون مدل جدید ممکن است
@@ -958,6 +988,7 @@ class APIConfig(models.Model):
 
     @classmethod
     def default_config(cls):
+        """(متدِ کلاسی) پیکربندیِ پیش‌فرضِ (dict) وقتی هیچ ارائه‌دهنده‌ای در ادمین تنظیم نشده."""
         return {
             'id': None,
             'name': 'پیش‌فرض',
@@ -1053,11 +1084,13 @@ class TokenPackage(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'بسته توکن'
         verbose_name_plural = 'بسته‌های توکن'
         ordering = ['token_amount']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} - {self.token_amount} توکن"
 
     def calculate_price(self, custom_amount=None):
@@ -1099,11 +1132,13 @@ class DiscountCode(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'کد تخفیف'
         verbose_name_plural = 'کدهای تخفیف'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         status = '✓ فعال' if self.is_active else '✗ غیرفعال'
         return f"{self.code} ({self.discount_percent}% - {status})"
 
@@ -1141,12 +1176,14 @@ class DiscountCodeUsage(models.Model):
     commission_amount = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='کمیسیون سازنده')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'استفاده از کد تخفیف'
         verbose_name_plural = 'استفاده‌های کد تخفیف'
         ordering = ['-used_at']
         unique_together = [['discount_code', 'user']]  # هر کاربر فقط یک بار از هر کد
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.user.phone_number} - {self.discount_code.code} - {self.used_at.strftime('%Y-%m-%d')}"
 
 
@@ -1183,16 +1220,19 @@ class CardPaymentAccount(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'حساب کارت‌به‌کارت'
         verbose_name_plural = 'حساب‌های کارت‌به‌کارت'
         ordering = ['-is_active', '-updated_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         status = '✓ فعال' if self.is_active else '✗ غیرفعال'
         return f"{self.title} - {self.masked_card_number} ({status})"
 
     @property
     def masked_card_number(self):
+        """شمارهٔ کارت با ستاره‌دار کردنِ وسطِ آن (۱۲۳۴****۵۶۷۸)."""
         digits = ''.join(ch for ch in (self.card_number or '') if ch.isdigit())
         if len(digits) < 8:
             return self.card_number or '-'
@@ -1200,10 +1240,12 @@ class CardPaymentAccount(models.Model):
 
     @property
     def formatted_card_number(self):
+        """شمارهٔ کارت ۴تا۴تا با خط‌تیره."""
         digits = ''.join(ch for ch in (self.card_number or '') if ch.isdigit())
         return '-'.join(digits[i:i + 4] for i in range(0, len(digits), 4)) or (self.card_number or '')
 
     def save(self, *args, **kwargs):
+        """شمارهٔ کارت را فقط ارقام می‌کند و اگر فعال است بقیهٔ کارت‌ها را غیرفعال می‌کند (فقط یکی فعال)."""
         self.card_number = ''.join(ch for ch in (self.card_number or '') if ch.isdigit())
         if self.is_active:
             CardPaymentAccount.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
@@ -1211,6 +1253,7 @@ class CardPaymentAccount(models.Model):
 
     @classmethod
     def get_active(cls):
+        """(متدِ کلاسی) کارتِ فعالِ کارت‌به‌کارت یا None."""
         return cls.objects.filter(is_active=True).first()
 
 
@@ -1289,11 +1332,13 @@ class TokenPurchase(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'خرید توکن'
         verbose_name_plural = 'خریدهای توکن'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.user.phone_number} - {self.token_amount} توکن - {self.get_status_display()}"
 
     @property
@@ -1314,6 +1359,7 @@ class TokenPurchase(models.Model):
 
     @property
     def awaits_admin_review(self):
+        """آیا خریدِ کارت‌به‌کارت منتظرِ تأییدِ رسید توسطِ ادمین است؟"""
         return self.payment_method == self.METHOD_CARD and self.status == 'under_review'
 
 
@@ -1397,6 +1443,7 @@ class AIUsageLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='تاریخ')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'مصرف هوش مصنوعی'
         verbose_name_plural = 'مصرف هوش مصنوعی'
         ordering = ['-created_at', '-id']
@@ -1405,6 +1452,7 @@ class AIUsageLog(models.Model):
         ]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return (
             f"{self.get_operation_display()} | {self.model_name or '-'} | "
             f"{self.input_tokens}+{self.output_tokens} | {self.cost}"
@@ -1527,11 +1575,13 @@ class PricingRule(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'قاعدهٔ قیمت'
         verbose_name_plural = 'قاعده‌های قیمت'
         ordering = ['priority', 'id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s (%s)' % (self.title, self.get_mode_display())
 
     def human(self):
@@ -1614,6 +1664,7 @@ class LedgerEntry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='تاریخ ثبت')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'سطر دفتر حساب'
         verbose_name_plural = 'دفتر حساب (فقط خواندنی)'
         ordering = ['-created_at', '-id']
@@ -1622,15 +1673,18 @@ class LedgerEntry(models.Model):
         ]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.get_entry_type_display()} | {self.user.phone_number} | {self.reference or '-'}"
 
     def save(self, *args, **kwargs):
+        """دفترِ حساب فقط‌افزودنی است: ذخیرهٔ ردیفِ موجود ⇒ ValueError."""
         # append-only: یک سطر ثبت‌شده هرگز ویرایش نمی‌شود
         if self.pk is not None:
             raise ValueError('سطرهای دفتر حساب قابل ویرایش نیستند.')
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
+        """حذفِ ردیفِ دفتر ممنوع است (ValueError)."""
         raise ValueError('سطرهای دفتر حساب قابل حذف نیستند.')
 
     @classmethod
@@ -1667,6 +1721,7 @@ class UnitEconomicsReport(AIUsageLog):
     """
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         proxy = True
         verbose_name = 'گزارش بهای تمام‌شده'
         verbose_name_plural = 'گزارش بهای تمام‌شده'
@@ -1680,6 +1735,7 @@ class AccountStatement(CustomUser):
     """
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         proxy = True
         verbose_name = 'صورت‌حساب کاربر'
         verbose_name_plural = 'حسابداری — صورت‌حساب کاربران'
@@ -1711,13 +1767,16 @@ class GymBrand(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'برند باشگاه'
         verbose_name_plural = 'برندهای باشگاه'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.gym_name} ({self.user.phone_number})"
 
     def save(self, *args, **kwargs):
+        """برای برندِ تازه موجودیِ توکنِ مربی را به‌عنوانِ کیفِ مشترک کپی می‌کند و ذخیره می‌کند."""
         # اولین بار که برند ساخته می‌شود، موجودی فعلی کاربر را به ارث می‌برد
         if self._state.adding and self.token_balance == 0 and self.user.token_balance > 0:
             self.token_balance = self.user.token_balance
@@ -1813,16 +1872,19 @@ class GymClient(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'مشتری باشگاه'
         verbose_name_plural = 'مشتریان باشگاه'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         if self.name:
             return f"{self.name} ({self.gym_owner.gym_name})"
         return f"کد: {self.access_code} ({self.gym_owner.gym_name})"
 
     def save(self, *args, **kwargs):
+        """اگر مشتری کدِ دسترسی ندارد یکتا و امن می‌سازد و ذخیره می‌کند."""
         # تولید کد دسترسی یکبار مصرف
         if not self.access_code:
             self.access_code = self.generate_unique_code()
@@ -1978,21 +2040,25 @@ class ProgramShareCode(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'کد دانلود برنامه'
         verbose_name_plural = 'کدهای دانلود برنامه'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         state = '✓ مصرف‌شده' if self.is_used else 'آماده'
         return f"{self.code} → {self.program.name} ({state})"
 
     def save(self, *args, **kwargs):
+        """اگر کد ندارد یکتا می‌سازد و ذخیره می‌کند."""
         if not self.code:
             self.code = self.generate_unique_code()
         super().save(*args, **kwargs)
 
     @classmethod
     def generate_unique_code(cls):
+        """(متدِ کلاسی) کدِ اشتراکِ یکتا (طولِ کدِ دسترسیِ تنظیمات) می‌سازد؛ ناتوانی ⇒ خطا."""
         return _generate_code(
             GymClient.access_code_length(),
             'عدم توانایی در تولید کد دانلود یکتا',
@@ -2000,12 +2066,14 @@ class ProgramShareCode(models.Model):
 
     @property
     def is_expired(self):
+        """آیا مهلتِ کد گذشته؟ (بدونِ مهلت: هرگز)"""
         if self.expires_at is None:
             return False
         return timezone.now() >= self.expires_at
 
     @property
     def is_redeemable(self):
+        """آیا کد هنوز مصرف‌نشده و منقضی‌نشده است؟"""
         return not self.is_used and not self.is_expired
 
     def redeem(self):
@@ -2045,11 +2113,13 @@ class TokenRequest(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'درخواست توکن'
         verbose_name_plural = 'درخواست‌های توکن'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.client.name or self.client.access_code} - {self.requested_tokens} توکن - {self.get_status_display()}"
 
     def approve(self, response_message=''):
@@ -2105,13 +2175,16 @@ class HomePage(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'صفحه اصلی'
         verbose_name_plural = 'صفحه اصلی'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
     def save(self, *args, **kwargs):
+        """اگر فعال است صفحه‌های اصلیِ دیگر را غیرفعال می‌کند (فقط یکی فعال)."""
         # فقط یک محتوای صفحه اصلی می‌تواند فعال باشد
         if self.is_active:
             HomePage.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
@@ -2131,14 +2204,17 @@ class BlogPost(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'پست وبلاگ'
         verbose_name_plural = 'پست‌های وبلاگ'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
     def get_absolute_url(self):
+        """آدرسِ صفحهٔ پستِ وبلاگ (blog_detail)."""
         # ⚠ نبودنِ همین متد، /sitemap.xml را خطای ۵۰۰ می‌کرد: نقشهٔ سایت برای
         # هر پست آدرسش را می‌پرسد و جنگو AttributeError می‌داد. همهٔ ۳۰ خطای
         # ۵۰۰ِ امروز همین یک علت را داشت — و گوگل هم نقشهٔ سایت را نمی‌خواند.
@@ -2157,11 +2233,13 @@ class ContactMessage(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'پیام تماس'
         verbose_name_plural = 'پیام‌های تماس'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} - {self.subject}"
 
 
@@ -2217,14 +2295,17 @@ class TeamMember(models.Model):
     updated_at = models.DateTimeField('آخرین تغییر', auto_now=True, null=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'عضو تیم'
         verbose_name_plural = 'اعضای تیم و رزومه'
         ordering = ['order', 'name']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.name} - {self.role}"
 
     def save(self, *args, **kwargs):
+        """اگر نامک (slug) ندارد از نام می‌سازد (یکتا) و ذخیره می‌کند."""
         if not self.slug:
             from django.utils.text import slugify
             base = slugify(self.name or '', allow_unicode=True)[:70] or 'member'
@@ -2235,11 +2316,13 @@ class TeamMember(models.Model):
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
+        """آدرسِ صفحهٔ رزومهٔ عضو (/team/<نامک>/)."""
         from django.urls import reverse
         return reverse('team-detail', kwargs={'slug': self.slug})
 
     @property
     def display_headline(self):
+        """تیترِ نمایشی: headline یا سمت."""
         return self.headline or self.role
 
 
@@ -2259,11 +2342,13 @@ class Feature(models.Model):
     is_active = models.BooleanField(default=True, verbose_name='فعال')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'امکانات'
         verbose_name_plural = 'امکانات'
         ordering = ['order', 'title']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.title
 
 
@@ -2293,15 +2378,18 @@ class PaymentGatewayConfig(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تنظیمات درگاه پرداخت'
         verbose_name_plural = 'تنظیمات درگاه‌های پرداخت'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         status = '✓ فعال' if self.is_active else '✗ غیرفعال'
         mode = 'Sandbox' if self.is_sandbox else 'Production'
         return f"{self.get_gateway_type_display()} ({mode} - {status})"
 
     def save(self, *args, **kwargs):
+        """اگر فعال است درگاه‌های دیگر را غیرفعال می‌کند (فقط یکی فعال)."""
         # فقط یک درگاه می‌تواند فعال باشد
         if self.is_active:
             PaymentGatewayConfig.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
@@ -2451,6 +2539,7 @@ class PlatformSettings(models.Model):
 
     @staticmethod
     def program_type_costs():
+        """(متدِ ایستا) هزینهٔ توکنِ هر نوعِ برنامه: هر دو / ورزشی / غذایی."""
         c = PlatformSettings.token_costs()
         return {'both': c['generate_program'],
                 'workout': c['generate_workout_only'],
@@ -2546,13 +2635,16 @@ class PlatformSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تنظیمات سامانه'
         verbose_name_plural = 'تنظیمات سامانه'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
     def save(self, *args, **kwargs):
+        """اگر فعال است تنظیماتِ فعالِ دیگر را غیرفعال می‌کند."""
         if self.is_active:
             PlatformSettings.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
         super().save(*args, **kwargs)
@@ -2606,14 +2698,17 @@ class SMSConfig(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تنظیمات SMS'
         verbose_name_plural = 'تنظیمات SMS'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         status = '✓ فعال' if self.is_active else '✗ غیرفعال'
         return f"{self.get_provider_display()} ({status})"
 
     def save(self, *args, **kwargs):
+        """اگر فعال است سرویسِ پیامکِ فعالِ دیگر را غیرفعال می‌کند."""
         # فقط یک سرویس می‌تواند فعال باشد
         if self.is_active:
             SMSConfig.objects.filter(is_active=True).exclude(pk=self.pk).update(is_active=False)
@@ -2643,14 +2738,17 @@ class PasswordResetOTP(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'کد بازیابی رمز'
         verbose_name_plural = 'کدهای بازیابی رمز'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.user.phone_number} - {self.created_at.strftime('%Y-%m-%d %H:%M')}"
 
     def is_expired(self):
+        """آیا کدِ بازیابیِ رمز (OTP_EXPIRY_MINUTES دقیقه) منقضی شده؟"""
         return timezone.now() >= self.created_at + timedelta(minutes=self.OTP_EXPIRY_MINUTES)
 
     def register_failed_attempt(self):
@@ -2697,15 +2795,18 @@ class SMSOutbox(models.Model):
     )
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'پیامک در صف'
         verbose_name_plural = 'صف پیامک (گیت‌وی)'
         ordering = ['-created_at']
         indexes = [models.Index(fields=['sent', 'expires_at'])]
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return f"{self.phone} - {self.code}"
 
     def save(self, *args, **kwargs):
+        """اگر زمانِ انقضا نیست آن را (SMS_CODE_TTL ثانیه بعد) می‌گذارد و ذخیره می‌کند."""
         if self.expires_at is None:
             ttl = getattr(settings, 'SMS_CODE_TTL', 300)
             self.expires_at = timezone.now() + timedelta(seconds=ttl)
@@ -2713,6 +2814,7 @@ class SMSOutbox(models.Model):
 
     @property
     def is_expired(self):
+        """آیا پیامکِ صف‌شده منقضی شده؟"""
         return self.expires_at is not None and timezone.now() >= self.expires_at
 
     @classmethod
@@ -2789,11 +2891,13 @@ class ExerciseLibrary(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'حرکت کتابخانه'
         verbose_name_plural = 'کتابخانهٔ حرکت‌ها'
         ordering = ['external_id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name_fa or self.name
 
 
@@ -2839,11 +2943,13 @@ class EquipmentScan(models.Model):
     confirmed_at = models.DateTimeField(blank=True, null=True, verbose_name='تاریخِ تأیید')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'اسکنِ دستگاه'
         verbose_name_plural = 'اسکن‌های دستگاه'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'اسکن #%s — %s' % (self.pk, self.user.phone_number)
 
 
@@ -2856,10 +2962,12 @@ class EquipmentScanPhoto(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'عکسِ اسکن'
         verbose_name_plural = 'عکس‌های اسکن'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'عکسِ اسکن #%s' % self.scan_id
 
 
@@ -2896,11 +3004,13 @@ class EquipmentScanItem(models.Model):
     is_rejected = models.BooleanField(default=False, verbose_name='رد شد')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'وسیلهٔ تشخیص‌داده‌شده'
         verbose_name_plural = 'وسیله‌های تشخیص‌داده‌شده'
         ordering = ['-confidence', 'name']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
 
@@ -2948,10 +3058,12 @@ class AthleteProfile(models.Model):
     ]
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'پروفایلِ ورزشکارِ شخصی'
         verbose_name_plural = 'پروفایل‌های ورزشکارِ شخصی'
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.full_name or self.user.phone_number
 
     @property
@@ -3035,14 +3147,17 @@ class EquipmentCatalog(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'دستگاهِ کاتالوگ'
         verbose_name_plural = 'کاتالوگِ دستگاه‌ها'
         ordering = ['sort_order', 'name']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return self.name
 
     def alias_list(self):
+        """نام‌های هم‌معنیِ دستگاه (جداشده با ، یا خط) به‌صورتِ لیست."""
         raw = (self.aliases or '').replace('،', '\n').replace(',', '\n')
         return [a.strip() for a in raw.splitlines() if a.strip()]
 
@@ -3090,11 +3205,13 @@ class FormCheckSession(models.Model):
     updated_at = models.DateTimeField(auto_now=True, verbose_name='آخرین فریم')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'بررسیِ درستیِ حرکت'
         verbose_name_plural = 'بررسی‌های درستیِ حرکت'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'بررسی #%s — %s' % (self.pk, self.exercise.name_fa if self.exercise else '-')
 
 
@@ -3122,11 +3239,13 @@ class FormCheckFrame(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'فریمِ بررسی'
         verbose_name_plural = 'فریم‌های بررسی'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s — %s' % (self.get_verdict_display(), (self.message or '')[:40])
 
 
@@ -3174,14 +3293,17 @@ class AIJob(models.Model):
     finished_at = models.DateTimeField(blank=True, null=True, verbose_name='پایان')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'کارِ هوش مصنوعیِ شنونده'
         verbose_name_plural = 'کارهای هوش مصنوعیِ شنونده'
         ordering = ['-created_at']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return 'کار #%s — %s' % (self.pk, self.get_status_display())
 
     def waited_seconds(self):
+        """چند ثانیه کار در صف/اجرا بوده (تا پایان یا همین حالا)."""
         end = self.finished_at or timezone.now()
         return round((end - self.created_at).total_seconds(), 1)
 
@@ -3210,23 +3332,28 @@ class ExerciseAlias(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'نامِ دیگرِ حرکت'
         verbose_name_plural = 'نام‌های دیگرِ حرکت‌ها'
         ordering = ['name']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s ← %s' % (self.name, self.exercise.name_fa or self.exercise.name)
 
     def save(self, *args, **kwargs):
+        """نامِ هم‌معنی را ذخیره و نمایهٔ تطبیقِ حرکت‌ها را بازسازی‌پذیر می‌کند."""
         super().save(*args, **kwargs)
         self._reset_matcher()
 
     def delete(self, *args, **kwargs):
+        """حذف می‌کند و نمایهٔ تطبیقِ حرکت‌ها را بازنشانی می‌کند."""
         super().delete(*args, **kwargs)
         self._reset_matcher()
 
     @staticmethod
     def _reset_matcher():
+        """exercise_match.reset_cache را صدا می‌زند؛ خطا نادیده گرفته می‌شود."""
         # ایندکسِ تطبیق در حافظه کش می‌شود؛ بعد از هر تغییر باید از نو ساخته شود
         try:
             from .exercise_match import reset_cache
@@ -3295,11 +3422,13 @@ class UnmatchedExercise(models.Model):
                   'می‌شود و این نام از حالا به آن وصل می‌ماند.')
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'نامِ بی‌تطبیق'
         verbose_name_plural = 'نام‌های بی‌تطبیق (کارِ باقی‌مانده)'
         ordering = ['-seen_count', 'name']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         return '%s (%d بار)' % (self.name, self.seen_count)
 
 
@@ -3357,18 +3486,22 @@ class CoachTemplate(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
         verbose_name = 'تمپلیتِ برنامهٔ دستی'
         verbose_name_plural = 'تمپلیت‌های برنامهٔ دستی'
         ordering = ['sort_order', 'category', 'title', 'id']
 
     def __str__(self):
+        """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""
         path = ' / '.join(self.category_path)
         return '%s%s' % (('%s / ' % path) if path else '', self.title)
 
     @property
     def category_path(self):
+        """دسته‌بندیِ تمپلیت را به لیستِ بخش‌ها می‌شکند."""
         return [p.strip() for p in re.split(r'[/،>]', self.category or '') if p.strip()]
 
     @property
     def is_global(self):
+        """تمپلیتِ عمومی = بدونِ مالک."""
         return self.owner_id is None

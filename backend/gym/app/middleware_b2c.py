@@ -20,9 +20,11 @@ class B2CHostMiddleware:
     ATHLETE_PATHS = ('/panel/me/',)
 
     def __init__(self, get_response):
+        """get_response را نگه می‌دارد (قراردادِ middleware)."""
         self.get_response = get_response
 
     def __call__(self, request):
+        """میزبانِ درخواست را می‌سنجد: request.is_b2c / request.b2b_host را می‌گذارد، ریشهٔ my.chagher.ir را به پنلِ ورزشکار می‌برد و مسیرهای هر دنیا را از هم جدا می‌کند."""
         host = (request.get_host() or '').split(':')[0].lower()
         b2c_hosts = [h.lower() for h in getattr(settings, 'B2C_HOSTS', [])]
         request.is_b2c = host in b2c_hosts

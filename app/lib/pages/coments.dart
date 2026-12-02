@@ -1,3 +1,5 @@
+// صفحهٔ «دستورالعملِ ثابتِ مربی» (CoachInstructionsPage) و افزونهٔ SnackBarِ امن. فراخوان: dashboard.dart.
+
 import 'package:flutter/material.dart';
 import '../colors.dart';
 import '../core/network/server_endpoints.dart';
@@ -8,6 +10,7 @@ import '../rigester-login/token_manegment.dart' hide LoggerService;
 // ============================================================
 // تابع تشخیص نوع دستگاه
 // ============================================================
+/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;
@@ -18,7 +21,9 @@ AppDeviceType _resolveDeviceType(BuildContext context) {
 // ============================================================
 // Extension برای نمایش SnackBar با بررسی mounted
 // ============================================================
+/// افزونهٔ BuildContext برای SnackBarِ امن.
 extension SafeSnackBar on BuildContext {
+  /// پیامِ کوتاه با رنگ و مدت؛ اگر ویجت دیگر زنده نیست چیزی نمی‌کند.
   void showSafeSnackBar(String message, {Color? color, int seconds = 2}) {
     if (!mounted) return;
     ScaffoldMessenger.of(this).showSnackBar(
@@ -35,13 +40,16 @@ extension SafeSnackBar on BuildContext {
 // صفحه اصلی دستورالعمل ثابت مربی
 // API واقعی: یک متن واحد program_instructions - GET / PATCH روی /coach-instructions/
 // ============================================================
+/// صفحهٔ «دستورالعملِ ثابتِ مربی»: متنی که در تولیدِ هر برنامه با اولویتِ بالا به هوش مصنوعی داده می‌شود.
 class CoachInstructionsPage extends StatefulWidget {
   const CoachInstructionsPage({super.key});
 
+  /// حالتِ (State) این ویجت را می‌سازد.
   @override
   State<CoachInstructionsPage> createState() => _CoachInstructionsPageState();
 }
 
+/// حالتِ (State) و منطقِ ویجتِ CoachInstructionsPage: داده‌ها، رویدادها و ساختِ صفحه.
 class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   final ApiService _apiService = ApiService();
 
@@ -55,16 +63,20 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // متنی که آخرین بار از سرور دریافت شده (برای نمایش وضعیت و تشخیص تغییر)
   String _lastSavedText = '';
 
+  /// آیا دستورالعملی ذخیره شده؟
   bool get _hasSavedInstructions => _lastSavedText.trim().isNotEmpty;
+  /// آیا متنِ فعلی با ذخیره‌شده فرق دارد؟
   bool get _hasUnsavedChanges =>
       _instructionsController.text.trim() != _lastSavedText.trim();
 
+  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
   @override
   void initState() {
     super.initState();
     _loadInstructions();
   }
 
+  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
   @override
   void dispose() {
     _instructionsController.dispose();
@@ -74,6 +86,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // دریافت دستورالعمل فعلی از سرور (GET)
   // ============================================================
+  /// دستورالعمل را از سرور می‌خواند.
   Future<void> _loadInstructions() async {
     if (!mounted) return;
 
@@ -141,6 +154,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // ذخیره دستورالعمل (PATCH)
   // ============================================================
+  /// دستورالعمل را روی سرور ذخیره می‌کند (خالی = پاک).
   Future<void> _saveInstructions() async {
     setState(() {
       _isSaving = true;
@@ -210,6 +224,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // Build
   // ============================================================
+  /// قابِ صفحه با اندازه‌های واکنش‌گرا.
   @override
   Widget build(BuildContext context) {
     final deviceType = _resolveDeviceType(context);
@@ -269,6 +284,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // Header
   // ============================================================
+  /// سرِ صفحه با دکمهٔ بازخوانی.
   Widget _buildHeader(_CoachInstructionsSizes sizes) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,6 +329,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // Loading State
   // ============================================================
+  /// حالتِ بارگذاری.
   Widget _buildLoadingState(_CoachInstructionsSizes sizes) {
     return Container(
       padding: EdgeInsets.symmetric(vertical: sizes.emptyStatePaddingV),
@@ -344,6 +361,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // Error State
   // ============================================================
+  /// حالتِ خطا با «تلاش دوباره».
   Widget _buildErrorState(_CoachInstructionsSizes sizes) {
     return Container(
       padding: EdgeInsets.symmetric(vertical: sizes.emptyStatePaddingV),
@@ -389,6 +407,7 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   // ============================================================
   // کارت اصلی دستورالعمل (شبیه استایل کارت‌های قبلی)
   // ============================================================
+  /// کارتِ ویرایشِ متن و ذخیره.
   Widget _buildInstructionsCard(_CoachInstructionsSizes sizes) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -558,12 +577,14 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
 // ============================================================
 // دکمه بروزرسانی (رفرش)
 // ============================================================
+/// دکمهٔ «دریافت دستورالعمل فعلی».
 class _RefreshButton extends StatelessWidget {
   const _RefreshButton({required this.onPressed, required this.sizes});
 
   final VoidCallback onPressed;
   final _CoachInstructionsSizes sizes;
 
+  /// دکمهٔ ثانویه با آیکن.
   @override
   Widget build(BuildContext context) {
     if (sizes.isMobile) {
@@ -601,6 +622,7 @@ class _RefreshButton extends StatelessWidget {
 // ============================================================
 // دکمه Primary
 // ============================================================
+/// دکمهٔ اصلیِ تو‌پُر.
 class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({
     required this.onPressed,
@@ -614,6 +636,7 @@ class _PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final double textSize;
 
+  /// دکمهٔ رنگی با متن.
   @override
   Widget build(BuildContext context) {
     return ElevatedButton(
@@ -646,6 +669,7 @@ class _PrimaryButton extends StatelessWidget {
 // ============================================================
 // دکمه Secondary
 // ============================================================
+/// دکمهٔ ثانویهٔ حاشیه‌دار.
 class _SecondaryButton extends StatelessWidget {
   const _SecondaryButton({
     required this.onPressed,
@@ -657,6 +681,7 @@ class _SecondaryButton extends StatelessWidget {
   final String label;
   final double textSize;
 
+  /// دکمهٔ outlined.
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
@@ -681,6 +706,7 @@ class _SecondaryButton extends StatelessWidget {
 // ============================================================
 // Sizes
 // ============================================================
+/// اندازه‌های واکنش‌گرای صفحهٔ دستورالعمل.
 class _CoachInstructionsSizes {
   const _CoachInstructionsSizes({
     required this.isMobile,
@@ -720,6 +746,7 @@ class _CoachInstructionsSizes {
   final double emptyTitleSize;
   final double emptyDescSize;
 
+  /// اندازه‌ها را بر پایهٔ نوعِ دستگاه می‌سازد.
   factory _CoachInstructionsSizes.of(AppDeviceType type) {
     switch (type) {
       case AppDeviceType.desktop:

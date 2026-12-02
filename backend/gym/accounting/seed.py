@@ -53,6 +53,7 @@ _DEFAULT_SIDE = {'asset': 'debit', 'expense': 'debit',
 
 
 def seed_chart(Account):
+    """سرفصل‌های پیش‌فرضِ CHART را می‌سازد (اگر نبودند) و {کد: حساب} برمی‌گرداند."""
     by_code = {a.code: a for a in Account.objects.all()}
     for code, name, typ, role, is_cash, side in CHART:
         if code in by_code:
@@ -72,6 +73,7 @@ def seed_chart(Account):
 
 
 def seed_fiscal_year(FiscalYear, today):
+    """اگر سالِ مالیِ سالِ جلالیِ جاری نبود می‌سازد."""
     jy = jalali.to_jalali(today)[0]
     if not FiscalYear.objects.filter(jalali_year=jy).exists():
         start, end = jalali.year_bounds(jy)
@@ -79,6 +81,7 @@ def seed_fiscal_year(FiscalYear, today):
 
 
 def seed_settings(AccountingSettings, by_code):
+    """اگر تنظیماتِ حسابداری نبود با حساب‌های پیش‌فرض می‌سازد."""
     if AccountingSettings.objects.exists():
         return
     AccountingSettings.objects.create(
@@ -90,6 +93,7 @@ def seed_settings(AccountingSettings, by_code):
 
 
 def seed_all(Account, FiscalYear, AccountingSettings, today):
+    """سه مرحلهٔ بالا را پشتِ‌سرهم اجرا می‌کند (حساب‌ها، سالِ مالی، تنظیمات)."""
     by_code = seed_chart(Account)
     seed_fiscal_year(FiscalYear, today)
     seed_settings(AccountingSettings, by_code)
