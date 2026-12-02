@@ -1,0 +1,17 @@
+# Chagher insight - moves queued visit records from Redis into the SQLite database (every 30 s, see the .timer).
+# Runs as user www (same as gunicorn) so no root-owned files appear in logs/ or next to db.sqlite3.
+[Unit]
+Description=Chagher insight: flush the visit queue into the database
+After=network.target redis-server.service
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecStart=/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_flush --skip-checks
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=120

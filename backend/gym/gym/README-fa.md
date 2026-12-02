@@ -8,5 +8,6 @@
 | `wsgi.py` / `asgi.py` | ورودیِ gunicorn (`gym.wsgi:application`) / ASGI (استفاده نمی‌شود) |
 
 - فقط بعضی مقدارها از متغیرِ محیطی (`/etc/cheghar/cheghar.env`) می‌آیند؛ رمزها هرگز در کد نگذارید. ⚠ `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS` و `DJANGO_CORS_ALLOWED_ORIGINS` خوانده نمی‌شوند (فهرستِ درست: `docs/ARCHITECTURE-fa.md` بخشِ ۱۱).
+- بلوکِ «کنترل بازدید و بازخورد مارکتینگ» (nm_insight) در انتهای `settings_server.py` فقط وقتی بسته نصب باشد اپ، middleware و تنظیماتش را اضافه می‌کند؛ `urls.py` هم فقط در آن حالت `/insight/…` و `/go/…` را می‌گذارد (راهنما: `docs/INSIGHT-fa.md`).
 - برای افزودنِ اپِ جدید: نامش را به `INSTALLED_APPS` و مسیرش را به `urls.py` اضافه کنید.
 - بیشترِ توضیحات: [`docs/ARCHITECTURE-fa.md`](../../../docs/ARCHITECTURE-fa.md).

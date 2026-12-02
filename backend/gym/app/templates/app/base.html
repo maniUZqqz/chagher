@@ -720,6 +720,8 @@ body > header {
         });
     </script>
     {% block extra_js %}{% endblock %}
+    {# ردیابِ بازدید + نوارِ رضایت (nm_insight)؛ اگر بسته نصب نباشد یا صفحه داخلِ اپِ فلاتر باشد چیزی نمی‌گذارد #}
+    {% load chagher_insight_tags %}{% chagher_insight_script %}
 </body>
 </html>
 

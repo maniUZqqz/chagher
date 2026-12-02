@@ -1,4 +1,4 @@
-"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt."""
+"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین)."""
 
 from django.urls import path, include
 from django.contrib import admin
@@ -65,6 +65,12 @@ urlpatterns = [
         name='robots_txt'
     ),
 ]
+
+# ==================== کنترل بازدید و بازخورد مارکتینگ ====================
+# /insight/t.js، /insight/e (API اپِ فلاتر)، /insight/privacy/، … و /go/<نامک>/ (لینک و QR کمپین).
+# فقط وقتی nm_insight در INSTALLED_APPS هست (gym/settings_server.py)؛ روی نسخهٔ توسعهٔ بدونِ بسته هیچ مسیری اضافه نمی‌شود.
+if 'nm_insight' in settings.INSTALLED_APPS:
+    urlpatterns += [path('', include('nm_insight.urls'))]
 
 # Static & Media Files
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

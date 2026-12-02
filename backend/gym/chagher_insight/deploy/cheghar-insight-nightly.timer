@@ -1,0 +1,10 @@
+[Unit]
+Description=Chagher insight nightly jobs (03:05, before the 03:30 backup)
+
+[Timer]
+OnCalendar=*-*-* 03:05:00
+Persistent=true
+Unit=cheghar-insight-nightly.service
+
+[Install]
+WantedBy=timers.target

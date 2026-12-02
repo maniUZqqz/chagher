@@ -1,0 +1,16 @@
+# Chagher insight - nightly behaviour analysis (clusters, lead score, bots, purchase/churn probability) + retention clean-up.
+[Unit]
+Description=Chagher insight: nightly analysis and clean-up
+After=network.target redis-server.service
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecStart=/bin/sh -c '/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_analyze --skip-checks; /www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_cleanup --skip-checks'
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=1800

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""گروه‌بندیِ فارسیِ مدل‌های صفحهٔ اولِ جنگو ادمین (مالی، حسابداری، کاربران، برنامه‌ها، کتابخانه، سایت، تنظیمات، امنیت) با نشانِ تعدادِ کارهای منتظر؛ فقط نمایش را عوض می‌کند.
+"""گروه‌بندیِ فارسیِ مدل‌های صفحهٔ اولِ جنگو ادمین (مالی، حسابداری، کاربران، برنامه‌ها، کتابخانه، سایت، تنظیمات، امنیت) با نشانِ تعدادِ کارهای منتظر؛ فقط نمایش را عوض می‌کند؛ بخشِ «کنترل بازدید و بازخورد مارکتینگ» (nm_insight) را هم یک گروهِ جدا می‌کند.
 
 چیدمانِ صفحهٔ اولِ جنگو ادمین — ۱۴۰۵/۰۷/۲۱
 
@@ -67,6 +67,36 @@ PENDING = {
 }
 
 
+# بخشِ «کنترل بازدید و بازخورد مارکتینگ» (اپِ nm_insight): همهٔ مدل‌ها و گزارش‌هایش یک گروهِ جدا می‌شوند،
+# پس از گروهِ «سایت و محتوا»؛ ترتیبِ داخلِ گروه را خودِ بسته می‌دهد (داشبورد اول، تنظیمات آخر).
+INSIGHT_APP_LABEL = 'nm_insight'
+INSIGHT_AFTER = '🌐 سایت و محتوا'
+INSIGHT_TITLE = '📈 کنترل بازدید و بازخورد مارکتینگ'
+
+
+def _insight_ordered(apps):
+    """ترتیبِ مدل‌های اپِ nm_insight را (داشبورد اول) روی فهرستِ apps می‌گذارد؛ اگر بسته نصب نباشد فهرست را همان‌طور برمی‌گرداند."""
+    try:
+        from nm_insight.admin_menu import order_app_list
+        return order_app_list(apps)
+    except Exception:
+        return apps
+
+
+def _insight_group(insight_apps):
+    """گروهِ «کنترل بازدید و بازخورد مارکتینگ» برای صفحهٔ اول از روی اپِ nm_insight (یا None اگر نیست / مجوزش را ندارد)."""
+    models = [m for a in _insight_ordered(insight_apps) for m in a['models']]
+    if not models:
+        return None
+    return {
+        'name': INSIGHT_TITLE,
+        'app_label': 'grp_insight',
+        'app_url': insight_apps[0].get('app_url', '/admin/'),
+        'has_module_perms': True,
+        'models': models,
+    }
+
+
 def _badge(model_name, model):
     """«(۳ رسیدِ منتظرِ تأیید)» — اگر چیزی منتظر باشد."""
     spec = PENDING.get(model_name)
@@ -84,9 +114,12 @@ def grouped_app_list(request, app_label=None):
     """فهرستِ صفحهٔ اول، دسته‌بندی‌شده."""
     original = admin.AdminSite.get_app_list(admin.site, request, app_label)
 
-    # وقتی کاربر روی خودِ یک اپ کلیک کرده، همان صفحهٔ استانداردِ جنگو بماند
+    # وقتی کاربر روی خودِ یک اپ کلیک کرده، همان صفحهٔ استانداردِ جنگو بماند (مدل‌های nm_insight به ترتیبِ خودشان)
     if app_label:
-        return original
+        return _insight_ordered(original)
+
+    insight_apps = [a for a in original if a.get('app_label') == INSIGHT_APP_LABEL]
+    original = [a for a in original if a.get('app_label') != INSIGHT_APP_LABEL]
 
     by_name, order = {}, []
     for app in original:
@@ -118,6 +151,11 @@ def grouped_app_list(request, app_label=None):
                 'has_module_perms': True,
                 'models': models,
             })
+
+    insight = _insight_group(insight_apps) if insight_apps else None
+    if insight:
+        at = next((i + 1 for i, g in enumerate(out) if g['name'] == INSIGHT_AFTER), len(out))
+        out.insert(at, insight)
 
     rest = [by_name[n] for n in order if n not in used]
     if rest:

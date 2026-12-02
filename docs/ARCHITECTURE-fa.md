@@ -58,7 +58,7 @@
 
 - دیتابیس: **SQLite** (`backend/gym/db.sqlite3`)، با `timeout=20` و حالتِ WAL (در `app/apps.py`).
 - کشِ جنگو: جدولِ دیتابیس (`django_cache_table`) — برای کدِ پیامکِ ثبت‌نام و وضعیتِ دستگاهِ پیامک.
-- **Celery/Redis ندارد.** کارِ سنگین (تولیدِ برنامه) داخلِ همان درخواست انجام می‌شود (تا ۳۳۰ ثانیه). راهِ موازیِ «هر دو» با `ThreadPoolExecutor` در `ai_engine/ai_generator.py` آماده است ولی با `PARALLEL_BOTH = False` خاموش است.
+- **Celery ندارد.** (ردیسِ سرور فقط صفِ سبکِ «کنترل بازدید» را نگه می‌دارد: دیتابیسِ ۶، پیشوندِ `chg:insight:`؛ چغر بدونِ آن هم کار می‌کند.) کارِ سنگین (تولیدِ برنامه) داخلِ همان درخواست انجام می‌شود (تا ۳۳۰ ثانیه). راهِ موازیِ «هر دو» با `ThreadPoolExecutor` در `ai_engine/ai_generator.py` آماده است ولی با `PARALLEL_BOTH = False` خاموش است.
 
 ---
 
@@ -96,6 +96,7 @@
 | `backend/gym/app/` | **اپِ اصلی**: مدل‌ها (`models.py`)، API (`views*.py` + `urls.py`)، سریالایزرها، ادمین (`admin.py`)، پرداخت، پیامک، برنامهٔ دستی، اسکن، فرم‌چک، پنلِ وب، سایتِ معرفی |
 | `backend/gym/accounting/` | حسابداریِ دوطرفه (سرفصل، شرکا، سالِ مالی، سند) فقط برای ادمین |
 | `backend/gym/portfolio/` | رزومه و نمونه‌کارِ تیم (`/team/`, `/portfolio/`) |
+| `backend/gym/chagher_insight/` | اتصالِ چغر به بستهٔ `nm_insight` («کنترل بازدید و بازخورد مارکتینگ» در ادمین): هویتِ دستگاهِ اپ، رویدادهای ثبت‌نام/ورود/سفارش/خرید، آداپتورها، تنظیمِ اولیه، تایمرهای systemd — بخشِ ۱۵ |
 | `backend/gym/ai_engine/` | تولید و ویرایشِ برنامه با هوش مصنوعی (پکیجِ ساده، بدونِ `__init__.py`) |
 | `backend/gym/pdf_generator/` | ساختِ PDF با WeasyPrint و پشتیبانِ ReportLab |
 | `backend/gym/static/`, `staticfiles_src/` | فایل‌های ایستا (`collectstatic` به `static/`) |
@@ -123,7 +124,7 @@
 ## ۵) جریانِ یک درخواست (Request flow)
 
 1. مرورگر/اپ به `https://chagher.ir/api/...` می‌رود؛ nginx آن را به `127.0.0.1:8001` پروکسی می‌کند (هدرهای `X-Forwarded-Proto` و `X-Real-IP` را می‌گذارد).
-2. gunicorn (`gym.wsgi:application`) درخواست را به Django می‌دهد. زنجیرهٔ middleware (به ترتیبِ `settings.MIDDLEWARE`): CORS → Security → Session → Common → CSRF → Authentication → Messages → `B2CHostMiddleware` → XFrame.
+2. gunicorn (`gym.wsgi:application`) درخواست را به Django می‌دهد. زنجیرهٔ middleware (به ترتیبِ `settings.MIDDLEWARE`): CORS → Security → Session → Common → CSRF → Authentication → Messages → `B2CHostMiddleware` → XFrame → `ChagherInsightMiddleware` (ثبتِ بازدید؛ بدونِ دیتابیس، بخشِ ۱۵).
 3. `gym/urls.py` مسیر را می‌خواند: `/admin/`، `/api/` (⇒ `app/urls.py`)، `/api/docs/` (Swagger)، صفحه‌های سایت، `/panel/...`، `/team/...`.
 4. در `/api/` احرازِ هویتِ DRF = **`TokenAuthentication`** (هدرِ `Authorization: Token <کلید>`)؛ پیش‌فرضِ دسترسی `IsAuthenticated`. نقش‌ها در `app/permissions.py` (`IsCoach`، `IsGymClient`، `IsCoachOrPersonal`). مسیرهای حساس `SensitiveScopedRateThrottle` دارند (`login` ۱۰/دقیقه، `password_reset` ۵/ساعت، `client_access` ۳۰/ساعت).
 5. ویو (`views*.py`) ورودی را با **سریالایزر** (`serializers.py`) می‌سنجد، مدل‌ها را می‌خواند/می‌نویسد، در صورتِ نیاز توکن کم می‌کند و پاسخ JSON می‌دهد.
@@ -199,6 +200,10 @@ SMSConfig, SMSOutbox, PasswordResetOTP                      HomePage, BlogPost, 
 | بازگشتِ توکنِ رزروشدهٔ منقضی | `manage.py reclaim_expired_tokens` | ⚠ **زمان‌بندی نشده**؛ فقط دستی (یا اکشنِ ادمین). مهلت: `PlatformSettings.pending_token_expiry_days` (پیش‌فرض ۳۰ روز) |
 | تولیدِ موازیِ برنامه (خاموش: `PARALLEL_BOTH=False`) | `ThreadPoolExecutor` داخلِ درخواست | هنگامِ تولیدِ «هر دو» (در صورتِ روشن‌شدن) |
 | ارسالِ پیامک | گوشیِ فرستنده، polling روی `/api/next-otp` | پیوسته |
+| «کنترل بازدید»: انتقالِ صف به دیتابیس (`cheghar-insight-flush.timer`) | systemd، کاربرِ `www` | هر ۳۰ ثانیه |
+| «کنترل بازدید»: هشدارِ تلگرام + یادآوریِ سفارش (`cheghar-insight-minutely.timer`) | systemd | هر دقیقه (هر دو پیش‌فرض خاموش) |
+| «کنترل بازدید»: تحلیلِ رفتار + پاکسازی (`cheghar-insight-nightly.timer`) | systemd | هر شب ۰۳:۰۵ |
+| «کنترل بازدید»: پایگاهِ GeoIP (`cheghar-insight-geoip.timer`) | systemd | ماهی یک بار |
 
 > ⚠ **بازگشتِ توکنِ رزروشده خودکار نیست.** روی سرور هیچ cron (کاربرِ root یا `/etc/cron.d`)، systemd timer یا کدِ دیگری `reclaim_expired_tokens` را صدا نمی‌زند (۱۴۰۵/۰۹/۱۱ وارسی شد). پس توکنِ رزروشدهٔ کدهای فعال‌نشده بعد از مهلت هم برنمی‌گردد، مگر مدیر دستور را اجرا کند یا در ادمینِ «مشتریانِ باشگاه» اکشنِ «بازگرداندن توکن‌های رزروشده به مربی» را بزند. متنِ راهنمای ادمین و `help_text` ِ فیلدِ مهلت («خودکار برمی‌گردند») بدونِ این زمان‌بندی دقیق نیست. برای خودکارشدن یک cron ِ روزانه بسازید (نمونه در docstringِ `app/management/commands/reclaim_expired_tokens.py`)؛ ساختنِ cron یک تصمیمِ عملیاتی است و در این مستندسازی انجام نشده.
 
@@ -265,6 +270,9 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | `SMS_CODE_TTL` | `settings.py` — عمرِ کدِ پیامکی (ثانیه) |
 | `SMS_RETURN_CODE_IN_RESPONSE` | `settings.py` و `settings_server.py` (روی سرور مقدارِ `settings_server` مقدم است) — برگرداندنِ کد در پاسخِ API؛ فقط برای آزمایش |
 | `SMS_EMERGENCY_CODE` | `settings.py` — کدِ اضطراریِ ثبت‌نام؛ بدونِ مقدار در env از پیش‌فرضِ داخلِ کد استفاده می‌شود، پس مقدارِ واقعی را فقط در env بگذارید |
+| `CHAGHER_INSIGHT` | `settings_server.py` — `0` کلِ «کنترل بازدید» را خاموش می‌کند (پیش‌فرض ۱؛ فقط اگر بستهٔ nm_insight نصب باشد) |
+| `CHAGHER_INSIGHT_REDIS_URL`، `CHAGHER_INSIGHT_PREFIX`، `CHAGHER_INSIGHT_DATA_DIR` | `settings_server.py` — صفِ ردیس (پیش‌فرض db 6، `chg:insight:`) و پوشهٔ GeoIP (`/var/lib/cheghar-insight`، باید بیرونِ درختِ گیت باشد) |
+| `CHAGHER_INSIGHT_USER_LABEL`، `_SKIP_LOCAL`، `_SMS_OUTBOX`، `_SMS_CODE` | `settings_server.py` ⇒ `chagher_insight/conf.py` — برچسبِ کاربر در گزارش‌ها، ثبت‌نکردنِ درخواستِ محلی، یادآوریِ پیامکیِ پیش‌فرض‌خاموش |
 | `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT` | فقط در `settings.py` خوانده می‌شوند و **هیچ کدی از آن‌ها استفاده نمی‌کند** (ارسالِ پیامک از راهِ صفِ `SMSOutbox` و گوشیِ فرستنده است) |
 
 **نام‌هایی که در `/etc/cheghar/cheghar.env` و `backend/gym/README.md` ِ قدیمی دیده می‌شوند ولی هیچ کدی نمی‌خواند — اثری ندارند:** `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS` (و فقط در README ِ قدیمی: `DJANGO_ALLOWED_HOSTS`، `DJANGO_SECURE_SSL_REDIRECT`، `DJANGO_BEHIND_TLS_PROXY`، `DJANGO_HSTS_*`). در عمل در `gym/settings.py`: `DEBUG = False` ثابت است، `CORS_ALLOW_ALL_ORIGINS = True` ثابت است، و `CSRF_TRUSTED_ORIGINS` و `ALLOWED_HOSTS` فهرستِ ثابتِ داخلِ کدند. برای تغییرشان باید همان فایل را ویرایش و سرویس را ری‌استارت کرد.
@@ -307,6 +315,9 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | تمِ سراسریِ اپ (ThemeData) | ⚠ `theme/app_theme.dart` نوشته شده ولی به `MaterialApp` وصل نیست؛ برای اثر باید `theme: buildAppTheme()` در `app/lib/main.dart` اضافه شود (بخشِ ۹) |
 | زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
 | مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
+| ثبتِ یک رویدادِ کسب‌وکارِ تازه برای «کنترل بازدید» | `chagher_insight/events.py` (جدولِ `ROUTES`) + آزمون در `chagher_insight/tests/test_events.py` (بخشِ ۱۵) |
+| لینک/QR کمپین، قیف، هشدار، یادآوری، ضبطِ نشست، حریم خصوصی | ادمین ← «📈 کنترل بازدید و بازخورد مارکتینگ» (بدونِ کد)؛ ساختِ اولیه: `manage.py chagher_insight_setup` — راهنما: `docs/INSIGHT-fa.md` |
+| تایمرها / برچسبِ ردیاب در صفحه‌ها | `chagher_insight/deploy/` (`install_timers.sh`) / `app/templates/app/base.html` (تگِ `chagher_insight_script`) |
 | آزمونِ اپِ فلاتر | `app/test/*.dart` (بخشِ ۱۳) |
 | آدرسِ سرورِ اپ | `core/network/api_config.dart` |
 | ابزارهای مربی (برنامه‌سازِ دستی…) | `app/lib/coach_tools/` (پوشهٔ `pages`، `widgets`، `models`، `data`) |
@@ -334,3 +345,18 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 - docstringِ ویوهای API در `/api/docs/` و `/api/schema/` **عمومی** نمایش داده می‌شود (drf-spectacular)؛ در آن‌ها از نقلِ گزارشِ مالک، شمارهٔ باگ و نامِ داخلیِ کلاس‌ها استفاده نکنید و کدِ پاسخ‌ها را دقیق بنویسید.
 - اگر فقط توضیح عوض کردید: `python tools/check_comments_only.py --git HEAD` ثابت می‌کند رفتارِ کد تغییر نکرده است.
 - پیشرفتِ مستندسازی: [`DOCS-PROGRESS.md`](DOCS-PROGRESS.md).
+
+---
+
+## ۱۵) کنترل بازدید و بازخورد مارکتینگ (nm_insight)
+
+بخشِ «📈 کنترل بازدید و بازخورد مارکتینگ» در ادمین (گروهِ بعد از «سایت و محتوا»؛ `app/admin_layout.py`): بازدید و رفتارِ کاربرانِ وب و اپ، لینک و QR کمپین، قیف، اتریبیوشن، A/B، امتیازِ سرنخ، نقشهٔ حرارتی/ضبطِ نشستِ صفحه‌های وب، هشدار، تشخیصِ ربات، GeoIP. راهنمای کاملِ فارسی: [`INSIGHT-fa.md`](INSIGHT-fa.md).
+
+- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۰٫۲). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
+- **مسیرِ داده**: `ChagherInsightMiddleware` (بعد از ویو؛ بدونِ دیتابیس) ⇒ لیستِ ردیس `chg:insight:q` (db 6) ⇒ تایمرِ systemd هر ۳۰ ثانیه `nm_insight_flush` ⇒ جدول‌های `nm_insight_*` در همان SQLite ⇒ گزارش‌های ادمین.
+- **فقط وقتی فعال است** که بسته در venv باشد و `CHAGHER_INSIGHT=0` نباشد؛ وگرنه `settings_server.py` چیزی اضافه نمی‌کند، `urls.py` آدرسی نمی‌گذارد و تگِ قالب رشتهٔ خالی می‌دهد (چغر دقیقاً مثلِ قبل).
+- **اپِ فلاتر**: بدونِ تغییرِ اپ، هر تماسِ API ثبت و کاربر از توکن شناخته می‌شود؛ شناسهٔ دستگاه از روی توکن مشتق می‌شود (`identity.py`). نقشهٔ حرارتی، اسکرول و بازپخش فقط برای صفحه‌های وب است. کدِ پیشنهادیِ اپ: `INSIGHT-fa.md` بخشِ ۶.
+- **رویدادها** از ویوهای چغر بدونِ دست‌زدن به آن‌ها: `chagher_insight/events.py` (ثبت‌نام، ورود، سفارش = `add_to_cart`، رسید = `checkout`، ساختِ برنامه…) و `signals.py` (`purchase` وقتی `TokenPurchase` واقعاً `paid` شد).
+- **نگهبانِ سرور** و آزمون‌ها (درخواستِ محلی بدونِ `X-Real-IP`) عمداً ثبت نمی‌شوند؛ مسیرهای پرتکرارِ بی‌ارزش (`/api/next-otp`، `/api/mark-sent`، `/api/ai-bridge/`، static، media، ادمین) هم حذف شده‌اند.
+- **هیچ پیام/ایمیل/تلگرامی** ارسال نمی‌شود مگر مالک در ادمین روشن کند؛ پیامکِ یادآوری از گیت‌وی فعلی فقط «کد» می‌تواند بفرستد (محدودیت در `INSIGHT-fa.md` بخشِ ۸).
+- **آزمون**: `python manage.py test chagher_insight` (۷۷ آزمون، فقط وقتی بسته نصب است).

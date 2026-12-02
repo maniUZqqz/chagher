@@ -1,0 +1,16 @@
+# Chagher insight - Telegram admin alerts + abandoned-order reminders (both are OFF until the owner enables them in the admin).
+[Unit]
+Description=Chagher insight: alerts and reminders (every minute)
+After=network.target redis-server.service
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecStart=/bin/sh -c '/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_alerts --skip-checks; /www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_reminders --skip-checks'
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=300

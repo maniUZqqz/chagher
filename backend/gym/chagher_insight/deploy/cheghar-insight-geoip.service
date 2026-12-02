@@ -1,0 +1,16 @@
+# Chagher insight - downloads the DB-IP city database (~120 MB, CC BY 4.0) into /var/lib/cheghar-insight (outside the git-mirrored code tree).
+[Unit]
+Description=Chagher insight: refresh the GeoIP city database
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecStart=/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py nm_insight_geoip_update --skip-checks
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=900

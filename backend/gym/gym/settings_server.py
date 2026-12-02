@@ -45,11 +45,59 @@ SMS_RETURN_CODE_IN_RESPONSE = _os.environ.get(
 ).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
+# ==================== کنترل بازدید و بازخورد مارکتینگ (nm_insight) ====================
+# بخشِ «کنترل بازدید و بازخورد مارکتینگ» در ادمین: ثبتِ بازدید و رفتارِ کاربران (وب + اپِ فلاتر از راهِ API)، لینک و QR کمپین،
+# قیف، نقشهٔ حرارتی، ضبطِ نشست، اتریبیوشن، A/B، امتیازِ سرنخ، هشدار، تشخیصِ ربات و نقشهٔ شهرها. راهنما: docs/INSIGHT-fa.md.
+# فقط وقتی فعال می‌شود که بستهٔ nm_insight در venv نصب باشد (نصبِ خصوصی از /opt/nm-insight/dist، نه PyPI)؛
+# کلیدِ خاموش‌کردنِ فوری: CHAGHER_INSIGHT=0 در /etc/cheghar/cheghar.env (و ری‌استارتِ سرویس).
+try:
+    import nm_insight as _nm_insight  # noqa: F401
+except ImportError:
+    _nm_insight = None
 
+if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lower() not in ('0', 'false', 'no', 'off'):
+    # ⚠ ترتیب مهم است: chagher_insight پیش از nm_insight تا قالب‌های همنامش (یادداشتِ «این گزارش مخصوصِ وب است») جایگزینِ قالب‌های بسته شوند
+    INSTALLED_APPS = INSTALLED_APPS + ['chagher_insight', 'nm_insight']
+    # بعد از AuthenticationMiddleware و B2CHostMiddleware (آخرِ فهرست)؛ زیرکلاسِ InsightMiddleware با هویتِ دستگاهِ اپ و رویدادهای کسب‌وکار
+    MIDDLEWARE = MIDDLEWARE + ['chagher_insight.middleware.ChagherInsightMiddleware']
 
+    NM_INSIGHT = {
+        # صفِ سبک در ردیس (دیتابیسِ ۶، پیشوندِ جدا از NM و بقیه)؛ بدونِ ردیس صفِ داخلِ پروسه می‌ماند ولی فقط برای یک پروسه کافی است
+        'REDIS_URL': os.environ.get('CHAGHER_INSIGHT_REDIS_URL', 'redis://127.0.0.1:6379/6'),
+        'KEY_PREFIX': os.environ.get('CHAGHER_INSIGHT_PREFIX', 'chg:insight:'),
+        'SITE_NAME': 'چغر',
+        # ⚠ فایلِ GeoIP حدود ۱۲۰ مگابایت است و کدِ این پوشه به گیت‌هاب آینه می‌شود؛ پس پوشهٔ داده باید بیرونِ /www/wwwroot/Cheghar باشد
+        'DATA_DIR': os.environ.get('CHAGHER_INSIGHT_DATA_DIR', '/var/lib/cheghar-insight'),
+        'API_PREFIXES': ['/api/'],
+        # پیش‌فرض‌های بسته + مسیرهایی که ثبتشان فقط نویز است: گوشیِ فرستندهٔ پیامک هر چند ثانیه next-otp را می‌خواند،
+        # کارگرِ محلیِ هوش مصنوعی ai-bridge را، و مستنداتِ API
+        'EXCLUDE_PREFIXES': ['/static/', '/media/', '/favicon.ico', '/robots.txt', '/sitemap.xml', '/health', '/healthz',
+                             '/admin/jsi18n', '/insight/', '/go/',
+                             '/api/next-otp', '/api/mark-sent', '/chagher/api/', '/api/ai-bridge/', '/api/sms/webhook/',
+                             '/api/schema/', '/api/docs/', '/api/redoc/', '/chagherpanel/'],
+        'TRUSTED_PROXIES': ['127.0.0.1', '::1'],     # nginx روی همین سرور است و X-Real-IP می‌گذارد
+        'CONSENT_MODE': 'opt_out',                    # ثبت می‌شود مگر کاربر «رد» کند؛ مالک می‌تواند در ادمین opt_in کند
+        'CART_URL': 'https://chagher.ir/panel/',      # لینکِ داخلِ پیامِ یادآوریِ سفارشِ پرداخت‌نشده
+        # آداپتورها (همه در chagher_insight/adapters.py؛ تلگرام و ایمیل عمداً خالی‌اند)
+        'USER_RESOLVER': 'chagher_insight.adapters.resolve_user',
+        'OPTOUT_CHECKER': 'chagher_insight.adapters.optout_checker',
+        'SMS_ADAPTER': 'chagher_insight.adapters.sms_adapter',
+        'TELEGRAM_ADAPTER': None,
+        'EMAIL_ADAPTER': None,
+    }
 
+    # تنظیماتِ اتصالِ چغر (chagher_insight/conf.py)؛ مقدارِ پیش‌فرضِ همه امن است
+    CHAGHER_INSIGHT = {
+        'USER_LABEL': os.environ.get('CHAGHER_INSIGHT_USER_LABEL', 'phone'),                 # phone | masked | id
+        'SKIP_LOCAL_PROBES': os.environ.get('CHAGHER_INSIGHT_SKIP_LOCAL', '1').strip().lower() not in ('0', 'false', 'no', 'off'),
+        'SMS_OUTBOX': os.environ.get('CHAGHER_INSIGHT_SMS_OUTBOX', '0').strip().lower() in ('1', 'true', 'yes', 'on'),
+        'SMS_CODE': os.environ.get('CHAGHER_INSIGHT_SMS_CODE', ''),
+    }
 
+    # نقشهٔ حرارتی در ادمین خودِ صفحه را زیرِ لایه می‌گذارد (قابِ هم‌مبدأ)؛ از سایت‌های دیگر همچنان قاب‌کردنِ چغر ممنوع است
+    X_FRAME_OPTIONS = 'SAMEORIGIN'
 
-
-
-
+    # اگر اپِ فلاتر (یا نسخهٔ وبش) هدرهای شناسهٔ دستگاه را به‌صورتِ cross-origin بفرستد، preflight نباید ردشان کند
+    from corsheaders.defaults import default_headers as _cors_default_headers
+    CORS_ALLOW_HEADERS = list(_cors_default_headers) + ['x-device-id', 'x-platform', 'x-app-version', 'x-session-id',
+                                                        'x-insight-key', 'x-insight-consent']

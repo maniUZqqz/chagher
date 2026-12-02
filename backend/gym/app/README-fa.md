@@ -11,7 +11,7 @@
 | **پرداخت و پیامک** | `payment_gateway.py`، `sms_service.py`، `sms_hook.py` |
 | **منطقِ برنامه** | `manual_program.py`، `manual_ai.py`، `coach_templates.py`، `coach_profiles.py`، `pricing.py`، `suggestions.py` |
 | **کتابخانهٔ حرکت‌ها و دستگاه‌ها** | `exercise_catalog.py`، `exercise_library_api.py`، `exercise_mine_api.py`، `exercise_match.py`، `equipment_catalog.py`، `equipment_scan.py`، `form_check.py` |
-| **وب (قالب‌ها)** | `views_panel.py`، `templates/`، `context_processors.py`، `sitemaps.py`، `middleware_b2c.py` |
+| **وب (قالب‌ها)** | `views_panel.py`، `templates/`، `context_processors.py`، `sitemaps.py`، `middleware_b2c.py`، `templatetags/chagher_insight_tags.py` (تگِ ردیابِ بازدید در `templates/app/base.html`) |
 | **راه‌اندازی** | `apps.py` (تنظیمِ SQLite)، `checks.py` (بررسی‌های `check --deploy`) |
 | **دستورهای مدیریتی** | `management/commands/` — `reclaim_expired_tokens` (⚠ زمان‌بندی خودکار ندارد؛ دستی اجرا می‌شود)، `seed_site_content`، `setup_mock_gateway`، `backfill_athlete_profiles` |
 | **آزمون** | `tests/` — هر فایل یک موضوع (`test_*.py`) |
