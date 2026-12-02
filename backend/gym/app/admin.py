@@ -1546,6 +1546,8 @@ class PlatformSettingsAdmin(_PlatformSettingsPriceMixin, admin.ModelAdmin):
         ('عمومی', {'fields': ('name', 'is_active')}),
         ('توکن', {
             'fields': ('pending_token_expiry_days',),
+            # ⚠ «خودکار برمی‌گردند» فقط وقتی درست است که دستورِ reclaim_expired_tokens زمان‌بندی شود؛ روی سرورِ فعلی
+            #   زمان‌بندی نشده (۱۴۰۵/۰۹/۱۱) و بازگشت با اجرای دستیِ دستور یا اکشنِ «بازگرداندن توکن‌های رزروشده به مربی» انجام می‌شود.
             'description': 'توکن‌هایی که مربی روی یک کد دسترسی رزرو می‌کند، اگر مشتری تا این '
                            'تعداد روز کد را فعال نکند، خودکار به حساب مربی برمی‌گردند. '
                            'اجرای دوره‌ای با دستور: python manage.py reclaim_expired_tokens'

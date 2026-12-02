@@ -130,7 +130,7 @@ class HistoryPrograms extends StatefulWidget {
   State<HistoryPrograms> createState() => _HistoryProgramsState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ HistoryPrograms: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ HistoryPrograms — صفحهٔ «تاریخچهٔ برنامه‌ها»: جدول/کارت‌ها با جست‌وجو، صفحه‌بندی، مشاهده، دانلودِ PDF و ساختِ کدِ اشتراک.
 class _HistoryProgramsState extends State<HistoryPrograms> {
   final ApiService _apiService = ApiService();
 
@@ -154,7 +154,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
   /// (برای دکمه‌ی اشتراک/سپر).
   final Set<int> _resolvingIds = <int>{};
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// شنوندهٔ جست‌وجو را وصل می‌کند و تاریخچهٔ برنامه‌ها را از سرور می‌خواند (`_loadHistory`).
   @override
   void initState() {
     super.initState();
@@ -162,7 +162,7 @@ class _HistoryProgramsState extends State<HistoryPrograms> {
     _loadHistory();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ debounce را لغو می‌کند، شنوندهٔ جست‌وجو را برمی‌دارد و کنترلرِ جست‌وجو را آزاد می‌کند.
   @override
   void dispose() {
     _searchDebounce?.cancel();

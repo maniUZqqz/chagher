@@ -22,7 +22,7 @@ class TemplatesPage extends StatefulWidget {
   State<TemplatesPage> createState() => _TemplatesPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ TemplatesPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ TemplatesPage — صفحهٔ مدیریتِ تمپلیت‌ها: فهرستِ درختیِ دسته‌ها، مشاهده، ساخت، ویرایش و حذف.
 class _TemplatesPageState extends State<TemplatesPage> {
   final CoachToolsApi _api = CoachToolsApi();
   TemplateCatalogResult? _catalog;
@@ -30,7 +30,7 @@ class _TemplatesPageState extends State<TemplatesPage> {
   bool _loading = true;
   String? _error;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// فهرستِ تمپلیت‌ها را از سرور می‌خواند (`_load`).
   @override
   void initState() {
     super.initState();
@@ -413,7 +413,7 @@ class TemplateEditorView extends StatefulWidget {
 /// بخش‌های ویرایشگرِ تمپلیت.
 enum _TemplateEditorSection { workout, nutrition, supplements, medications }
 
-/// حالتِ (State) و منطقِ ویجتِ TemplateEditorView: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ TemplateEditorView — صفحهٔ ساخت/ویرایشِ یک تمپلیت (عنوان، دسته، شیوهٔ اعمال و بخش‌ها).
 class _TemplateEditorViewState extends State<TemplateEditorView> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -422,7 +422,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
   bool _saving = false;
   _TemplateEditorSection _activeSection = _TemplateEditorSection.workout;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// کنترلرهای عنوان و دسته را با مقدارِ فعلیِ تمپلیت می‌سازد.
   @override
   void initState() {
     super.initState();
@@ -432,7 +432,7 @@ class _TemplateEditorViewState extends State<TemplateEditorView> {
     );
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرهای عنوان و دسته را آزاد می‌کند.
   @override
   void dispose() {
     _titleController.dispose();

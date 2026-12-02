@@ -52,7 +52,7 @@ class ExercisePicker extends StatefulWidget {
   State<ExercisePicker> createState() => _ExercisePickerState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ ExercisePicker: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ ExercisePicker — محتوای دیالوگِ انتخابِ حرکت: جست‌وجو، شبکهٔ حرکت‌ها و شمارهٔ ترتیبِ انتخاب.
 class _ExercisePickerState extends State<ExercisePicker> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -63,7 +63,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
   bool _loading = true;
   String? _error;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// حرکت‌های از پیش انتخاب‌شده را در `_selected` می‌گذارد و صفحهٔ اولِ کتابخانه را می‌خواند.
   @override
   void initState() {
     super.initState();
@@ -71,7 +71,7 @@ class _ExercisePickerState extends State<ExercisePicker> {
     _load();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ debounce و کنترلرِ جست‌وجو را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();

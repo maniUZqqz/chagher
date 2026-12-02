@@ -1551,6 +1551,8 @@ def _exercise_link(text):
             import re as _re
             note_unmatched(_re.sub(r'\s*—.*$', '', text).strip(), text)
             return None
+        # ⚠ پیش‌فرضِ قدیمی (سرورِ قبلی)؛ عملاً PUBLIC_BASE_URL در settings.py مقدار دارد (پیش‌فرض https://chagher.ir)،
+        #   مگر این‌که در محیط خالی تنظیم شود.
         base = getattr(_st, 'PUBLIC_BASE_URL', '') or 'http://185.239.3.189:8000/chagher'
         return '%s/exercise/%s/' % (base.rstrip('/'), hit[0])
     except Exception:

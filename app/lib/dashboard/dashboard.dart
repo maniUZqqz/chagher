@@ -81,7 +81,7 @@ class Dashboard extends StatefulWidget {
   State<Dashboard> createState() => _DashboardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ Dashboard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ Dashboard — قابِ اصلیِ پنلِ مربی: نوارِ کناری/منوی پایین و صفحه‌های بخش‌ها (برنامه‌ساز، دستگاه‌ها، خرید توکن، تاریخچه، دستورالعمل، ابزارهای مربی، راهنما).
 class _DashboardState extends State<Dashboard> {
   DashboardPage _selectedPage = DashboardPage.newProgram;
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -92,7 +92,7 @@ class _DashboardState extends State<Dashboard> {
 
   bool _isDialogShown = false;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// بعد از ساخته‌شدنِ اولین فریم دیالوگِ خوش‌آمدگویی را نشان می‌دهد.
   @override
   void initState() {
     super.initState();
@@ -293,7 +293,7 @@ class _PlaceholderPage extends StatefulWidget {
   State<_PlaceholderPage> createState() => _PlaceholderPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _PlaceholderPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _PlaceholderPage — صفحهٔ «به‌زودی» برای بخش‌های هنوز ساخته‌نشده.
 class _PlaceholderPageState extends State<_PlaceholderPage> {
   /// عنوان و پیامِ «به‌زودی».
   @override
@@ -328,14 +328,14 @@ class PremiumWelcomeDialog extends StatefulWidget {
   State<PremiumWelcomeDialog> createState() => _PremiumWelcomeDialogState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ PremiumWelcomeDialog: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ PremiumWelcomeDialog — دیالوگِ خوش‌آمدگوییِ ویژه با راهنمای قابلیت‌ها و هشدارها.
 class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// کنترلرِ انیمیشنِ ورودِ دیالوگ (محوشدن و لغزش، ۶۰۰ میلی‌ثانیه) را می‌سازد.
   @override
   void initState() {
     super.initState();
@@ -359,7 +359,7 @@ class _PremiumWelcomeDialogState extends State<PremiumWelcomeDialog>
     _animationController.forward();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ انیمیشنِ دیالوگ را آزاد می‌کند.
   @override
   void dispose() {
     _animationController.dispose();

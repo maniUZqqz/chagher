@@ -1,3 +1,6 @@
+// آزمونِ واکنش‌گراییِ ابزارهای مربی: قابِ صفحه، جزئیاتِ حرکت و ویرایشگرهای برنامه در موبایلِ کوچک (۳۲۰ پیکسل) و دسکتاپ بدونِ استثنا ساخته می‌شوند.
+// اجرا (از پوشهٔ app): flutter test test/coach_tools_responsive_test.dart
+
 import 'package:chegher_1/coach_tools/models/exercise_model.dart';
 import 'package:chegher_1/coach_tools/models/manual_program_models.dart';
 import 'package:chegher_1/coach_tools/pages/exercise_library_page.dart';
@@ -9,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  /// ویجت را با اندازهٔ سطحِ دلخواه و جهتِ راست‌به‌چپ در یک MaterialApp می‌سازد و یک فریم جلو می‌برد؛ پایانِ آزمون اندازه را برمی‌گرداند.
   Future<void> pumpAtSize(WidgetTester tester, Size size, Widget child) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -3,20 +3,29 @@
 """
 gen_files_doc.py - فهرستِ «هر فایل چه می‌کند» (docs/FILES-fa.md) را از روی توضیحِ سرِ فایل‌ها می‌سازد.
 
-منبعِ توضیح:
-  پایتون: خطِ(های) اولِ docstringِ ماژول
-  Dart  : خط‌های کامنتِ ابتدای فایل (// یا ///)
+منبعِ توضیح (قاعده: **خطِ اولِ توضیحِ سرِ فایل یک جملهٔ کاملِ «این فایل چه می‌کند» باشد**؛ بقیهٔ توضیح هرچه خواست):
+  پایتون: خطِ اولِ docstringِ ماژول
+  Dart  : خطِ اولِ کامنتِ ابتدای فایل (// یا ///)
+فقط همان یک خط در جدول می‌آید (بریدنِ وسطِ جمله ممنوع). اگر خطِ اولِ یک فایل جملهٔ کامل نبود یا بلندتر از MAX_ROW بود،
+`--check` آن را فهرست می‌کند و با کدِ ۱ تمام می‌شود؛ باید خطِ اولِ همان فایل اصلاح شود (نه اینجا).
 فایل‌های غیرِکد (قالب، ایستا، دیتا، تنظیماتِ سرور) در جدولِ EXTRA پایینِ همین فایل توضیح دارند.
 
 اجرا (از ریشهٔ مخزن):
   python tools/gen_files_doc.py > docs/FILES-fa.md
 گزینه‌ها (برای ساخت از پوشه‌های دیگر):
   --py-root DIR --py-prefix backend/gym     --dart-root DIR --dart-prefix app/lib
+  --dart-test-root DIR --dart-test-prefix app/test     آزمون‌های فلاتر (اگر پوشه نبود، بخشش نمی‌آید)
+  --check      فقط ردیف‌های ناقص/بلند را روی stderr فهرست می‌کند؛ کدِ خروج ۱ اگر موردی بود
 """
 import ast
 import os
 import re
 import sys
+
+# بلندترین طولِ مجازِ یک ردیف؛ از این بلندتر یعنی خطِ اولِ فایل خلاصه نیست
+MAX_ROW = 360
+# نشانه‌های پایانِ جمله (برای تشخیصِ «ردیفِ ناقص»)
+SENTENCE_END = tuple('.!؟?)»')
 
 SKIP_DIRS = {'venv', '__pycache__', 'node_modules', 'static', 'media', 'private_media', 'logs', 'staticfiles', '.git'}
 
@@ -30,7 +39,7 @@ OVERRIDE = {
 # فایل‌های غیرِکد: (الگوی مسیر نسبی به ریشهٔ مخزن) ⇒ توضیح
 EXTRA = [
     ('backend/gym/requirements.txt', 'فهرستِ بسته‌های پایتون (Django، DRF، openai، WeasyPrint، ReportLab، …).'),
-    ('backend/gym/README.md', 'راهنمای قدیمیِ بک‌اند (امکانات، پرداخت، ارائه‌دهنده‌های AI، تنظیماتِ production).'),
+    ('backend/gym/README.md', 'راهنمای قدیمیِ بک‌اند (امکانات، پرداخت، ارائه‌دهنده‌های AI، تنظیماتِ production). ⚠ بخش‌هایی کهنه است (دو بخشِ Cron و env اصلاح شده)؛ مرجعِ به‌روز: docs/ARCHITECTURE-fa.md.'),
     ('backend/gym/qqz.md', 'یادداشتِ داخلیِ مالک (فهرستِ دستگاه‌های نمونه برای تستِ اکانت).'),
     ('backend/gym/steps_en.json / steps_fa.json', 'جمله‌های آموزشیِ حرکت‌ها (انگلیسی) و ترجمهٔ فارسی؛ خروجیِ translate_steps.py.'),
     ('backend/gym/app/templates/app/*.html', 'قالب‌های سایتِ معرفی (خانه، امکانات، بلاگ، تماس، درباره، کتابخانهٔ حرکت‌ها، صفحهٔ پرداخت و شبیه‌ساز).'),
@@ -56,14 +65,20 @@ EXTRA = [
     ('CHANGELOG-fa.md', 'تاریخچهٔ نسخه‌ها (فارسی).'),
     ('prampt.txt', 'خواسته‌های مالک برای نسخهٔ جاری.'),
     ('docs/', 'همین مستندات: ARCHITECTURE-fa.md، FILES-fa.md، DOCS-PROGRESS.md.'),
-    ('tools/', 'ابزارهای کمکی: check_comments_only.py (ثابت می‌کند تغییر فقط توضیح بوده)، gen_files_doc.py (ساختِ همین فهرست) و test_check_comments_only.py (آزمونِ همین دو).'),
+    ('tools/', 'ابزارهای کمکی: check_comments_only.py (ثابت می‌کند تغییر فقط توضیح بوده)، gen_files_doc.py (ساختِ همین فهرست؛ `--check` ردیفِ ناقص را می‌گیرد) و test_check_comments_only.py (آزمونِ همین دو).'),
 ]
 
 
+def _read(path):
+    """متنِ یک فایلِ UTF-8 را می‌خواند و فایل را می‌بندد."""
+    with open(path, encoding='utf-8') as fh:
+        return fh.read()
+
+
 def py_summary(path):
-    """خلاصهٔ یک فایلِ پایتون: ۱ تا ۲ خطِ اولِ docstringِ ماژول (یا '')."""
+    """خلاصهٔ یک فایلِ پایتون: خطِ اولِ docstringِ ماژول (یا '')."""
     try:
-        t = ast.parse(open(path, encoding='utf-8').read())
+        t = ast.parse(_read(path))
     except SyntaxError:
         return ''
     d = ast.get_docstring(t) or ''
@@ -74,24 +89,21 @@ def py_summary(path):
                 d = n.value.value.strip()
                 break
     lines = [l.strip() for l in d.split('\n') if l.strip()]
-    return ' '.join(lines[:2])
+    return lines[0] if lines else ''
 
 
 def dart_summary(path):
-    """خلاصهٔ یک فایلِ Dart: کامنتِ ابتدای فایل (تا ۲ خط)."""
-    out = []
-    for ln in open(path, encoding='utf-8').read().split('\n'):
+    """خلاصهٔ یک فایلِ Dart: خطِ اولِ کامنتِ ابتدای فایل (خط‌های جداکننده مثل ---- نادیده‌اند)."""
+    for ln in _read(path).split('\n'):
         s = ln.strip()
         if not s:
-            if out:
-                break
             continue
-        if s.startswith('//'):
-            out.append(s.lstrip('/').strip())
-        else:
+        if not s.startswith('//'):
             break
-    out = [o for o in out if o and not set(o) <= set('-=_ ')]
-    return ' '.join(out[:2])
+        o = s.lstrip('/').strip()
+        if o and not set(o) <= set('-=_ '):
+            return o
+    return ''
 
 
 def walk(root, ext):
@@ -103,6 +115,9 @@ def walk(root, ext):
             if f.endswith(ext):
                 res.append(os.path.relpath(os.path.join(dp, f), root).replace(os.sep, '/'))
     return res
+
+
+PROBLEMS = []  # (مسیر، دلیل) — ردیف‌های ناقص یا بلند؛ توسطِ --check گزارش می‌شود
 
 
 def section(title, prefix, root, files, summarizer, override=None):
@@ -121,9 +136,15 @@ def section(title, prefix, root, files, summarizer, override=None):
             desc = (override or {}).get(f) or summarizer(os.path.join(root, f))
             if '/migrations/' in '/' + f and not desc:
                 desc = 'مایگریشن (خودکار)'
+            full = prefix + '/' + f
+            if not desc:
+                PROBLEMS.append((full, 'توضیحِ سرِ فایل خالی است'))
+            else:
+                if not desc.rstrip().endswith(SENTENCE_END):
+                    PROBLEMS.append((full, 'خطِ اول جملهٔ کامل نیست: ...%s' % desc[-40:]))
+                if len(desc) > MAX_ROW:
+                    PROBLEMS.append((full, 'خطِ اول بلندتر از %d نویسه است (%d)' % (MAX_ROW, len(desc))))
             desc = (desc or '—').replace('|', '\\|')
-            if len(desc) > 330:
-                desc = desc[:327].rstrip() + '…'
             out.append('| `%s` | %s |' % (os.path.basename(f), desc))
         out.append('')
     return out
@@ -137,6 +158,8 @@ def main(argv):
     py_prefix = opt('--py-prefix', 'backend/gym')
     dart_root = opt('--dart-root', 'app/lib')
     dart_prefix = opt('--dart-prefix', 'app/lib')
+    test_root = opt('--dart-test-root', 'app/test')
+    test_prefix = opt('--dart-test-prefix', 'app/test')
     sys.stdout.reconfigure(encoding='utf-8')
     out = ['# فهرستِ فایل‌های چغر', '',
            'این فایل با `python tools/gen_files_doc.py` از روی توضیحِ سرِ هر فایل ساخته می‌شود؛ برای تغییر، **توضیحِ سرِ همان فایل** را عوض کنید و دوباره بسازید.',
@@ -149,12 +172,21 @@ def main(argv):
             'پوشهٔ `migrations/` هر اپ (`app`، `accounting`، `portfolio`) فایل‌های شماره‌دارِ خودکار دارد (مجموعاً %d فایل). مثلاً `0001_initial.py` ساختِ اولیه؛ هر `00NN_*.py` یک تغییرِ ساختار. دستی ویرایش نشوند؛ با `makemigrations` ساخته می‌شوند.' % len(mig), '']
     dartf = walk(dart_root, '.dart')
     out += section('اپِ فلاتر (`%s`)' % dart_prefix, dart_prefix, dart_root, dartf, dart_summary)
+    if os.path.isdir(test_root):
+        testf = walk(test_root, '.dart')
+        out += section('آزمون‌های فلاتر (`%s`)' % test_prefix, test_prefix, test_root, testf, dart_summary)
     out += ['## فایل‌های غیرِکد و سرور', '', '| مسیر | چیست |', '|---|---|']
     for p, d in EXTRA:
         out.append('| `%s` | %s |' % (p, d.replace('|', '\\|')))
     out.append('')
+    if '--check' in argv:
+        for path, why in PROBLEMS:
+            sys.stderr.write('%s: %s\n' % (path, why))
+        sys.stderr.write('%d ردیفِ ناقص/بلند\n' % len(PROBLEMS))
+        return 1 if PROBLEMS else 0
     print('\n'.join(out))
+    return 0
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

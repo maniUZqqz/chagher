@@ -31,7 +31,7 @@ class ProgramResultCard extends StatefulWidget {
   State<ProgramResultCard> createState() => _ProgramResultCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ ProgramResultCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ ProgramResultCard — کارتِ نتیجهٔ ساختِ برنامه: فایلِ PDF قابلِ دانلود و پنلِ «ویرایش با هوش مصنوعی».
 class _ProgramResultCardState extends State<ProgramResultCard>
     with SingleTickerProviderStateMixin {
   final ApiService _apiService = ApiService();
@@ -54,7 +54,7 @@ class _ProgramResultCardState extends State<ProgramResultCard>
         CurvedAnimation(parent: _arrivalController, curve: Curves.elasticOut),
       );
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ متنِ بازخورد، فوکوس‌نود و `_arrivalController` را آزاد می‌کند.
   @override
   void dispose() {
     _feedbackController.dispose();

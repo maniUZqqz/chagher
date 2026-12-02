@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های درگاه پرداخت تستی (mock) — فلوی کامل خرید → درگاه → کال‌بک → شارژ"""
+"""تست‌های درگاه پرداخت تستی (mock) — فلوی کامل خرید → درگاه → کال‌بک → شارژ."""
 from decimal import Decimal
 
 from django.test import override_settings

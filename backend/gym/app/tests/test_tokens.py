@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های خرید توکن، کد تخفیف، کال‌بک پرداخت، مشتریان باشگاه و درخواست توکن"""
+"""تست‌های خرید توکن، کد تخفیف، کال‌بک پرداخت، مشتریان باشگاه و درخواست توکن."""
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch

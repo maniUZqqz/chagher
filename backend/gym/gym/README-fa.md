@@ -7,6 +7,6 @@
 | `urls.py` | نقشهٔ آدرس‌های ریشه: `/admin/`، `/api/`، مستندات، سایتِ معرفی، پنلِ وب، رزومه، sitemap |
 | `wsgi.py` / `asgi.py` | ورودیِ gunicorn (`gym.wsgi:application`) / ASGI (استفاده نمی‌شود) |
 
-- مقدارهای حساس از متغیرِ محیطی (`/etc/cheghar/cheghar.env`) می‌آیند؛ هرگز در کد نگذارید.
+- فقط بعضی مقدارها از متغیرِ محیطی (`/etc/cheghar/cheghar.env`) می‌آیند؛ رمزها هرگز در کد نگذارید. ⚠ `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS` و `DJANGO_CORS_ALLOWED_ORIGINS` خوانده نمی‌شوند (فهرستِ درست: `docs/ARCHITECTURE-fa.md` بخشِ ۱۱).
 - برای افزودنِ اپِ جدید: نامش را به `INSTALLED_APPS` و مسیرش را به `urls.py` اضافه کنید.
 - بیشترِ توضیحات: [`docs/ARCHITECTURE-fa.md`](../../../docs/ARCHITECTURE-fa.md).

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ابزارهای مشترک تست‌ها"""
+"""ابزارهای مشترکِ آزمون‌ها: ساختِ کاربرِ تستی (create_user) و کلاسِ پایهٔ API ِ آزمون (BaseAPITestCase) با rate-limit خاموش."""
 from django.test import override_settings
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase

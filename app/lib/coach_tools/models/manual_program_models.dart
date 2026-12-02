@@ -321,6 +321,7 @@ class ManualProgramDraft {
         ? sessions.where((session) => session.hasContent)
         : const Iterable<TrainingSessionDraft>.empty();
 
+    /// آیتم‌های مکمل/دارو را برای سرور به {title, content} تبدیل می‌کند و ردیف‌های کاملاً خالی را کنار می‌گذارد.
     List<Map<String, String>> items(List<OptionalPlanItemDraft> source) => source
         .where(
           (item) =>
@@ -390,6 +391,7 @@ class ManualProgramQuota {
 
   /// از JSON می‌سازد.
   factory ManualProgramQuota.fromJson(Map<String, dynamic> json) {
+    /// مقدارِ JSON را به عددِ صحیح تبدیل می‌کند؛ ناموفق یا null ⇒ ۰.
     int number(dynamic value) => int.tryParse(value?.toString() ?? '') ?? 0;
     return ManualProgramQuota(
       nextIsFree: json['next_is_free'] == true,

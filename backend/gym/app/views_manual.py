@@ -273,7 +273,7 @@ class ManualProgramView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """ساختِ برنامهٔ دستی: اعتبارسنجیِ جلسه‌ها/غذا، کسرِ توکن (یا سهمیهٔ رایگان)، ذخیرهٔ ClientProgram(source=manual)، تکمیلِ اختیاریِ تغذیه با AI و ساختِ PDF؛ هر شکستی توکن را برمی‌گرداند."""
+        """ساختِ برنامهٔ دستی: اعتبارسنجیِ جلسه‌ها/غذا، کسرِ توکن (یا سهمیهٔ رایگان)، ذخیرهٔ برنامه (منبعِ «دستی»)، تکمیلِ اختیاریِ تغذیه با AI و ساختِ PDF؛ هر شکستی توکن را برمی‌گرداند."""
         data = request.data
         try:
             gym_client, name = _resolve_athlete(request.user, data)

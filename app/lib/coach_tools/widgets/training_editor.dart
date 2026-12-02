@@ -25,7 +25,7 @@ class TrainingEditor extends StatefulWidget {
   State<TrainingEditor> createState() => _TrainingEditorState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ TrainingEditor: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ TrainingEditor — ویرایشگرِ برنامهٔ ورزشی: جلسه‌ها، حرکت‌ها، سوپرست‌ها و جابه‌جایی.
 class _TrainingEditorState extends State<TrainingEditor> {
   /// دیالوگِ کتابخانه را باز و حرکت‌های انتخابی را به جلسه می‌افزاید.
   Future<void> _pickExercises(TrainingSessionDraft session) async {
@@ -509,12 +509,14 @@ class _ExerciseEditorTile extends StatelessWidget {
     String label,
     double width,
   ) {
+    /// مقدارِ فعلیِ فیلدِ `field` (sets، reps یا rest) را از پیش‌نویسِ حرکت می‌خواند.
     String value() => switch (field) {
       'sets' => exercise.sets,
       'reps' => exercise.reps,
       'rest' => exercise.rest,
       _ => exercise.rest,
     };
+    /// مقدارِ تازهٔ فیلدِ `field` (sets، reps یا rest) را در پیش‌نویسِ حرکت می‌نویسد.
     void update(String input) {
       switch (field) {
         case 'sets':
@@ -553,7 +555,7 @@ class _SupersetSelectionDialog extends StatefulWidget {
       _SupersetSelectionDialogState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _SupersetSelectionDialog: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _SupersetSelectionDialog — دیالوگِ انتخابِ حرکت‌های سوپرست.
 class _SupersetSelectionDialogState extends State<_SupersetSelectionDialog> {
   final Set<String> _selected = <String>{};
 

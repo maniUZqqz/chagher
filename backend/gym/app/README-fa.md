@@ -13,7 +13,7 @@
 | **کتابخانهٔ حرکت‌ها و دستگاه‌ها** | `exercise_catalog.py`، `exercise_library_api.py`، `exercise_mine_api.py`، `exercise_match.py`، `equipment_catalog.py`، `equipment_scan.py`، `form_check.py` |
 | **وب (قالب‌ها)** | `views_panel.py`، `templates/`، `context_processors.py`، `sitemaps.py`، `middleware_b2c.py` |
 | **راه‌اندازی** | `apps.py` (تنظیمِ SQLite)، `checks.py` (بررسی‌های `check --deploy`) |
-| **دستورهای مدیریتی** | `management/commands/` — `reclaim_expired_tokens`، `seed_site_content`، `setup_mock_gateway`، `backfill_athlete_profiles` |
+| **دستورهای مدیریتی** | `management/commands/` — `reclaim_expired_tokens` (⚠ زمان‌بندی خودکار ندارد؛ دستی اجرا می‌شود)، `seed_site_content`، `setup_mock_gateway`، `backfill_athlete_profiles` |
 | **آزمون** | `tests/` — هر فایل یک موضوع (`test_*.py`) |
 
 قاعده‌ها: توکن همیشه با `CustomUser.deduct_tokens/add_tokens` عوض می‌شود (نه مستقیم)؛ `LedgerEntry` ویرایش‌ناپذیر است؛ هر ویوی تازه باید دسترسیِ مناسب (`permissions.py`) و آزمون داشته باشد.

@@ -1,5 +1,8 @@
-// نقطهٔ ورودِ اپِ فلاتر چغر: main() حافظهٔ مرورگر را گرم می‌کند و MyApp (تم، راست‌به‌چپ، SessionBootstrap) را اجرا می‌کند.
+// نقطهٔ ورودِ اپِ فلاتر چغر: main() حافظهٔ مرورگر را گرم می‌کند و MyApp (یک MaterialApp با صفحهٔ شروعِ SessionBootstrap) را اجرا می‌کند.
 // کلاسِ اصلی: MyApp. صفحهٔ شروع: core/session/session_bootstrap.dart.
+// ⚠ MaterialApp این‌جا فقط debugShowCheckedModeBanner، scrollBehavior و home را می‌دهد؛ تمِ چغر (theme/app_theme.dart)،
+//   زبانِ فارسی (locale) و جهتِ راست‌به‌چپ این‌جا اعمال نمی‌شوند: رنگ‌ها را صفحه‌ها مستقیم از colors.dart می‌گیرند و
+//   راست‌به‌چپ را هر صفحه خودش با Directionality(textDirection: TextDirection.rtl) می‌گذارد.
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -18,11 +21,12 @@ Future<void> main() async {
   runApp(const MyApp());
 }
 
-/// ریشهٔ اپ: MaterialApp با تمِ چغر، راست‌به‌چپ و صفحهٔ شروعِ SessionBootstrap.
+/// ریشهٔ اپ: یک MaterialApp با رفتارِ اسکرولِ سفارشی و صفحهٔ شروعِ SessionBootstrap (بدونِ theme، locale و جهتِ سراسری).
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  /// MaterialApp را با تم، زبانِ فارسی و رفتارِ اسکرولِ سفارشی می‌سازد.
+  /// MaterialApp را فقط با debugShowCheckedModeBanner=false، AppScrollBehavior و home=SessionBootstrap می‌سازد.
+  /// (برای اعمالِ تمِ چغر باید theme: buildAppTheme() به این MaterialApp اضافه شود؛ تغییرِ کد است.)
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

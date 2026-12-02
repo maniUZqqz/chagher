@@ -47,7 +47,7 @@ class OneTimeCode extends StatefulWidget {
   State<OneTimeCode> createState() => _OneTimeCodeState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ OneTimeCode: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ OneTimeCode — صفحهٔ «کدِ محرمانهٔ یک‌بارمصرف» برای ورزشکار: ساختِ کدِ دسترسی با تنظیمِ نوعِ برنامه، قابلیتِ ویرایش و مدتِ اعتبار، همراه با درخواست‌های توکنِ مشتریان. (با WidgetsBindingObserver: ناظرِ چرخهٔ عمرِ اپ)
 class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
   // حذف const و تبدیل به متغیر معمولی
   int _initialTokenCredit = 110;
@@ -112,7 +112,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     return tokenCount;
   }
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// ناظرِ WidgetsBindingObserver را ثبت می‌کند (فعلاً callback ای override نشده) و درخواست‌های توکنِ مشتریان را می‌خواند.
   @override
   void initState() {
     super.initState();
@@ -120,7 +120,7 @@ class _OneTimeCodeState extends State<OneTimeCode> with WidgetsBindingObserver {
     _loadTokenRequests();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ شمارشِ معکوس را لغو می‌کند، `_remaining` را آزاد و ناظرِ چرخهٔ عمر را برمی‌دارد.
   @override
   void dispose() {
     _countdownTimer?.cancel();

@@ -169,6 +169,7 @@ class CoachTemplate {
       }
     }
 
+    /// فهرستِ خامِ JSON (title/content) را به آیتم‌های پیش‌نویسِ مکمل/دارو تبدیل می‌کند؛ اگر لیست نبود، لیستِ خالی.
     List<OptionalPlanItemDraft> items(dynamic raw) => raw is List
         ? raw
               .whereType<Map>()
@@ -222,6 +223,7 @@ class CoachTemplate {
   /// بدنهٔ ذخیرهٔ تمپلیت برای سرور.
   Map<String, dynamic> toApiPayload() {
     final usableSessions = sessions.where((session) => session.hasContent);
+    /// آیتم‌های مکمل/دارو را برای سرور به {title, content} تبدیل می‌کند و ردیف‌های کاملاً خالی را کنار می‌گذارد.
     List<Map<String, String>> items(List<OptionalPlanItemDraft> source) => source
         .where(
           (item) =>

@@ -21,7 +21,7 @@ class AthletesPage extends StatefulWidget {
   State<AthletesPage> createState() => _AthletesPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ AthletesPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ AthletesPage — صفحهٔ «پروفایلِ ورزشکارها»: فهرستِ ورزشکارانِ مربی با جست‌وجو، ویرایشِ مشخصات و برنامه‌ها.
 class _AthletesPageState extends State<AthletesPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -32,14 +32,14 @@ class _AthletesPageState extends State<AthletesPage> {
   bool _loading = true;
   String? _error;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// بارِ اول: فهرستِ ورزشکارانِ مربی را از سرور می‌خواند (`_load`).
   @override
   void initState() {
     super.initState();
     _load();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ debounce و کنترلرِ جست‌وجو را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();
@@ -316,7 +316,7 @@ class AthleteDetailPanel extends StatefulWidget {
   State<AthleteDetailPanel> createState() => _AthleteDetailPanelState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ AthleteDetailPanel: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ AthleteDetailPanel — پنلِ جزئیاتِ ورزشکار: فرمِ مشخصات و فهرستِ برنامه‌هایش (مشاهده/دانلود).
 class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -325,7 +325,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
   bool _saving = false;
   final Set<int> _downloading = <int>{};
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// کنترلرهای فرمِ مشخصات (نام، سن، قد، وزن، هدف، آسیب‌ها، حساسیتِ غذایی) را با مقدارِ فعلیِ ورزشکار می‌سازد و جنسیت را برمی‌دارد.
   @override
   void initState() {
     super.initState();
@@ -342,7 +342,7 @@ class _AthleteDetailPanelState extends State<AthleteDetailPanel> {
     };
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// همهٔ کنترلرهای فرمِ مشخصات را آزاد می‌کند.
   @override
   void dispose() {
     for (final controller in _controllers.values) {

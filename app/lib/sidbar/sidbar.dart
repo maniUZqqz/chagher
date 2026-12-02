@@ -519,7 +519,7 @@ class ProfileState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// پایشِ زندهٔ موجودیِ توکن را متوقف می‌کند و سپس ChangeNotifier را آزاد می‌کند.
   @override
   void dispose() {
     stopTokenPolling();
@@ -658,9 +658,9 @@ class _GymBadge extends StatefulWidget {
   State<_GymBadge> createState() => _GymBadgeState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _GymBadge: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _GymBadge — نشانِ باشگاه (آواتار و نام) که دیالوگِ پروفایل را باز می‌کند.
 class _GymBadgeState extends State<_GymBadge> {
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// پروفایل و برندِ باشگاه را بارگذاری می‌کند (`ProfileState().loadAll`).
   @override
   void initState() {
     super.initState();
@@ -1196,7 +1196,7 @@ class _GymDialogContent extends StatefulWidget {
   State<_GymDialogContent> createState() => _GymDialogContentState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _GymDialogContent: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _GymDialogContent — محتوای دیالوگِ پروفایلِ باشگاه (آواتار، نام، تلفن، ایمیل، توکن) با ذخیره.
 class _GymDialogContentState extends State<_GymDialogContent>
     with SingleTickerProviderStateMixin {
   Uint8List? _selectedImageBytes;
@@ -1215,7 +1215,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
 
   final ProfileState _profileState = ProfileState();
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// انیمیشنِ ورودِ دیالوگ (بزرگ‌شدن و محوشدن، ۲۸۰ میلی‌ثانیه) را اجرا می‌کند و پروفایلِ کاربر را برای پر کردنِ فرم می‌خواند.
   @override
   void initState() {
     super.initState();
@@ -1622,7 +1622,7 @@ class _GymDialogContentState extends State<_GymDialogContent>
     );
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ انیمیشن و کنترلرهای فرمِ پروفایلِ باشگاه (نام، تلفن، ایمیل، نشانی) را آزاد می‌کند.
   @override
   void dispose() {
     _animationController.dispose();
@@ -2005,9 +2005,9 @@ class _TokenCard extends StatefulWidget {
   State<_TokenCard> createState() => _TokenCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _TokenCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _TokenCard — کارتِ «تعداد توکن باشگاه» با به‌روزرسانیِ زنده. (با WidgetsBindingObserver: با بازگشت به اپ پایشِ توکن دوباره شروع و با رفتن به پس‌زمینه متوقف می‌شود)
 class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// ناظرِ چرخهٔ عمرِ اپ را ثبت می‌کند و بعد از اولین فریم پایشِ زندهٔ موجودیِ توکن (polling) را شروع می‌کند.
   @override
   void initState() {
     super.initState();
@@ -2018,7 +2018,7 @@ class _TokenCardState extends State<_TokenCard> with WidgetsBindingObserver {
     });
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// ناظرِ چرخهٔ عمر را برمی‌دارد و پایشِ زندهٔ موجودیِ توکن را هنگامِ خروج از صفحه متوقف می‌کند.
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -2151,12 +2151,12 @@ class _ModernTextField extends StatefulWidget {
   State<_ModernTextField> createState() => _ModernTextFieldState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _ModernTextField: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _ModernTextField — فیلدِ متنیِ مدرن با انیمیشنِ فوکوس.
 class _ModernTextFieldState extends State<_ModernTextField> {
   final FocusNode _focusNode = FocusNode();
   bool _isFocused = false;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// با تغییرِ فوکوسِ فیلد `_isFocused` را به‌روز می‌کند (برای جلوهٔ فوکوس).
   @override
   void initState() {
     super.initState();
@@ -2167,7 +2167,7 @@ class _ModernTextFieldState extends State<_ModernTextField> {
     });
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// فوکوس‌نودِ فیلد را آزاد می‌کند.
   @override
   void dispose() {
     _focusNode.dispose();

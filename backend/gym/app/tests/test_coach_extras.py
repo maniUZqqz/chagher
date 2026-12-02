@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های دستورالعمل مربی و بازگشت خودکار توکن رزروشده"""
+"""تست‌های دستورالعمل مربی و بازگشت خودکار توکن رزروشده."""
 from datetime import timedelta
 from io import StringIO
 

@@ -56,7 +56,7 @@ class _ShareCodeCard extends StatefulWidget {
   State<_ShareCodeCard> createState() => _ShareCodeCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _ShareCodeCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _ShareCodeCard — دیالوگِ «کدِ یک‌بارمصرفِ دانلودِ برنامه» که مربی به ورزشکار می‌دهد.
 class _ShareCodeCardState extends State<_ShareCodeCard> {
   final ApiService _apiService = ApiService();
 
@@ -69,7 +69,7 @@ class _ShareCodeCardState extends State<_ShareCodeCard> {
   /// فقط وقتی برنامه هر دو بخش را دارد، انتخاب بخش معنا دارد.
   bool get _sectionChoiceMatters => widget.hasWorkout && widget.hasMealPlan;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// کدِ یک‌بارمصرفِ برنامه را از سرور می‌گیرد (`_fetchCode`).
   @override
   void initState() {
     super.initState();

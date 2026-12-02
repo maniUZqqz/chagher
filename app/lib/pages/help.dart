@@ -46,7 +46,7 @@ class HelpPage extends StatefulWidget {
   State<HelpPage> createState() => _HelpPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ HelpPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ HelpPage — صفحهٔ «راهنمای پنل مربی»: آکاردئونِ پرسش‌وپاسخ‌ها و راه‌های تماس با پشتیبانی.
 class _HelpPageState extends State<HelpPage> {
   final Set<int> _expandedIndexes = {};
 

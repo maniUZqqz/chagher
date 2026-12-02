@@ -89,7 +89,7 @@ class PeekRegisterCodeView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        """(فقط حالتِ تست) کدِ جاریِ شماره را بدونِ مصرف نشان می‌دهد؛ در تولید ۴۰۴/خطا."""
+        """(فقط حالتِ تست) کدِ جاریِ شماره را بدونِ مصرف نشان می‌دهد؛ وقتی حالتِ تست خاموش باشد ۴۰۳ می‌دهد و اگر برای شماره کدی نباشد ۴۰۴."""
         if not _return_code_enabled():
             return Response(
                 {'error': 'این endpoint فقط در حالت تست فعال است.'},

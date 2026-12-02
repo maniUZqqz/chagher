@@ -37,7 +37,7 @@ class ManualProgramEditorPage extends StatefulWidget {
       ManualProgramEditorPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ ManualProgramEditorPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ ManualProgramEditorPage — صفحهٔ «ساختِ برنامهٔ دستی»: انتخابِ ورزشکار، ویرایشِ جلسه‌ها/تغذیه/مکمل، سهمیه و ثبتِ برنامه.
 class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -58,7 +58,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
   ManualProgramResult? _result;
   _EditorSection _activeSection = _EditorSection.workout;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// شنونده‌ای روی نامِ ورزشکار می‌گذارد (با تغییرِ نام، سهمیه با تأخیرِ ۵۰۰ میلی‌ثانیه دوباره خوانده می‌شود) و فهرستِ ورزشکارانِ مربی را می‌خواند.
   @override
   void initState() {
     super.initState();
@@ -66,7 +66,7 @@ class ManualProgramEditorPageState extends State<ManualProgramEditorPage> {
     _loadAthletes();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ سهمیه، شنونده و کنترلرِ نامِ ورزشکار و کنترلرِ اسکرول را آزاد می‌کند.
   @override
   void dispose() {
     _quotaDebounce?.cancel();

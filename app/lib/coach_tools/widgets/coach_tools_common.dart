@@ -607,7 +607,7 @@ class HoverActionCard extends StatefulWidget {
   State<HoverActionCard> createState() => _HoverActionCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ HoverActionCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ HoverActionCard — کارتِ اقدامِ تعاملی با جلوهٔ هاور (بزرگ‌شدن و تغییرِ سایه).
 class _HoverActionCardState extends State<HoverActionCard> {
   bool _hovered = false;
 

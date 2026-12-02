@@ -4,7 +4,7 @@
 جزئیاتِ هر فایل در [`FILES-fa.md`](FILES-fa.md) است و داخلِ خودِ کدها هم برای هر فایل/کلاس/تابع توضیحِ فارسی نوشته شده.
 هدف: بدونِ Claude Code هم بشود به پروژه خط اضافه کرد.
 
-> فهرستِ تقسیمِ پوشه‌ها: `backend/gym/` سرورِ جنگو، `app/lib/` اپِ فلاتر، `frontend/web/` خروجیِ ساخته‌شدهٔ فلاتر، `deploy/` تنظیماتِ سرور، `dataset/` دادهٔ حرکت‌ها، `docs/` همین مستندات، `tools/` ابزارهای کمکی.
+> فهرستِ تقسیمِ پوشه‌ها: `backend/gym/` سرورِ جنگو، `app/lib/` اپِ فلاتر (و `app/test/` آزمون‌هایش)، `frontend/web/` خروجیِ ساخته‌شدهٔ فلاتر، `deploy/` تنظیماتِ سرور، `dataset/` دادهٔ حرکت‌ها، `docs/` همین مستندات، `tools/` ابزارهای کمکی.
 
 ---
 
@@ -66,12 +66,25 @@
 
 | میزبان | چه چیزی می‌دهد |
 |---|---|
-| `chagher.ir`، `www.chagher.ir` | همه‌چیز از gunicorn: سایتِ معرفی، `/admin/`، `/api/`، `/team/`، `/portfolio/`، پنلِ وبِ `/panel/…` |
+| `chagher.ir`، `www.chagher.ir` | تقریباً همه‌چیز از gunicorn: سایتِ معرفی، `/admin/`، `/api/`، `/team/`، `/portfolio/`، پنلِ وبِ `/panel/…`. استثناها را خودِ nginx می‌دهد: `/static/` و `/media/` (فایلِ مستقیم)، `/chagherpanel/` (کپیِ قدیمیِ وبِ فلاتر از `frontend/web`)، `/healthz` (فقط روی پورتِ ۸۰) و `/chagher/…` (ریدایرکتِ ۳۰۱ به ریشه) |
 | `panel.chagher.ir` | ریشه = اپِ فلاتر (`frontend/web`)؛ مسیرهای `/api/`، `/panel/`، `/exercise/`، `/exercises/`، `/form-check/` به gunicorn |
 | `app.chagher.ir` | لندینگِ ورزشکارِ شخصی (B2C) |
 | `my.chagher.ir` | پنلِ ورزشکارِ شخصی؛ ریشه‌اش مستقیم به `/panel/` می‌رود |
 
 تشخیصِ B2C/B2B را `app/middleware_b2c.py` (`B2CHostMiddleware`) از روی هدرِ Host انجام می‌دهد و `request.is_b2c` / `request.b2b_host` را می‌گذارد. فهرستِ میزبان‌ها در `gym/settings.py` (`B2C_HOSTS`، `B2C_PANEL_HOST`، `B2B_HOST`) است.
+
+### ۳.۱ نکته‌های حساسِ nginx (پیش از ویرایشِ vhost بخوانید)
+
+فایل‌ها: `zz-chagher.conf` (سه گروه میزبان: chagher.ir/www، app/my، panel) و `zz-chagher-ip.conf` (آی‌پیِ سرور)؛ نسخهٔ کپی‌شان در `deploy/` است (آن پوشه را اسکریپتِ autopush می‌نویسد، دستی ویرایش نکنید). تغییرِ vhost با `nginx -t` و سپس reload اعمال می‌شود؛ به کدِ Django ربطی ندارد.
+
+1. **مسیرِ `next-otp` / `mark-sent` عمداً جدا و پیش از ریدایرکت‌هاست.** در `zz-chagher.conf` (هر دو بلوکِ `:80` و `:443` ِ chagher.ir) و در `zz-chagher-ip.conf` یک `location ~ ^/(?:chagher/)?api/(next-otp|mark-sent)/?$` هست که مستقیم به gunicorn پروکسی می‌کند. دلیل: اپِ گوشیِ فرستندهٔ پیامک ریدایرکت (۳۰۱) را دنبال نمی‌کند؛ اگر این مسیر به https یا به ریشه ریدایرکت شود، `mark-sent` (POST) هرگز نمی‌رسد و همان پیامک دوباره و دوباره فرستاده می‌شود. این location را حذف نکنید، آن را زیرِ `location /` نبرید و پیشوندِ اختیاریِ قدیمیِ `/chagher/` را هم نگه دارید (گوشی هنوز می‌تواند `http://<آی‌پی>/chagher/api/next-otp` را بخواند؛ روی آی‌پی فقط همین دو مسیر جواب مستقیم می‌گیرند و بقیهٔ `/chagher/…` به دامنه ریدایرکت می‌شوند).
+2. **`/chagher/` پیشوندِ قدیمی است.** روی chagher.ir و app/my با `rewrite … permanent` به ریشه می‌رود (لینک‌های چاپ‌شدهٔ قدیمی)؛ روی panel.chagher.ir برعکس به gunicorn پروکسی می‌شود. در `settings_server.py` `FORCE_SCRIPT_NAME` عمداً خالی است.
+3. **`/chagherpanel/`** (فقط روی chagher.ir:443) نسخهٔ قدیمیِ وبِ فلاتر را از `/www/wwwroot/Cheghar/frontend/web` سرو می‌کند؛ مسیرِ فعلیِ پنل همان panel.chagher.ir است.
+4. **`/healthz`** (فقط پورتِ ۸۰ ِ chagher.ir) را خودِ nginx جواب می‌دهد (`ok-direct`) و سلامتِ gunicorn را نمی‌سنجد؛ آن کار را نگهبانِ سرور (`chagher-watchdog.sh`) می‌کند.
+5. پورتِ ۸۰ ِ chagher.ir هر درخواست را به https ریدایرکت می‌کند، مگر درخواست از پروکسی (هدرِ `X-Forwarded-Proto: https`) بیاید یا یکی از استثناهای بالا باشد.
+6. `set_real_ip_from 185.239.3.189`: آی‌پیِ سرورِ قبلی؛ وقتی آن سرور درخواست را پروکسی می‌کرد، `X-Real-IP` ش پذیرفته می‌شد (باقیِ دورانِ انتقالِ DNS؛ بی‌ضرر).
+7. `proxy_read_timeout 330s` برای تولیدِ برنامهٔ AI است و باید با `--timeout` ِ gunicorn (۳۳۰) هم‌خوان بماند؛ `client_max_body_size 25m` برای عکسِ اسکن/رسید.
+8. `/static/` و `/media/` با `alias` مستقیم از دیسک سرو می‌شوند؛ `private_media/` (رسیدها) هرگز در nginx نیست و فقط از راهِ Django با احراز هویت داده می‌شود.
 
 ---
 
@@ -183,9 +196,11 @@ SMSConfig, SMSOutbox, PasswordResetOTP                      HomePage, BlogPost, 
 | نگهبانِ سلامت (`chagher-watchdog.sh`) | cron ِ root | هر ۲ دقیقه — اگر `:8001` پاسخ نداد سرویس را ری‌استارت می‌کند |
 | بکاپِ شبانه (`chagher-backup.sh`) | cron ِ root | ۰۳:۳۰ — دیتابیس (backupِ امنِ sqlite) + کد + تنظیمات؛ ۷ نسخهٔ آخر |
 | آینه‌کردنِ سرور به GitHub (`chagher-git-autopush.sh`) | تایمرِ سرور | هر ۶ ساعت |
-| بازگشتِ توکنِ رزروشدهٔ منقضی | `manage.py reclaim_expired_tokens` | روزی یک بار (cron؛ مهلت از `PlatformSettings`) |
+| بازگشتِ توکنِ رزروشدهٔ منقضی | `manage.py reclaim_expired_tokens` | ⚠ **زمان‌بندی نشده**؛ فقط دستی (یا اکشنِ ادمین). مهلت: `PlatformSettings.pending_token_expiry_days` (پیش‌فرض ۳۰ روز) |
 | تولیدِ موازیِ برنامه (خاموش: `PARALLEL_BOTH=False`) | `ThreadPoolExecutor` داخلِ درخواست | هنگامِ تولیدِ «هر دو» (در صورتِ روشن‌شدن) |
 | ارسالِ پیامک | گوشیِ فرستنده، polling روی `/api/next-otp` | پیوسته |
+
+> ⚠ **بازگشتِ توکنِ رزروشده خودکار نیست.** روی سرور هیچ cron (کاربرِ root یا `/etc/cron.d`)، systemd timer یا کدِ دیگری `reclaim_expired_tokens` را صدا نمی‌زند (۱۴۰۵/۰۹/۱۱ وارسی شد). پس توکنِ رزروشدهٔ کدهای فعال‌نشده بعد از مهلت هم برنمی‌گردد، مگر مدیر دستور را اجرا کند یا در ادمینِ «مشتریانِ باشگاه» اکشنِ «بازگرداندن توکن‌های رزروشده به مربی» را بزند. متنِ راهنمای ادمین و `help_text` ِ فیلدِ مهلت («خودکار برمی‌گردند») بدونِ این زمان‌بندی دقیق نیست. برای خودکارشدن یک cron ِ روزانه بسازید (نمونه در docstringِ `app/management/commands/reclaim_expired_tokens.py`)؛ ساختنِ cron یک تصمیمِ عملیاتی است و در این مستندسازی انجام نشده.
 
 ---
 
@@ -200,7 +215,8 @@ main.dart ▸ SessionBootstrap ▸ (نشست؟) ┬─ Dashboard (مربی)     
 - **تماس با سرور**: `rigester-login/token_manegment.dart` (`ApiService` — GET/POST/PUT/PATCH/DELETE، آپلود، لاگ، استخراجِ خطا) + `core/network/server_endpoints.dart` (**همهٔ مسیرها فقط اینجا**) + `core/network/api_config.dart` (آدرسِ پایه) + `core/network/athlete_api.dart` (پنلِ ورزشکار).
 - **صفحه‌های مربی**: `dashboard/dashboard.dart` قابِ اصلی؛ `sidbar/sidbar.dart` ناوبری و پروفایلِ باشگاه؛ `pages/*` (برنامهٔ جدید با AI، دستگاه‌ها، خرید توکن، تاریخچه، دستورالعمل، راهنما، کدِ یک‌بارمصرف)؛ `coach_tools/*` (برنامه‌سازِ دستی، کتابخانهٔ حرکت‌ها، تمپلیت‌ها، ورزشکارها، صفِ تمدید).
 - **واکنش‌گرا**: `responsive.dart` + کلاس‌های `_…Sizes` در هر صفحه.
-- **تم/رنگ**: `colors.dart` و `theme/app_theme.dart`.
+- **رنگ و تم**: رنگ‌ها فقط در `colors.dart` (توکن‌های رنگ) تعریف می‌شوند و صفحه‌ها مستقیم از آن می‌خوانند. ⚠ `theme/app_theme.dart` (`buildAppTheme()`) نوشته شده ولی **به `MaterialApp` وصل نیست**: در `main.dart` فقط `debugShowCheckedModeBanner`، `scrollBehavior` و `home` به `MaterialApp` داده شده و `buildAppTheme()` هیچ‌جا صدا زده نمی‌شود؛ پس ویرایشِ `app_theme.dart` فعلاً هیچ اثری ندارد. تمِ سراسری، `locale` و جهتِ راست‌به‌چپ هم روی `MaterialApp` تنظیم نشده: هر صفحه خودش با `Directionality(textDirection: TextDirection.rtl)` راست‌به‌چپ می‌شود و ابزارهای مربی یک `ThemeData` ِ محلی دارند (`_coachToolsTheme` در `coach_tools/widgets/coach_tools_common.dart`). برای وصل‌کردنِ تمِ سراسری `theme: buildAppTheme()` را به `MaterialApp` ِ `MyApp` اضافه کنید (تغییرِ کد است؛ ظاهرِ همهٔ صفحه‌ها را آزمایش کنید).
+- **آزمون‌ها**: `app/test/` (جزئیات در بخشِ ۱۳).
 - **پلتفرم**: `core/platform/` برای ذخیره/باز کردنِ PDF و بازکردنِ آدرس (با conditional import: وب یا موبایل/دسکتاپ).
 - وابستگی‌ها (`pubspec.yaml`): `http`، `image_picker`، `shared_preferences`، `path_provider`، `open_filex`/`open_file`.
 - ساختِ وب: `flutter build web` ⇒ محتوای `build/web` را در `frontend/web/` بگذارید (panel.chagher.ir از همان‌جا سرو می‌شود).
@@ -234,8 +250,26 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 ## ۱۱) متغیرهای محیطی (فقط نام‌ها)
 
-`DJANGO_SETTINGS_MODULE`، `DJANGO_DEBUG`، `DJANGO_SECRET_KEY`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS`، `DJANGO_SCRIPT_NAME`، `DJANGO_PRIVATE_MEDIA_ROOT`، `DJANGO_ALLOW_MOCK_GATEWAY`، `GYM_PDF_FONT_PATH`، `B2C_HOSTS`، `B2C_PANEL_HOST`، `B2B_HOST`، `PUBLIC_BASE_URL`، `SMS_RETURN_CODE_IN_RESPONSE`، `SMS_CODE_TTL`، `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT`، `SMS_EMERGENCY_CODE`، `DISABLE_API_THROTTLING` (فقط آزمون).
-تنظیماتِ هر کدام در `gym/settings.py` و `gym/settings_server.py` توضیح داده شده؛ مقدارِ واقعی را در مخزن ننویسید.
+**آن‌هایی که کد واقعاً می‌خواند** (با grep روی همهٔ کدِ پایتون وارسی شده، ۱۴۰۵/۰۹/۱۱):
+
+| متغیر | کجا خوانده می‌شود / اثر |
+|---|---|
+| `DJANGO_SETTINGS_MODULE` | `manage.py`، `wsgi.py`، `asgi.py` (پیش‌فرض `gym.settings`)؛ روی سرور `gym.settings_server` |
+| `DJANGO_SECRET_KEY` | `settings.py` — اگر نباشد، کلیدِ ناامنِ پیش‌فرضِ داخلِ کد استفاده می‌شود |
+| `DJANGO_PRIVATE_MEDIA_ROOT` | `settings.py` — پوشهٔ فایل‌های خصوصی (رسید) |
+| `DJANGO_ALLOW_MOCK_GATEWAY` | `settings.py` — اجازهٔ درگاهِ تستی (پیش‌فرض خاموش) |
+| `DJANGO_SCRIPT_NAME` | `settings_server.py` — پیشوندِ مسیر؛ باید خالی بماند |
+| `GYM_PDF_FONT_PATH` | `pdf_generator/pdf_gen.py` — فونتِ فارسیِ PDF |
+| `B2C_HOSTS`، `B2C_PANEL_HOST`، `B2B_HOST` | `settings.py` — میزبان‌های دنیای ورزشکار/باشگاه |
+| `PUBLIC_BASE_URL` | `settings.py` — آدرسِ عمومی برای لینک‌های داخلِ PDF (پیش‌فرض آدرسِ chagher.ir) |
+| `SMS_CODE_TTL` | `settings.py` — عمرِ کدِ پیامکی (ثانیه) |
+| `SMS_RETURN_CODE_IN_RESPONSE` | `settings.py` و `settings_server.py` (روی سرور مقدارِ `settings_server` مقدم است) — برگرداندنِ کد در پاسخِ API؛ فقط برای آزمایش |
+| `SMS_EMERGENCY_CODE` | `settings.py` — کدِ اضطراریِ ثبت‌نام؛ بدونِ مقدار در env از پیش‌فرضِ داخلِ کد استفاده می‌شود، پس مقدارِ واقعی را فقط در env بگذارید |
+| `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT` | فقط در `settings.py` خوانده می‌شوند و **هیچ کدی از آن‌ها استفاده نمی‌کند** (ارسالِ پیامک از راهِ صفِ `SMSOutbox` و گوشیِ فرستنده است) |
+
+**نام‌هایی که در `/etc/cheghar/cheghar.env` و `backend/gym/README.md` ِ قدیمی دیده می‌شوند ولی هیچ کدی نمی‌خواند — اثری ندارند:** `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS` (و فقط در README ِ قدیمی: `DJANGO_ALLOWED_HOSTS`، `DJANGO_SECURE_SSL_REDIRECT`، `DJANGO_BEHIND_TLS_PROXY`، `DJANGO_HSTS_*`). در عمل در `gym/settings.py`: `DEBUG = False` ثابت است، `CORS_ALLOW_ALL_ORIGINS = True` ثابت است، و `CSRF_TRUSTED_ORIGINS` و `ALLOWED_HOSTS` فهرستِ ثابتِ داخلِ کدند. برای تغییرشان باید همان فایل را ویرایش و سرویس را ری‌استارت کرد.
+`DISABLE_API_THROTTLING` متغیرِ محیطی نیست؛ یک setting ِ جنگوست که فقط آزمون‌ها با `override_settings` می‌گذارند.
+مقدارِ واقعیِ هیچ‌کدام را در مخزن ننویسید.
 
 ---
 
@@ -269,7 +303,11 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | تنظیماتِ تولید | `gym/settings_server.py` + `/etc/cheghar/cheghar.env` |
 | یک صفحهٔ تازه در اپِ مربی | `app/lib/pages/` (صفحه) ⇒ `sidbar/sidbar.dart` (`DashboardPage` + آیتمِ منو) ⇒ `dashboard/dashboard.dart` (`_pageFor`) |
 | یک تماسِ API تازه در فلاتر | مسیر در `core/network/server_endpoints.dart` ⇒ تماس با `ApiService` (`rigester-login/token_manegment.dart`) یا `AthleteApi` / `CoachToolsApi` |
-| رنگ و ظاهرِ کلی اپ | `app/lib/colors.dart`، `theme/app_theme.dart` |
+| رنگ‌های اپ | `app/lib/colors.dart` (صفحه‌ها رنگ را مستقیم از همین‌جا می‌خوانند) |
+| تمِ سراسریِ اپ (ThemeData) | ⚠ `theme/app_theme.dart` نوشته شده ولی به `MaterialApp` وصل نیست؛ برای اثر باید `theme: buildAppTheme()` در `app/lib/main.dart` اضافه شود (بخشِ ۹) |
+| زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
+| مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
+| آزمونِ اپِ فلاتر | `app/test/*.dart` (بخشِ ۱۳) |
 | آدرسِ سرورِ اپ | `core/network/api_config.dart` |
 | ابزارهای مربی (برنامه‌سازِ دستی…) | `app/lib/coach_tools/` (پوشهٔ `pages`، `widgets`، `models`، `data`) |
 | فرمِ ساختِ برنامهٔ AI | `app/lib/pages/new_program.dart` |
@@ -282,13 +320,17 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 - بک‌اند: `python manage.py test app accounting portfolio` (آزمون‌ها آفلاین‌اند: AI، PDF و درگاه mock می‌شوند؛ rate-limit خاموش است). پوشهٔ `app/tests/` هر موضوع یک فایل `test_*.py` دارد؛ `accounting/tests.py` و `portfolio/tests.py` برای آن اپ‌ها.
 - ⚠ چند آزمونِ قدیمی از پیش شکست‌خورده بودند (محیطِ سرور)؛ پیش از تغییر، وضعیتِ پایه را ثبت کنید.
-- فلاتر: `flutter analyze` و `flutter test`.
+- `DISABLE_API_THROTTLING` فقط در آزمون‌ها (`app/tests/utils.py`، `BaseAPITestCase`) روشن می‌شود.
+- فلاتر: `flutter analyze` و `flutter test` (از پوشهٔ `app/`). آزمون‌ها در `app/test/`: `api_config_test.dart` (آدرسِ API و آدرسِ رسانه)، `coach_tools_models_test.dart` (مدل‌های ابزارِ مربی، پیش‌نویسِ برنامهٔ دستی و تمپلیت)، `coach_tools_responsive_test.dart` (واکنش‌گراییِ ابزارهای مربی)، `widget_test.dart` (پیش‌نویسِ تازهٔ برنامهٔ دستی). ⚠ روی سرور Dart/Flutter نصب نیست؛ این آزمون‌ها را روی رایانهٔ توسعه اجرا کنید.
 
 ---
 
 ## ۱۴) قاعده‌های مستندنویسی (برای هر تغییر)
 
 - هر فایلِ جدید: سرِ فایل توضیحِ فارسیِ کوتاه (کار، کلاس‌ها/تابع‌های اصلی، چه کسی صدایش می‌زند)؛ هر کلاس/تابع/متد: docstring (پایتون) یا `///` (Dart).
-- بعد از تغییر: `python tools/gen_files_doc.py` فهرستِ `docs/FILES-fa.md` را از روی توضیحِ سرِ فایل‌ها بازمی‌سازد.
+- **خطِ اولِ توضیحِ سرِ فایل = یک جملهٔ کاملِ «این فایل چه می‌کند»** (به نقطه ختم شود)؛ فقط همان خط به `docs/FILES-fa.md` می‌رود. بقیهٔ توضیح (دلیل، قاعده‌ها، نقلِ خواستِ مالک) از خطِ دوم به بعد.
+- بعد از تغییر: `python tools/gen_files_doc.py > docs/FILES-fa.md` فهرست را از روی توضیحِ سرِ فایل‌ها بازمی‌سازد؛ `python tools/gen_files_doc.py --check` ردیف‌های ناقص (خطِ اولِ ناتمام یا بلندتر از ۳۶۰ نویسه) را فهرست می‌کند و اگر موردی باشد با کدِ ۱ تمام می‌شود.
+- توضیح باید **راست** باشد: «خودکار»، «روزانه»، «اعمال می‌شود» را فقط وقتی بنویسید که واقعاً زمان‌بندی/اتصال وجود دارد (نمونه‌هایی که اشتباه نوشته شده بودند: بازگشتِ توکن که cron ندارد و `app_theme.dart` که به `MaterialApp` وصل نیست). اگر چیزی در کد ناتمام یا کهنه است همان‌جا با «⚠» بنویسید.
+- docstringِ ویوهای API در `/api/docs/` و `/api/schema/` **عمومی** نمایش داده می‌شود (drf-spectacular)؛ در آن‌ها از نقلِ گزارشِ مالک، شمارهٔ باگ و نامِ داخلیِ کلاس‌ها استفاده نکنید و کدِ پاسخ‌ها را دقیق بنویسید.
 - اگر فقط توضیح عوض کردید: `python tools/check_comments_only.py --git HEAD` ثابت می‌کند رفتارِ کد تغییر نکرده است.
 - پیشرفتِ مستندسازی: [`DOCS-PROGRESS.md`](DOCS-PROGRESS.md).

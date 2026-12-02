@@ -23,14 +23,14 @@ class TemplateDrawer extends StatefulWidget {
   State<TemplateDrawer> createState() => _TemplateDrawerState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ TemplateDrawer: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ TemplateDrawer — کشوی کنارِ برنامه‌ساز برای انتخاب و اعمالِ تمپلیت‌ها.
 class _TemplateDrawerState extends State<TemplateDrawer> {
   final CoachToolsApi _api = CoachToolsApi();
   bool _loading = true;
   TemplateCatalogResult? _result;
   String? _error;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// فهرستِ تمپلیت‌ها را برای کشو از سرور می‌خواند (`_load`).
   @override
   void initState() {
     super.initState();

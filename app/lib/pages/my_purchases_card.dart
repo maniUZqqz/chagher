@@ -81,7 +81,7 @@ class MyPurchasesCard extends StatefulWidget {
   State<MyPurchasesCard> createState() => MyPurchasesCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ MyPurchasesCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ MyPurchasesCard — فهرست سفارش‌های کاربر با امکان بارگذاری رسید برای سفارش‌های نیمه‌کاره.
 class MyPurchasesCardState extends State<MyPurchasesCard> {
   final ApiService _apiService = ApiService();
 
@@ -89,7 +89,7 @@ class MyPurchasesCardState extends State<MyPurchasesCard> {
   bool _isLoading = true;
   String? _error;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// فهرستِ خریدهای کاربر را از سرور می‌خواند (`reload`).
   @override
   void initState() {
     super.initState();

@@ -60,7 +60,7 @@ class NewProgram extends StatefulWidget {
   State<NewProgram> createState() => _NewProgramState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ NewProgram: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ NewProgram — صفحهٔ «ساختِ برنامهٔ جدید با هوش مصنوعی» به‌صورتِ پرسشنامهٔ سه‌مرحله‌ای؛ نتیجه کارت‌های PDF (ورزشی/غذایی) با ویرایش بر پایهٔ بازخورد است.
 class _NewProgramState extends State<NewProgram>
     with TickerProviderStateMixin {
   final TextEditingController _nameController = TextEditingController();
@@ -121,7 +121,7 @@ class _NewProgramState extends State<NewProgram>
   final AuthTokenService _authTokenService = AuthTokenService();
   final ApiService _apiService = ApiService();
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرهای فرمِ پرسشنامه (نام، وزن، قد، آسیب، سن، مشکلاتِ بدنی، حساسیتِ غذایی، توضیحات) و `_loadingController` را آزاد می‌کند.
   @override
   void dispose() {
     _nameController.dispose();
@@ -1918,7 +1918,7 @@ class _ResultCard extends StatefulWidget {
   State<_ResultCard> createState() => _ResultCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _ResultCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _ResultCard — کارتِ یک برنامهٔ ساخته‌شده: دانلودِ PDF و باز کردنِ پنلِ ویرایش با بازخورد.
 class _ResultCardState extends State<_ResultCard>
     with SingleTickerProviderStateMixin {
   bool _isDownloading = false;
@@ -1946,7 +1946,7 @@ class _ResultCardState extends State<_ResultCard>
     CurvedAnimation(parent: _arrivalController, curve: Curves.elasticOut),
   );
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرهای متنِ بازخوردِ ویرایش، فوکوس‌نود و `_arrivalController` را آزاد می‌کند.
   @override
   void dispose() {
     _editFeedbackController.dispose();

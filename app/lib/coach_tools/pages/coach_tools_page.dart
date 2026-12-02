@@ -22,7 +22,7 @@ class CoachToolsPage extends StatefulWidget {
   State<CoachToolsPage> createState() => _CoachToolsPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ CoachToolsPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ CoachToolsPage — صفحهٔ میزبانِ ابزارهای مربی: بخش‌ها را با Offstage زنده نگه می‌دارد و بینشان جابه‌جا می‌شود.
 class _CoachToolsPageState extends State<CoachToolsPage> {
   final GlobalKey<ManualProgramEditorPageState> _editorKey =
       GlobalKey<ManualProgramEditorPageState>();

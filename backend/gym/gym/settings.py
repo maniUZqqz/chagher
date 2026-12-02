@@ -1,5 +1,5 @@
 """تنظیماتِ اصلیِ جنگو برای چغر: مسیرها (media/static)، INSTALLED_APPS، middleware، دیتابیسِ SQLite، DRF و Swagger، CORS/CSRF، لاگ، پیامک، کش و آدرسِ عمومی.
-روی سرور این فایل را gym/settings_server.py سوار می‌شود (DJANGO_SETTINGS_MODULE=gym.settings_server)؛ مقدارهای حساس از متغیرِ محیطی خوانده می‌شوند (/etc/cheghar/cheghar.env).
+روی سرور فایلِ gym/settings_server.py (با DJANGO_SETTINGS_MODULE=gym.settings_server) روی این فایل سوار می‌شود؛ فقط بعضی مقدارها از متغیرِ محیطی (/etc/cheghar/cheghar.env) خوانده می‌شوند — فهرستِ دقیقِ آن‌ها در docs/ARCHITECTURE-fa.md بخشِ ۱۱ است.
 """
 
 from pathlib import Path
@@ -43,6 +43,7 @@ SECRET_KEY = os.environ.get(
     'django-insecure-f8sgu=byn40z)4s%t$_dw4sej@v8@h)ht5&dgh3d61^o5pbaa)'
 )
 
+# ⚠ ثابتِ False است؛ متغیرِ DJANGO_DEBUG (حتی اگر در cheghar.env باشد) خوانده نمی‌شود و اثری ندارد.
 DEBUG = False
 
 
@@ -57,6 +58,7 @@ B2C_HOSTS = [h.strip() for h in os.environ.get(
 B2C_PANEL_HOST = os.environ.get('B2C_PANEL_HOST', 'my.chagher.ir')
 B2B_HOST = os.environ.get('B2B_HOST', 'chagher.ir')
 
+# 185.239.3.189 آی‌پیِ سرورِ قبلی است (تا ۱۴۰۵/۰۷/۲۸)؛ دیگر به این سرور نمی‌رسد ولی بی‌ضرر است و عمداً پاک نشده.
 ALLOWED_HOSTS = ['chagher.ir', 'www.chagher.ir', 'panel.chagher.ir',
                  'app.chagher.ir', 'my.chagher.ir',
                  '185.239.3.189', '127.0.0.1', 'testserver']
@@ -193,6 +195,9 @@ SPECTACULAR_SETTINGS = {
 
 
 # ==================== CORS / CSRF ====================
+# ⚠ این‌جا هیچ متغیرِ محیطی خوانده نمی‌شود: DJANGO_CORS_ALLOWED_ORIGINS و DJANGO_CSRF_TRUSTED_ORIGINS (که در
+#   cheghar.env و README.md قدیمی دیده می‌شوند) اثری ندارند. CORS همیشه برای همهٔ originها بازاست و فهرستِ CSRF
+#   ثابت است؛ برای تغییرشان باید همین فایل ویرایش شود. (آی‌پیِ 185.239.3.189 در فهرست = سرورِ قبلی، بی‌اثر.)
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_NULL_ORIGIN = True
 
@@ -288,6 +293,8 @@ LOGGING = {
 
 
 # ==================== SMS ====================
+# ⚠ SMS_HOOK_URL / SMS_HOOK_TIMEOUT / SMS_HOOK_HEADERS فقط تعریف شده‌اند و هیچ کدی از آن‌ها استفاده نمی‌کند (۱۴۰۵/۰۹/۱۱ با grep
+#   بررسی شد)؛ ارسالِ کد از راهِ صفِ SMSOutbox و گوشیِ فرستنده است (app/sms_hook.py، app/sms_gateway.py).
 SMS_HOOK_URL = os.environ.get(
     'SMS_HOOK_URL',
     'http://127.0.0.1:8000/chagher/api/sms/webhook/'

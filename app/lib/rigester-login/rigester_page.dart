@@ -106,7 +106,7 @@ class AuthPage extends StatefulWidget {
   State<AuthPage> createState() => _AuthPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ AuthPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ AuthPage — صفحهٔ ورود/ثبت‌نام/بازیابیِ رمز با کدِ پیامکی برای مربی و ورزشکارِ شخصی.
 class _AuthPageState extends State<AuthPage> {
   final TextEditingController _firstController = TextEditingController();
   final TextEditingController _secondController = TextEditingController();
@@ -180,7 +180,7 @@ class _AuthPageState extends State<AuthPage> {
     }
   }
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// سرویس‌های API و توکن را می‌سازد و بازشدنِ صفحه (همراهِ حالتِ ورود/ثبت‌نام) را لاگ می‌کند.
   @override
   void initState() {
     super.initState();
@@ -193,7 +193,7 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرهای فیلدها و ValueNotifierهای وضعیتِ فرم را آزاد می‌کند.
   @override
   void dispose() {
     _firstController.dispose();

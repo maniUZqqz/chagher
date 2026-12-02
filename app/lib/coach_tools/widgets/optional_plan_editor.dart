@@ -24,7 +24,7 @@ class OptionalPlanEditor extends StatefulWidget {
   State<OptionalPlanEditor> createState() => _OptionalPlanEditorState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ OptionalPlanEditor: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ OptionalPlanEditor — ویرایشگرِ فهرستِ آیتم‌های اختیاری (مکمل یا دارو): افزودن، ویرایش، جابه‌جایی، حذف.
 class _OptionalPlanEditorState extends State<OptionalPlanEditor> {
   /// آیتمِ خالی به انتها اضافه می‌کند.
   void _addItem() {

@@ -406,13 +406,13 @@ class PdfDownloadButton extends StatefulWidget {
 /// حالتِ دانلود: آماده، در حال دانلود، انجام‌شده.
 enum _DownloadState { idle, loading, success, error }
 
-/// حالتِ (State) و منطقِ ویجتِ PdfDownloadButton: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ PdfDownloadButton — دکمهٔ دانلودِ PDF (ورزشی/غذایی/هر دو) با حالتِ انتظار/موفقیت.
 class _PdfDownloadButtonState extends State<PdfDownloadButton> {
   _DownloadState _state = _DownloadState.idle;
   List<ProgramPdfType> _typesToDownload = [];
   double _downloadProgress = 0;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// فهرستِ انواعِ PDF که باید دانلود شود را آماده می‌کند (`_initTypes`).
   @override
   void initState() {
     super.initState();
@@ -492,6 +492,7 @@ class _PdfDownloadButtonState extends State<PdfDownloadButton> {
     final Color bg =
     isSuccess ? okFgColor : isError ? dangerFgColor : primeColor;
 
+    /// متنِ دکمه بر پایهٔ حالت: موفق «دانلود شد»، خطا «دوباره تلاش»، وگرنه «دانلود همه» یا «دانلود» + نامِ نوعِ فایل.
     String getButtonText() {
       if (isSuccess) return 'دانلود شد';
       if (isError) return 'دوباره تلاش';
@@ -615,7 +616,7 @@ class VarzeshkarSide extends StatefulWidget {
   State<VarzeshkarSide> createState() => _VarzeshkarSideState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ VarzeshkarSide: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ VarzeshkarSide — پنلِ مشتریِ باشگاه (ورزشکار): ورود با کدِ دسترسی، ساختِ برنامه، دانلودِ PDF، موجودیِ توکن و درخواستِ توکن از مربی.
 class _VarzeshkarSideState extends State<VarzeshkarSide> {
   bool _isLoggedIn = false;
   Map<String, dynamic>? _userProfile;
@@ -670,14 +671,14 @@ class _VarzeshkarSideState extends State<VarzeshkarSide> {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// اگر کاربر قبلاً وارد شده بود، نشستِ ذخیره‌شده را می‌سنجد تا دوباره ورود نخواهد (`_checkExistingLogin`).
   @override
   void initState() {
     super.initState();
     _checkExistingLogin();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرهای ورود با کدِ دسترسی، فرمِ پرسشنامه و پیامِ درخواستِ توکن را آزاد می‌کند.
   @override
   void dispose() {
     _accessCodeController.dispose();

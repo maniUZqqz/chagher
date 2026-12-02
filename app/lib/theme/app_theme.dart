@@ -1,4 +1,6 @@
-// ساختِ ThemeData هماهنگ با توکن‌های colors.dart (دکمه، فیلد، دیالوگ، اسنک‌بار…). در MyApp (main.dart) به‌کار می‌رود.
+// ساختِ ThemeData هماهنگ با توکن‌های colors.dart (دکمه، فیلد، دیالوگ، اسنک‌بار…).
+// ⚠ فعلاً هیچ‌جا صدا زده نمی‌شود: MaterialApp در main.dart پارامترِ theme ندارد، پس ویرایشِ این فایل بر ظاهرِ اپ اثری نمی‌گذارد.
+//   برای اعمال باید theme: buildAppTheme() به MaterialAppِ MyApp اضافه شود (تغییرِ کد، نه توضیح).
 
 import 'package:flutter/material.dart';
 
@@ -6,8 +8,8 @@ import '../colors.dart';
 
 /// ساخت `ThemeData` هماهنگ با توکن‌های `colors.dart`.
 ///
-/// ویجت‌های خود فلاتر (دیالوگ، اسنک‌بار، منو، تولتیپ، اسکرول‌بار) رنگشان را
-/// از اینجا می‌گیرند.
+/// ⚠ فعلاً به MaterialApp وصل نیست (هیچ‌جا صدا زده نمی‌شود)؛ اگر وصل شود، ویجت‌های خود فلاتر (دیالوگ،
+/// اسنک‌بار، منو، تولتیپ، اسکرول‌بار) رنگشان را از اینجا می‌گیرند.
 ThemeData buildAppTheme() {
   final ColorScheme scheme = ColorScheme.fromSeed(
     seedColor: primeColor,

@@ -1,3 +1,7 @@
+// آزمونِ مدل‌های ابزارهای مربی: بدنهٔ ارسالیِ برنامهٔ دستی به سرور، اعمالِ تمپلیت روی پیش‌نویس و خواندنِ JSONِ سرور.
+// (ManualProgramDraft: اعتبار، تغذیهٔ روزبه‌روز، مکمل/دارو، سوپرست؛ CoachTemplate: افزودن و جایگزینی؛ اعتبارِ برنامه از سرور.)
+// اجرا (از پوشهٔ app): flutter test test/coach_tools_models_test.dart
+
 import 'package:chegher_1/coach_tools/models/athlete_model.dart';
 import 'package:chegher_1/coach_tools/models/coach_template.dart';
 import 'package:chegher_1/coach_tools/models/manual_program_models.dart';

@@ -82,7 +82,7 @@ class _CardPaymentDialog extends StatefulWidget {
   State<_CardPaymentDialog> createState() => _CardPaymentDialogState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _CardPaymentDialog: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _CardPaymentDialog — دیالوگِ پرداختِ کارت‌به‌کارت: نمایشِ کارت و مبلغ، انتخابِ تصویرِ رسید و ارسال.
 class _CardPaymentDialogState extends State<_CardPaymentDialog> {
   final TextEditingController _referenceController = TextEditingController();
   final ApiService _apiService = ApiService();
@@ -92,7 +92,7 @@ class _CardPaymentDialogState extends State<_CardPaymentDialog> {
   bool _isUploading = false;
   String? _errorMessage;
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ فیلدِ مرجع (شمارهٔ پیگیریِ پرداخت) را آزاد می‌کند.
   @override
   void dispose() {
     _referenceController.dispose();

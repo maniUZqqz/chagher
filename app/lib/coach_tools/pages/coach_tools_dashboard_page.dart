@@ -170,7 +170,7 @@ class _DashboardHero extends StatefulWidget {
   State<_DashboardHero> createState() => _DashboardHeroState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _DashboardHero: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _DashboardHero — کارتِ بزرگِ «ساختِ برنامه» با جلوهٔ هاور.
 class _DashboardHeroState extends State<_DashboardHero> {
   bool _hovered = false;
 

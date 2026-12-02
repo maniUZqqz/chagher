@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های صف پیامک، API گیت‌وی (next-otp / mark-sent) و کد اضطراری ثبت‌نام"""
+"""تست‌های صف پیامک، API گیت‌وی (next-otp / mark-sent) و کد اضطراری ثبت‌نام."""
 from datetime import timedelta
 
 from django.core.cache import cache

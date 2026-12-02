@@ -61,14 +61,31 @@ class FilesDocTests(unittest.TestCase):
     """ساختِ فهرستِ فایل‌ها از توضیحِ سرِ فایل."""
 
     def test_summaries(self):
-        """خلاصهٔ پایتون از docstring و خلاصهٔ Dart از کامنتِ ابتدای فایل خوانده می‌شود."""
+        """خلاصهٔ پایتون و Dart فقط «خطِ اولِ» توضیحِ سرِ فایل است (نه برشِ وسطِ جمله)."""
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, 'a.py')
-            open(p, 'w', encoding='utf-8').write('"""کارِ فایل.\n\nجزئیات."""\nx = 1\n')
-            self.assertIn('کارِ فایل', G.py_summary(p))
+            with open(p, 'w', encoding='utf-8') as fh:
+                fh.write('"""کارِ فایل.\nخطِ دوم که نباید بیاید.\n\nجزئیات."""\nx = 1\n')
+            self.assertEqual(G.py_summary(p), 'کارِ فایل.')
             q = os.path.join(d, 'a.dart')
-            open(q, 'w', encoding='utf-8').write('// صفحهٔ تست\n// ادامه\nimport "x";\n')
-            self.assertEqual(G.dart_summary(q), 'صفحهٔ تست ادامه')
+            with open(q, 'w', encoding='utf-8') as fh:
+                fh.write('// ----------\n// صفحهٔ تست.\n// ادامه\nimport "x";\n')
+            self.assertEqual(G.dart_summary(q), 'صفحهٔ تست.')
+
+    def test_check_flags_incomplete_rows(self):
+        """ردیفِ بی‌نقطه، خالی و بلندتر از MAX_ROW در G.PROBLEMS گزارش می‌شود؛ ردیفِ کامل نه."""
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in [('ok.py', '"""جملهٔ کامل."""\n'),
+                               ('cut.py', '"""جمله‌ای که ناتمام است،\nادامه."""\n'),
+                               ('empty.py', 'x = 1\n'),
+                               ('long.py', '"""' + 'الف ' * 200 + '."""\n')]:
+                with open(os.path.join(d, name), 'w', encoding='utf-8') as fh:
+                    fh.write(body)
+            del G.PROBLEMS[:]
+            G.section('t', 'p', d, ['ok.py', 'cut.py', 'empty.py', 'long.py'], G.py_summary)
+            bad = sorted(path for path, _ in G.PROBLEMS)
+            del G.PROBLEMS[:]
+            self.assertEqual(bad, ['p/cut.py', 'p/empty.py', 'p/long.py'])
 
 
 if __name__ == '__main__':

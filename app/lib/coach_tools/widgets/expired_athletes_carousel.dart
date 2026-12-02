@@ -20,7 +20,7 @@ class ExpiredAthletesCarousel extends StatefulWidget {
       _ExpiredAthletesCarouselState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ ExpiredAthletesCarousel: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ ExpiredAthletesCarousel — چرخ‌وفلکِ ورزشکارانِ دارای برنامهٔ منقضی (صفِ تمدید) با اسکرولِ خودکار و دکمهٔ «ساختِ برنامهٔ جدید / رد کردن».
 class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   static const _autoScrollThreshold = 3;
 
@@ -33,14 +33,14 @@ class _ExpiredAthletesCarouselState extends State<ExpiredAthletesCarousel> {
   bool _isPointerOverCard = false;
   int _currentPage = 0;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// صفِ تمدید (ورزشکارانِ دارای برنامهٔ منقضی) را از سرور می‌خواند (`_load`).
   @override
   void initState() {
     super.initState();
     _load();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ اسکرولِ خودکار و PageController را آزاد می‌کند.
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
@@ -306,7 +306,7 @@ class _ExpiredAthleteCard extends StatefulWidget {
   State<_ExpiredAthleteCard> createState() => _ExpiredAthleteCardState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _ExpiredAthleteCard: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _ExpiredAthleteCard — کارتِ یک ورزشکارِ منقضی.
 class _ExpiredAthleteCardState extends State<_ExpiredAthleteCard> {
   bool _hovered = false;
 

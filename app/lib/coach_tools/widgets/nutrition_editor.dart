@@ -39,7 +39,7 @@ class NutritionEditor extends StatefulWidget {
   State<NutritionEditor> createState() => _NutritionEditorState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ NutritionEditor: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ NutritionEditor — ویرایشگرِ برنامهٔ غذایی: حالتِ دستی (روز/وعده) یا «با هوش مصنوعی» (پرامپت و گزینهٔ محاسبهٔ تغذیه).
 class _NutritionEditorState extends State<NutritionEditor> {
   int _selectedDayIndex = 0;
 

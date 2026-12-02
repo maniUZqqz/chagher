@@ -1,6 +1,5 @@
 """
-سیستم ارسال SMS با Factory Pattern
-پشتیبانی از سرویس‌های مختلف ایرانی
+سیستمِ ارسالِ SMS با الگوی Factory: SMSService سرویسِ پیامکیِ فعال (SMSConfig) را می‌سازد؛ فراز اس‌ام‌اس، کاوه‌نگار، قاصدک و ملی‌پیامک.
 """
 import requests
 import logging

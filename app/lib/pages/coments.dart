@@ -49,7 +49,7 @@ class CoachInstructionsPage extends StatefulWidget {
   State<CoachInstructionsPage> createState() => _CoachInstructionsPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ CoachInstructionsPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ CoachInstructionsPage — صفحهٔ «دستورالعملِ ثابتِ مربی»: متنی که در تولیدِ هر برنامه با اولویتِ بالا به هوش مصنوعی داده می‌شود.
 class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   final ApiService _apiService = ApiService();
 
@@ -69,14 +69,14 @@ class _CoachInstructionsPageState extends State<CoachInstructionsPage> {
   bool get _hasUnsavedChanges =>
       _instructionsController.text.trim() != _lastSavedText.trim();
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// دستورالعملِ ذخیره‌شدهٔ مربی را از سرور می‌خواند (`_loadInstructions`).
   @override
   void initState() {
     super.initState();
     _loadInstructions();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ متنِ دستورالعمل را آزاد می‌کند.
   @override
   void dispose() {
     _instructionsController.dispose();

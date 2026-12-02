@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های دستگاه‌ها، غذاها و تولید/ویرایش برنامه با AI موک‌شده"""
+"""تست‌های دستگاه‌ها، غذاها و تولید/ویرایش برنامه با AI موک‌شده."""
 from unittest.mock import patch, MagicMock
 
 from rest_framework import status

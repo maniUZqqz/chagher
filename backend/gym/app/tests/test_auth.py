@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های API احراز هویت و پروفایل کاربر"""
+"""تست‌های API احراز هویت و پروفایل کاربر."""
 from datetime import timedelta
 
 from django.core.cache import cache

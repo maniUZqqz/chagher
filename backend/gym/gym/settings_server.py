@@ -3,6 +3,9 @@
 """
 
 import os
+# ⚠ رشتهٔ سه‌نقل‌قولِ پایین بقایای docstringِ قدیمیِ این فایل است؛ چون بعد از `import os` آمده docstring حساب
+#   نمی‌شود و فقط یک عبارتِ بی‌اثر است. آدرسِ 185.239.3.189 در آن سرورِ قبلی بود؛ چغر از ۱۴۰۵/۰۷/۲۸ روی
+#   87.107.160.17 است. (پاک‌کردنِ رشته تغییرِ کد حساب می‌شود، پس فعلاً می‌ماند.)
 """
 تنظیماتِ مخصوصِ همین سرور (185.239.3.189) — روی gym/settings.py سوار می‌شود.
 
@@ -23,10 +26,11 @@ FORCE_SCRIPT_NAME = os.environ.get('DJANGO_SCRIPT_NAME', '').strip() or None
 STATIC_URL = '/static/'
 MEDIA_URL = '/media/'
 
-# ---- فعلاً HTTP ----
-# هنوز دامنه و گواهی نداریم. با این‌ها روشن، هر درخواست به https:// می‌رفت که
-# روی این سرور نیست، و کوکیِ ورودِ ادمین روی http ذخیره نمی‌شد.
-# وقتی HTTPS راه افتاد این بلوک را پاک کن تا سخت‌سازیِ settings.py برگردد.
+# ---- HTTP/HTTPS پشتِ nginx ----
+# (توضیحِ قدیمیِ «هنوز دامنه و گواهی نداریم» دیگر درست نیست: chagher.ir و زیردامنه‌هایش گواهیِ Let's Encrypt دارند.)
+# nginx خودش TLS را تمام می‌کند، ریدایرکتِ http⇒https را (برای chagher.ir و panel) انجام می‌دهد و هدرِ X-Forwarded-Proto را به gunicorn می‌دهد
+# (settings.py: SECURE_PROXY_SSL_HEADER). این چهار تنظیم از زمانی که فقط HTTP/آی‌پی داشتیم خاموش مانده‌اند؛ پیش از
+# روشن‌کردنشان (ریدایرکت، کوکیِ secure، HSTS) ورودِ ادمین و اپ را آزمایش کنید.
 SECURE_SSL_REDIRECT = False
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False

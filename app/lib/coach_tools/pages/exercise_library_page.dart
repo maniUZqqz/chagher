@@ -25,7 +25,7 @@ class ExerciseLibraryPage extends StatefulWidget {
   State<ExerciseLibraryPage> createState() => _ExerciseLibraryPageState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ ExerciseLibraryPage: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ ExerciseLibraryPage — صفحهٔ کتابخانهٔ حرکت‌ها با جست‌وجو و فیلتر (دستگاه، عضله، دسته) و صفحه‌بندی.
 class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   final CoachToolsApi _api = CoachToolsApi();
   final TextEditingController _searchController = TextEditingController();
@@ -41,14 +41,14 @@ class _ExerciseLibraryPageState extends State<ExerciseLibraryPage> {
   String _bodyPart = '';
   CoachExercise? _selectedExercise;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// اولین صفحهٔ نتیجهٔ کتابخانهٔ حرکت‌ها را از سرور می‌خواند (`_load(reset: true)`).
   @override
   void initState() {
     super.initState();
     _load(reset: true);
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ debounce و کنترلرِ جست‌وجو را آزاد می‌کند.
   @override
   void dispose() {
     _debounce?.cancel();

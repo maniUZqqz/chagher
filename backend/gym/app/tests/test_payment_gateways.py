@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های واحد درگاه‌های واقعی — بدون تماس شبکه‌ای"""
+"""تست‌های واحد درگاه‌های واقعی — بدون تماس شبکه‌ای."""
 from decimal import Decimal
 from unittest.mock import patch
 

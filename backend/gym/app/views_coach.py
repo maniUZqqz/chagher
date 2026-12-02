@@ -84,7 +84,8 @@ class CoachTemplateListView(APIView):
         return Response({'count': len(rows), 'results': rows})
 
     def post(self, request):
-        """تمپلیتِ تازه می‌سازد (اعتبارسنجیِ محتوا با coach_templates.validate_payload)."""
+        """تمپلیتِ تازه می‌سازد (محتوا پیش از ذخیره اعتبارسنجی می‌شود)."""
+        # اعتبارسنجیِ محتوا: coach_templates.validate_payload
         try:
             fields, content = ct.validate_payload(request.data)
         except ValueError as exc:

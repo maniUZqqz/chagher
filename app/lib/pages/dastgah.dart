@@ -61,7 +61,7 @@ class GymDevices extends StatefulWidget {
   State<GymDevices> createState() => _GymDevicesState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ GymDevices: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ GymDevices — صفحهٔ «دستگاه‌های باشگاه»: فهرستِ جدولیِ دستگاه‌ها با جست‌وجو، افزودن، ویرایش، حذف و صفحه‌بندی.
 class _GymDevicesState extends State<GymDevices> {
   static const List<String> _defaultDevices = [
     'تردمیل',
@@ -95,7 +95,7 @@ class _GymDevicesState extends State<GymDevices> {
 
   Timer? _searchDebounce;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// شنوندهٔ جست‌وجو (`_onSearchChanged`) را وصل می‌کند و فهرستِ دستگاه‌ها را بارگذاری می‌کند (`_initialize`).
   @override
   void initState() {
     super.initState();
@@ -103,7 +103,7 @@ class _GymDevicesState extends State<GymDevices> {
     _initialize();
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// تایمرِ debounce را لغو می‌کند، شنوندهٔ جست‌وجو را برمی‌دارد و کنترلرِ جست‌وجو را آزاد می‌کند.
   @override
   void dispose() {
     _searchDebounce?.cancel();
@@ -959,12 +959,12 @@ class _PopoverPanel extends StatefulWidget {
   State<_PopoverPanel> createState() => _PopoverPanelState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ _PopoverPanel: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ _PopoverPanel — پنلِ ورودیِ نام (برای افزودن/ویرایش).
 class _PopoverPanelState extends State<_PopoverPanel> {
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// کنترلرِ نام را با مقدارِ اولیه می‌سازد و بعد از اولین فریم فوکوس را روی فیلد می‌گذارد.
   @override
   void initState() {
     super.initState();
@@ -974,7 +974,7 @@ class _PopoverPanelState extends State<_PopoverPanel> {
     });
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلر و فوکوس‌نودِ فیلدِ نام را آزاد می‌کند.
   @override
   void dispose() {
     _controller.dispose();

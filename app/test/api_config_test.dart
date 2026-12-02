@@ -1,3 +1,6 @@
+// آزمونِ ApiConfig: آدرسِ API ِ زنده (HTTPS) و تبدیلِ آدرسِ رسانه (مطلق، هم‌میزبانِ HTTP و نسبی) به آدرسِ کامل.
+// اجرا (از پوشهٔ app): flutter test test/api_config_test.dart
+
 import 'package:chegher_1/core/network/api_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 

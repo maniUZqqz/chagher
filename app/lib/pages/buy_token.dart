@@ -43,6 +43,7 @@ class TokenPackage {
 
   /// از JSONِ سرور می‌سازد.
   factory TokenPackage.fromJson(Map<String, dynamic> json) {
+    /// هر مقدارِ JSON (عدد، رشته یا null) را به عدد تبدیل می‌کند؛ ناموفق ⇒ ۰.
     num numFrom(dynamic v) {
       if (v == null) return 0;
       if (v is num) return v;
@@ -68,7 +69,7 @@ class BuyToken extends StatefulWidget {
   State<BuyToken> createState() => _BuyTokenState();
 }
 
-/// حالتِ (State) و منطقِ ویجتِ BuyToken: داده‌ها، رویدادها و ساختِ صفحه.
+/// حالت و منطقِ BuyToken — صفحهٔ «خرید توکن»: موجودی، انتخابِ تعداد، کدِ تخفیف، خلاصهٔ قیمت و پرداخت (درگاه یا کارت‌به‌کارت).
 class _BuyTokenState extends State<BuyToken> {
   final ApiService _apiService = ApiService();
 
@@ -138,7 +139,7 @@ class _BuyTokenState extends State<BuyToken> {
   /// انتخاب روش فقط وقتی معنا دارد که هر دو در دسترس باشند.
   bool get _methodChoiceMatters => _cardEnabled && _gatewayEnabled;
 
-  /// مقداردهیِ اولیهٔ حالت: کنترلرها و بارگذاریِ داده در شروعِ کار.
+  /// بسته‌های توکن، موجودیِ حساب و روش‌های پرداخت را (بدونِ نشانگرِ بارگذاری) از سرور می‌خواند.
   @override
   void initState() {
     super.initState();
@@ -202,7 +203,7 @@ class _BuyTokenState extends State<BuyToken> {
     }
   }
 
-  /// هنگامِ بسته‌شدنِ ویجت کنترلرها/تایمرها را آزاد می‌کند.
+  /// کنترلرِ کدِ تخفیف را آزاد می‌کند.
   @override
   void dispose() {
     _discountController.dispose();
