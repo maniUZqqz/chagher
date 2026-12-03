@@ -316,7 +316,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
 | مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
 | ثبتِ یک رویدادِ کسب‌وکارِ تازه برای «کنترل بازدید» | `chagher_insight/events.py` (جدولِ `ROUTES`) + آزمون در `chagher_insight/tests/test_events.py` (بخشِ ۱۵) |
-| لینک/QR کمپین، قیف، هشدار، یادآوری، ضبطِ نشست، حریم خصوصی | ادمین ← «📈 کنترل بازدید و بازخورد مارکتینگ» (بدونِ کد)؛ ساختِ اولیه: `manage.py chagher_insight_setup` — راهنما: `docs/INSIGHT-fa.md` |
+| لینک/QR کمپین، قیف، هشدار، یادآوری، ضبطِ نشست | ادمین ← «📈 کنترل بازدید و بازخورد مارکتینگ» (بدونِ کد)؛ ساختِ اولیه: `manage.py chagher_insight_setup` — راهنما: `docs/INSIGHT-fa.md` |
 | تایمرها / برچسبِ ردیاب در صفحه‌ها | `chagher_insight/deploy/` (`install_timers.sh`) / `app/templates/app/base.html` (تگِ `chagher_insight_script`) |
 | آزمونِ اپِ فلاتر | `app/test/*.dart` (بخشِ ۱۳) |
 | آدرسِ سرورِ اپ | `core/network/api_config.dart` |

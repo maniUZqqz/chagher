@@ -99,12 +99,17 @@ class CampaignLinkTests(InsightCase):
         """لینکِ ناموجود ۴۰۴ است."""
         self.assertEqual(self.client.get('/go/nope/').status_code, 404)
 
-    def test_privacy_page_and_tracker_script(self):
-        """صفحهٔ حریم خصوصی و اسکریپتِ ردیاب در دسترس‌اند."""
-        self.assertEqual(self.client.get('/insight/privacy/').status_code, 200)
+    def test_tracker_script_is_served_and_the_consent_pages_are_gone(self):
+        """اسکریپتِ ردیاب در دسترس است؛ نوارِ رضایت، صفحهٔ حریم خصوصی و «حذفِ اطلاعاتِ من» دیگر نیستند (۴۰۴)."""
         js = self.client.get('/insight/t.js')
         self.assertEqual(js.status_code, 200)
         self.assertIn('javascript', js['Content-Type'])
+        text = js.content.decode('utf-8')
+        for needle in ('nmi-banner', 'innerHTML', 'consent', '/privacy/'):
+            self.assertNotIn(needle, text)
+        self.assertEqual(self.client.get('/insight/privacy/').status_code, 404)
+        self.assertEqual(self.client.post('/insight/consent', data='{}', content_type='application/json').status_code, 404)
+        self.assertEqual(self.client.post('/insight/forget').status_code, 404)
 
 
 class PublicPagesTrackerTests(InsightCase):
@@ -122,6 +127,7 @@ class PublicPagesTrackerTests(InsightCase):
             self.assertEqual(r.status_code, 200, path)
             self.assertContains(r, 'src="/insight/t.js"', msg_prefix=path)
             self.assertContains(r, 'data-replay="1"', msg_prefix=path)
+            self.assertNotContains(r, 'data-banner', msg_prefix=path)       # نواری در کار نیست
 
     def test_b2c_landing_has_tracker_too(self):
         """لندینگِ ورزشکار (app.chagher.ir) هم ردیاب دارد."""
@@ -130,7 +136,7 @@ class PublicPagesTrackerTests(InsightCase):
         self.assertContains(r, 'src="/insight/t.js"')
 
     def test_no_tracker_inside_the_flutter_app_webview(self):
-        """صفحه‌ای که داخلِ اپِ فلاتر باز شده (app_mode) نوارِ رضایتِ وب را نمی‌گیرد."""
+        """صفحه‌ای که داخلِ اپِ فلاتر باز شده (app_mode) ردیابِ وب را نمی‌گیرد."""
         session = self.client.session
         session['from_app'] = True
         session.save()

@@ -76,7 +76,6 @@ if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lo
                              '/api/next-otp', '/api/mark-sent', '/chagher/api/', '/api/ai-bridge/', '/api/sms/webhook/',
                              '/api/schema/', '/api/docs/', '/api/redoc/', '/chagherpanel/'],
         'TRUSTED_PROXIES': ['127.0.0.1', '::1'],     # nginx روی همین سرور است و X-Real-IP می‌گذارد
-        'CONSENT_MODE': 'opt_out',                    # ثبت می‌شود مگر کاربر «رد» کند؛ مالک می‌تواند در ادمین opt_in کند
         'CART_URL': 'https://chagher.ir/panel/',      # لینکِ داخلِ پیامِ یادآوریِ سفارشِ پرداخت‌نشده
         # آداپتورها (همه در chagher_insight/adapters.py؛ تلگرام و ایمیل عمداً خالی‌اند)
         'USER_RESOLVER': 'chagher_insight.adapters.resolve_user',
@@ -100,4 +99,4 @@ if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lo
     # اگر اپِ فلاتر (یا نسخهٔ وبش) هدرهای شناسهٔ دستگاه را به‌صورتِ cross-origin بفرستد، preflight نباید ردشان کند
     from corsheaders.defaults import default_headers as _cors_default_headers
     CORS_ALLOW_HEADERS = list(_cors_default_headers) + ['x-device-id', 'x-platform', 'x-app-version', 'x-session-id',
-                                                        'x-insight-key', 'x-insight-consent']
+                                                        'x-insight-key']

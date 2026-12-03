@@ -116,12 +116,19 @@ class MiddlewareTests(InsightCase):
             r = self.client.get('/api/user/profile/')
         self.assertEqual(r.status_code, 200)
 
-    def test_refused_consent_cookie_is_respected(self):
-        """مرورگری که «رد» زده (کوکیِ nmi_c=0) حتی با توکن ثبت نمی‌شود."""
+    def test_old_refusal_cookie_and_browser_signals_do_not_stop_recording(self):
+        """کوکیِ «رد»ِ قدیمیِ نوارِ حذف‌شده (nmi_c=0) و هدرهای DNT/GPC/X-Insight-Consent جلوی ثبت را نمی‌گیرند."""
         self.auth(create_user(phone='09121110001'))
         self.client.cookies['nmi_c'] = '0'
-        self.client.get('/api/user/profile/')
-        self.assertEqual(self.queued(kind=None), [])
+        self.client.get('/api/user/profile/', HTTP_DNT='1', HTTP_SEC_GPC='1', HTTP_X_INSIGHT_CONSENT='0')
+        self.assertEqual(self.queued()[0]['t'], 'api_call')
+
+    def test_no_consent_setting_in_the_project(self):
+        """بلوکِ NM_INSIGHT ِ چغر کلیدِ رضایت/حریم خصوصی ندارد و هدرِ رضایت در CORS نیست."""
+        from django.conf import settings
+        for key in ('CONSENT_MODE', 'COOKIE_CONSENT', 'HEADER_CONSENT', 'PRIVACY_URL'):
+            self.assertNotIn(key, getattr(settings, 'NM_INSIGHT', {}))
+        self.assertNotIn('x-insight-consent', [h.lower() for h in getattr(settings, 'CORS_ALLOW_HEADERS', [])])
 
     def test_server_error_is_recorded_as_api_call_with_status(self):
         """پاسخِ ۵xx هم به‌عنوان api_call با کدِ وضعیت ثبت می‌شود (خوراکِ هشدارِ «جهشِ خطا»)."""

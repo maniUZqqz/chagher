@@ -67,7 +67,7 @@ urlpatterns = [
 ]
 
 # ==================== کنترل بازدید و بازخورد مارکتینگ ====================
-# /insight/t.js، /insight/e (API اپِ فلاتر)، /insight/privacy/، … و /go/<نامک>/ (لینک و QR کمپین).
+# /insight/t.js، /insight/b، /insight/e (API اپِ فلاتر)، /insight/qr/… و /go/<نامک>/ (لینک و QR کمپین).
 # فقط وقتی nm_insight در INSTALLED_APPS هست (gym/settings_server.py)؛ روی نسخهٔ توسعهٔ بدونِ بسته هیچ مسیری اضافه نمی‌شود.
 if 'nm_insight' in settings.INSTALLED_APPS:
     urlpatterns += [path('', include('nm_insight.urls'))]
