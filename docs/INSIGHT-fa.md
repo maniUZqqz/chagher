@@ -203,13 +203,13 @@ class Insight {
 > فایلِ `docs/INSIGHT-fa.md` فقط توضیح است؛ استقرارِ کامل را اسکریپتِ `/root/stage/insightchg-integrate.sh` انجام می‌دهد. این بخش همان گام‌ها را شرح می‌دهد تا دستی هم بشود.
 
 ۱) **بکاپ پیش از migration** (کاربرانِ واقعی دارد): با API ِ بکاپِ sqlite به `/root/backups/chg_insight-<تاریخ>/db.sqlite3` (نه پیشوندِ `chagher-`).
-۲) **بسته** (خصوصی، نه PyPI؛ در گیت نمی‌گذاریم): `/www/wwwroot/Cheghar/backend/gym/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.0.2-py3-none-any.whl numpy==2.5.5 segno==1.6.6 maxminddb==3.3.0` (sha256 ِ wheel: `c204bff560bc95c78ef6e540e91f00055ba72b2c96264e18c9be72e1349d2b4b`).
+۲) **بسته** (خصوصی، نه PyPI؛ در گیت نمی‌گذاریم): `/www/wwwroot/Cheghar/backend/gym/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.1.1-py3-none-any.whl numpy==2.5.5 segno==1.6.6 maxminddb==3.3.0` (sha256 ِ wheel: `ed71e46ee2aedcb9e9e4bd0b8903a0dcea95bd7f8e73fb1b15e966961d0a6ddf`؛ ارتقا از ۱٫۱٫۰: `pip install --upgrade` همان wheel، بعد `migrate nm_insight` (۰۰۰۴)، `collectstatic --noinput` و `systemctl restart cheghar.service`؛ پیش از migrate بکاپِ `/root/backups/chg_<کلید>-<تاریخ>/` بگیرید).
 ۳) **کد**: `gym/settings_server.py` (بلوکِ nm_insight)، `gym/urls.py`، `app/admin_layout.py`، `app/templates/app/base.html`، `app/templatetags/`، پوشهٔ `chagher_insight/`.
 ۴) `sudo -u www venv/bin/python manage.py migrate nm_insight` و `collectstatic --noinput` و `chagher_insight_setup --examples` — **همه به‌عنوانِ کاربرِ www** (اجرا با root فایل‌های root در `logs/` و کنارِ دیتابیس می‌سازد و gunicorn را می‌شکند).
 ۵) پوشهٔ داده: `install -d -o www -g www -m 0750 /var/lib/cheghar-insight`.
-۶) **تایمرها**: `bash /www/wwwroot/Cheghar/backend/gym/chagher_insight/deploy/install_timers.sh` (چهار تایمر؛ «flush» هر ۳۰ ثانیه، «minutely» هشدار و یادآوری، «nightly» تحلیل و پاکسازیِ ۰۳:۰۵ پیش از بکاپِ ۰۳:۳۰، «geoip» ماهانه).
+۶) **تایمرها**: `bash /www/wwwroot/Cheghar/backend/gym/chagher_insight/deploy/install_timers.sh` (سه تایمر؛ «flush» هر ۳۰ ثانیه، «minutely» هشدار و یادآوری، «nightly» تحلیل و پاکسازیِ ۰۳:۰۵ پیش از بکاپِ ۰۳:۳۰؛ تایمرِ «geoip» ماهانهٔ قدیمی از ۱٫۱٫۱ برداشته شده و اسکریپت آن را خاموش می‌کند).
 ۷) `systemctl restart cheghar.service` (فقط بعد از اتمامِ همهٔ گام‌های بالا).
-۸) **GeoIP (اختیاری برای نقشه)**: `sudo -u www venv/bin/python manage.py nm_insight_geoip_update` (≈۶۰ مگابایتِ فشرده، ≈۱۲۰ مگابایتِ باز؛ منبع DB-IP «city lite» با مجوزِ CC BY 4.0؛ ذکرِ منبع در صفحهٔ نقشه آمده).
+۸) **GeoIP (اختیاری برای نقشه)**: از ۱٫۱٫۱ فایلِ **مشترکِ سرور** `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` است و چغر فقط می‌خواندش (به‌روزرسانی با تایمرِ `nm-insight-geoip.timer` ِ سرور). اگر چغر تنها نصب است: `sudo -u www venv/bin/python manage.py nm_insight_geoip_update` (≈۶۰ مگابایتِ فشرده، ≈۱۲۰ مگابایتِ باز؛ منبع DB-IP «city lite» با مجوزِ CC BY 4.0؛ ذکرِ منبع در صفحهٔ نقشه آمده).
 ۹) nginx: **تغییری لازم نیست** — روی `chagher.ir`، `app.chagher.ir` و `my.chagher.ir` همهٔ مسیرها (از جمله `/insight/` و `/go/`) به gunicorn می‌رود. `panel.chagher.ir` فقط مسیرهای مشخص را می‌دهد؛ برای همین اپ باید به `https://chagher.ir/insight/e` بفرستد (بخشِ ۶).
 
 ### آزمونِ دودی (smoke) بعد از استقرار
@@ -251,7 +251,7 @@ systemctl list-timers 'cheghar-insight-*'             # چهار تایمر
 |---|---|
 | هیچ بازدیدی در ادمین نیست | `systemctl list-timers 'cheghar-insight-*'`؛ `redis-cli -n 6 llen chg:insight:q` (اگر بزرگ می‌شود فلاشر کار نمی‌کند: `journalctl -u cheghar-insight-flush -n 30`)؛ یا درخواستِ آزمون محلی بود (بخشِ ۷) |
 | همه از یک شهر/آی‌پی | `X-Real-IP` به gunicorn نمی‌رسد (در `chagher-proxy.conf` هست)؛ `TRUSTED_PROXIES` را ببینید |
-| شهر خالی | `nm_insight_geoip_update` اجرا نشده یا `/var/lib/cheghar-insight` برای www قابلِ نوشتن نیست |
+| شهر خالی | فایلِ مشترکِ `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` نیست یا برای www خواندنی نیست (یا چغر تنها نصب است و `nm_insight_geoip_update` اجرا نشده)؛ بازدیدهای قدیمی: `nm_insight_geoip_backfill` |
 | «ردیس در دسترس نیست» در داشبورد | `systemctl status redis-server`؛ در این حال ثبت متوقف نمی‌شود (بافرِ حافظه) ولی چندپروسه‌ای دقیق نیست |
 | نقشهٔ حرارتی زیرِ صفحه خالی | قابِ هم‌مبدأ لازم است: `X_FRAME_OPTIONS='SAMEORIGIN'` (در بلوکِ تنظیمات هست)؛ نقشهٔ شبکه‌ای همچنان کار می‌کند |
 | بعد از استقرار «database is locked» | خیلی بعید (WAL و مهلتِ ۲۰ ثانیه)؛ فلاشر دسته‌ای کوتاه می‌نویسد؛ اگر دیدید `journalctl -u cheghar-insight-flush` را بفرستید |
@@ -275,3 +275,10 @@ systemctl restart cheghar.service
 - «اسکرین‌ها»ی اپ و نسخه/مدلِ دستگاه بعد از اضافه‌شدنِ کدِ بخشِ ۶ به اپ دیده می‌شوند.
 - اتریبیوشنِ نصبِ اپ از روی کمپین ممکن نیست (بخشِ ۳).
 - اگر کاربری **کمتر از ۳۰ ثانیه بعد از ثبت‌نام** خرید کند، فلاشر ممکن است خرید را به یک بازدیدکنندهٔ «u<شناسه>» وصل کند (نه به کمپین)؛ در عمل ثبت‌نام و خرید فاصله دارند.
+
+## به‌روزرسانیِ ۱٫۱٫۱ (باقی‌ماندهٔ دور ۵، ۱۴۰۵/۰۹/۱۲)
+
+- **GeoIP مشترک:** `NM_INSIGHT['GEOIP_PATH']` (در `settings_server.py`) حالا فهرست است: اول `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` (فایلِ مشترکِ NM + چغر + InstAI، ≈۱۲۵ مگ؛ با `CHAGHER_INSIGHT_GEOIP_SHARED` عوض می‌شود)، بعد `/var/lib/cheghar-insight/geoip/…` (نسخهٔ خودِ چغر تا وقتی مشترک نیامده). فقط **یک** تایمرِ ماهانه (`nm-insight-geoip.timer`، دستور `python -m nm_insight.geoip_cli`) آن را تازه می‌کند و `cheghar-insight-geoip.timer` برداشته می‌شود؛ پس از اینکه چغر فایلِ مشترک را می‌خواند، نسخهٔ تکراری پاک می‌شود (۱۲۵ مگ آزاد).
+- **پرکردنِ جغرافیای بازدیدهای قدیمی:** `manage.py nm_insight_geoip_backfill` (آرام و دسته‌ای).
+- **بازدیدکنندهٔ تکراری:** ردیاب شناسه را در کوکی و `localStorage` نگه می‌دارد و سرور برای بی‌شناسه‌ها اثرانگشتِ هش‌شده می‌سازد (`nm_insight` ۱٫۱٫۱)؛ ادغامِ ردیف‌های قدیمی (اجرای خشک اول): `manage.py nm_insight_dedupe_visitors` سپس با `--apply --backup <مسیر>`.
+- **ردیاب:** بدنهٔ بزرگ‌تر از ۶۴ کیلوبایت دیگر با `keepalive` فرستاده نمی‌شود (چغر پوشه‌ای برای دورزدنش نداشت؛ فقط ضبطِ نشست را اگر روشن شود اصلاح می‌کند).

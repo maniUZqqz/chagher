@@ -68,6 +68,10 @@ if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lo
         'SITE_NAME': 'چغر',
         # ⚠ فایلِ GeoIP حدود ۱۲۰ مگابایت است و کدِ این پوشه به گیت‌هاب آینه می‌شود؛ پس پوشهٔ داده باید بیرونِ /www/wwwroot/Cheghar باشد
         'DATA_DIR': os.environ.get('CHAGHER_INSIGHT_DATA_DIR', '/var/lib/cheghar-insight'),
+        # ⚠ فایلِ GeoIP (≈۱۲۵ مگ) یک نسخهٔ مشترک برای NM، چغر و InstAI است (دیسکِ سرور تنگ است): اول فایلِ مشترک، بعد نسخهٔ خودِ چغر.
+        # فقط یک تایمرِ ماهانهٔ systemd (nm-insight-geoip.timer) آن را تازه می‌کند؛ چغر فقط می‌خواند (کاربرِ www به پوشهٔ مشترک دسترسیِ خواندن دارد).
+        'GEOIP_PATH': [os.environ.get('CHAGHER_INSIGHT_GEOIP_SHARED', '/var/lib/nm-insight-geoip/dbip-city-lite.mmdb'),
+                       os.path.join(os.environ.get('CHAGHER_INSIGHT_DATA_DIR', '/var/lib/cheghar-insight'), 'geoip', 'dbip-city-lite.mmdb')],
         'API_PREFIXES': ['/api/'],
         # پیش‌فرض‌های بسته + مسیرهایی که ثبتشان فقط نویز است: گوشیِ فرستندهٔ پیامک هر چند ثانیه next-otp را می‌خواند،
         # کارگرِ محلیِ هوش مصنوعی ai-bridge را، و مستنداتِ API

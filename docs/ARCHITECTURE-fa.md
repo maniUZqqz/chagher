@@ -203,7 +203,7 @@ SMSConfig, SMSOutbox, PasswordResetOTP                      HomePage, BlogPost, 
 | «کنترل بازدید»: انتقالِ صف به دیتابیس (`cheghar-insight-flush.timer`) | systemd، کاربرِ `www` | هر ۳۰ ثانیه |
 | «کنترل بازدید»: هشدارِ تلگرام + یادآوریِ سفارش (`cheghar-insight-minutely.timer`) | systemd | هر دقیقه (هر دو پیش‌فرض خاموش) |
 | «کنترل بازدید»: تحلیلِ رفتار + پاکسازی (`cheghar-insight-nightly.timer`) | systemd | هر شب ۰۳:۰۵ |
-| «کنترل بازدید»: پایگاهِ GeoIP (`cheghar-insight-geoip.timer`) | systemd | ماهی یک بار |
+| «کنترل بازدید»: پایگاهِ GeoIP — فایلِ **مشترک** `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` (NM + چغر + InstAI؛ چغر فقط می‌خواند)؛ تنها به‌روزرسانی‌کننده `nm-insight-geoip.timer` ِ سرور است | systemd | ماهی یک بار |
 
 > ⚠ **بازگشتِ توکنِ رزروشده خودکار نیست.** روی سرور هیچ cron (کاربرِ root یا `/etc/cron.d`)، systemd timer یا کدِ دیگری `reclaim_expired_tokens` را صدا نمی‌زند (۱۴۰۵/۰۹/۱۱ وارسی شد). پس توکنِ رزروشدهٔ کدهای فعال‌نشده بعد از مهلت هم برنمی‌گردد، مگر مدیر دستور را اجرا کند یا در ادمینِ «مشتریانِ باشگاه» اکشنِ «بازگرداندن توکن‌های رزروشده به مربی» را بزند. متنِ راهنمای ادمین و `help_text` ِ فیلدِ مهلت («خودکار برمی‌گردند») بدونِ این زمان‌بندی دقیق نیست. برای خودکارشدن یک cron ِ روزانه بسازید (نمونه در docstringِ `app/management/commands/reclaim_expired_tokens.py`)؛ ساختنِ cron یک تصمیمِ عملیاتی است و در این مستندسازی انجام نشده.
 
@@ -271,7 +271,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | `SMS_RETURN_CODE_IN_RESPONSE` | `settings.py` و `settings_server.py` (روی سرور مقدارِ `settings_server` مقدم است) — برگرداندنِ کد در پاسخِ API؛ فقط برای آزمایش |
 | `SMS_EMERGENCY_CODE` | `settings.py` — کدِ اضطراریِ ثبت‌نام؛ بدونِ مقدار در env از پیش‌فرضِ داخلِ کد استفاده می‌شود، پس مقدارِ واقعی را فقط در env بگذارید |
 | `CHAGHER_INSIGHT` | `settings_server.py` — `0` کلِ «کنترل بازدید» را خاموش می‌کند (پیش‌فرض ۱؛ فقط اگر بستهٔ nm_insight نصب باشد) |
-| `CHAGHER_INSIGHT_REDIS_URL`، `CHAGHER_INSIGHT_PREFIX`، `CHAGHER_INSIGHT_DATA_DIR` | `settings_server.py` — صفِ ردیس (پیش‌فرض db 6، `chg:insight:`) و پوشهٔ GeoIP (`/var/lib/cheghar-insight`، باید بیرونِ درختِ گیت باشد) |
+| `CHAGHER_INSIGHT_REDIS_URL`، `CHAGHER_INSIGHT_PREFIX`، `CHAGHER_INSIGHT_DATA_DIR` | `settings_server.py` — صفِ ردیس (پیش‌فرض db 6، `chg:insight:`) و پوشهٔ دادهٔ GeoIPِ اختصاصیِ چغر (`/var/lib/cheghar-insight`، باید بیرونِ درختِ گیت باشد؛ از ۱٫۱٫۱ فایلِ مشترکِ `CHAGHER_INSIGHT_GEOIP_SHARED` پیش از آن خوانده می‌شود) |
 | `CHAGHER_INSIGHT_USER_LABEL`، `_SKIP_LOCAL`، `_SMS_OUTBOX`، `_SMS_CODE` | `settings_server.py` ⇒ `chagher_insight/conf.py` — برچسبِ کاربر در گزارش‌ها، ثبت‌نکردنِ درخواستِ محلی، یادآوریِ پیامکیِ پیش‌فرض‌خاموش |
 | `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT` | فقط در `settings.py` خوانده می‌شوند و **هیچ کدی از آن‌ها استفاده نمی‌کند** (ارسالِ پیامک از راهِ صفِ `SMSOutbox` و گوشیِ فرستنده است) |
 

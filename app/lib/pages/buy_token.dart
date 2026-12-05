@@ -14,7 +14,7 @@ import 'card_payment_sheet.dart';
 /// زمینه‌ی باکس‌های آبی‌رنگ (اطلاعیه و نرخ) — در تم تاریک نسخه‌ی کم‌اشباع.
 Color get _highlightBg => infoBgColor;
 
-/// نوعِ دستگاه (موبایل/تبلت/دسکتاپ) از کوتاه‌ترین ضلعِ صفحه.
+/// نوعِ دستگاه (موبایل/تبلت/دسکتاپ) از «عرضِ» صفحه با مرزهای `AppBreakpoints`؛ برخلافِ `responsive.dart` کوتاه‌ترین ضلع نیست، پس با چرخشِ صفحه عوض می‌شود.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;

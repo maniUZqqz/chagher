@@ -26,7 +26,7 @@ extension SafeSnackBar on BuildContext {
 // ============================================================
 // تابع تشخیص نوع دستگاه
 // ============================================================
-/// نوعِ دستگاه از کوتاه‌ترین ضلعِ صفحه.
+/// نوعِ دستگاه (موبایل/تبلت/دسکتاپ) از «عرضِ» صفحه با مرزهای `AppBreakpoints`؛ برخلافِ `responsive.dart` کوتاه‌ترین ضلع نیست، پس با چرخشِ صفحه عوض می‌شود.
 AppDeviceType _resolveDeviceType(BuildContext context) {
   final width = MediaQuery.sizeOf(context).width;
   if (width < AppBreakpoints.mobile) return AppDeviceType.mobile;

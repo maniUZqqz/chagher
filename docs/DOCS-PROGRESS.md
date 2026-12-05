@@ -46,3 +46,6 @@
 ۲. `python tools/gen_files_doc.py > docs/FILES-fa.md` بعد از تغییرِ توضیحِ سرِ فایل‌ها (و `--check` برای دیدنِ ردیف‌های ناقص؛ خطِ اولِ توضیحِ هر فایل باید یک جملهٔ کامل باشد).
 ۳. تغییرِ فقط‌توضیح را با `tools/check_comments_only.py` بسنجید.
 ۴. اگر ساختار/جریانِ مهمی عوض شد `docs/ARCHITECTURE-fa.md` (جدولِ «اگر خواستید X را عوض کنید») را به‌روز کنید.
+
+## دورِ اصلاحِ دوم (۱۴۰۵/۰۹/۱۲)
+بازبینی دوباره ۷ توضیحِ نادرستِ Dart پیدا کرد: تابعِ کمکیِ `_resolveDeviceType` در صفحه‌های `app/lib/pages/*.dart`، `dashboard/dashboard.dart` و `varzeshkar_side/input.dart` می‌گفت «از کوتاه‌ترین ضلعِ صفحه» ولی کد `MediaQuery.sizeOf(context).width` (عرض) را می‌خواند (فقط `responsive.dart` واقعاً `shortestSide` می‌خواند). هر ۹ نسخه (۷ نادرستِ گزارش‌شده + ۲ نسخهٔ هم‌متن) درست شد؛ فقط توضیح (`check_comments_only.py` OK).
