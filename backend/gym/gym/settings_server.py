@@ -85,6 +85,9 @@ if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lo
         'USER_RESOLVER': 'chagher_insight.adapters.resolve_user',
         'OPTOUT_CHECKER': 'chagher_insight.adapters.optout_checker',
         'SMS_ADAPTER': 'chagher_insight.adapters.sms_adapter',
+        # ۱٫۱٫۲ — ارتباطِ صفحه‌های ادمینِ «کنترل بازدید» با دادهٔ چغر (فقط خواندن؛ chagher_insight/conversions.py): ثبت‌نام و پرداختِ هر کمپین، و خط زمانیِ کاربر
+        'CAMPAIGN_CONVERSIONS': 'chagher_insight.conversions.campaign_conversions',
+        'TIMELINE_EXTRA': 'chagher_insight.conversions.timeline_extra',
         'TELEGRAM_ADAPTER': None,
         'EMAIL_ADAPTER': None,
     }

@@ -316,6 +316,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
 | مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
 | ثبتِ یک رویدادِ کسب‌وکارِ تازه برای «کنترل بازدید» | `chagher_insight/events.py` (جدولِ `ROUTES`) + آزمون در `chagher_insight/tests/test_events.py` (بخشِ ۱۵) |
+| پنلِ «مارکتینگ» صفحهٔ کاربر، فیلترِ کمپین روی کاربران/خریدها، ثبت‌نام و پرداختِ هر کمپین، خط زمانیِ کاربر | `chagher_insight/admin.py` و `chagher_insight/conversions.py` (قلاب‌های `CAMPAIGN_CONVERSIONS`/`TIMELINE_EXTRA` در `settings_server.py`)؛ خودِ لینک‌ها و نقشهٔ حرارتی در بستهٔ `nm_insight` ۱٫۱٫۲ — `INSIGHT-fa.md` بخشِ ۱۲ |
 | لینک/QR کمپین، قیف، هشدار، یادآوری، ضبطِ نشست | ادمین ← «📈 کنترل بازدید و بازخورد مارکتینگ» (بدونِ کد)؛ ساختِ اولیه: `manage.py chagher_insight_setup` — راهنما: `docs/INSIGHT-fa.md` |
 | تایمرها / برچسبِ ردیاب در صفحه‌ها | `chagher_insight/deploy/` (`install_timers.sh`) / `app/templates/app/base.html` (تگِ `chagher_insight_script`) |
 | آزمونِ اپِ فلاتر | `app/test/*.dart` (بخشِ ۱۳) |
@@ -352,11 +353,14 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 بخشِ «📈 کنترل بازدید و بازخورد مارکتینگ» در ادمین (گروهِ بعد از «سایت و محتوا»؛ `app/admin_layout.py`): بازدید و رفتارِ کاربرانِ وب و اپ، لینک و QR کمپین، قیف، اتریبیوشن، A/B، امتیازِ سرنخ، نقشهٔ حرارتی/ضبطِ نشستِ صفحه‌های وب، هشدار، تشخیصِ ربات، GeoIP. راهنمای کاملِ فارسی: [`INSIGHT-fa.md`](INSIGHT-fa.md).
 
-- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۰٫۲). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
+- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۱٫۳). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
 - **مسیرِ داده**: `ChagherInsightMiddleware` (بعد از ویو؛ بدونِ دیتابیس) ⇒ لیستِ ردیس `chg:insight:q` (db 6) ⇒ تایمرِ systemd هر ۳۰ ثانیه `nm_insight_flush` ⇒ جدول‌های `nm_insight_*` در همان SQLite ⇒ گزارش‌های ادمین.
 - **فقط وقتی فعال است** که بسته در venv باشد و `CHAGHER_INSIGHT=0` نباشد؛ وگرنه `settings_server.py` چیزی اضافه نمی‌کند، `urls.py` آدرسی نمی‌گذارد و تگِ قالب رشتهٔ خالی می‌دهد (چغر دقیقاً مثلِ قبل).
 - **اپِ فلاتر**: بدونِ تغییرِ اپ، هر تماسِ API ثبت و کاربر از توکن شناخته می‌شود؛ شناسهٔ دستگاه از روی توکن مشتق می‌شود (`identity.py`). نقشهٔ حرارتی، اسکرول و بازپخش فقط برای صفحه‌های وب است. کدِ پیشنهادیِ اپ: `INSIGHT-fa.md` بخشِ ۶.
 - **رویدادها** از ویوهای چغر بدونِ دست‌زدن به آن‌ها: `chagher_insight/events.py` (ثبت‌نام، ورود، سفارش = `add_to_cart`، رسید = `checkout`، ساختِ برنامه…) و `signals.py` (`purchase` وقتی `TokenPurchase` واقعاً `paid` شد).
 - **نگهبانِ سرور** و آزمون‌ها (درخواستِ محلی بدونِ `X-Real-IP`) عمداً ثبت نمی‌شوند؛ مسیرهای پرتکرارِ بی‌ارزش (`/api/next-otp`، `/api/mark-sent`، `/api/ai-bridge/`، static، media، ادمین) هم حذف شده‌اند.
 - **هیچ پیام/ایمیل/تلگرامی** ارسال نمی‌شود مگر مالک در ادمین روشن کند؛ پیامکِ یادآوری از گیت‌وی فعلی فقط «کد» می‌تواند بفرستد (محدودیت در `INSIGHT-fa.md` بخشِ ۸).
-- **آزمون**: `python manage.py test chagher_insight` (۷۷ آزمون، فقط وقتی بسته نصب است).
+- **ارتباطِ داده‌ها (۱٫۱٫۲، ۱۴۰۵/۰۹/۱۴)**: `Visitor/Session/Event/ReminderLog.user` کلیدِ خارجی به `CustomUser` (همان ستونِ `user_id`، بی‌قیدِ دیتابیسی)، `Event.page`/`PerfSample.page` به `Page`، `Session.campaign`/`Event.campaign`/`Visitor.first_campaign` به لینکِ کمپین؛ سابقهٔ ناشناسِ هر مرورگر پس از اولین ورود به کاربر وصل می‌شود. در ادمین: پنلِ «📈 مارکتینگ» در صفحهٔ کاربر (`chagher_insight/admin.py`)، «منبعِ جذبِ خریدار» در خریدِ توکن، و در صفحهٔ هر کمپین ثبت‌نام/پرداختِ واقعیِ چغر (`chagher_insight/conversions.py`). نقشه و راهنما: `INSIGHT-fa.md` بخشِ ۱۲.
+- **یک سامانهٔ متصل (۱٫۱٫۳، ۱۴۰۵/۰۹/۱۵)**: همهٔ ۳۱ ورودیِ منوی «کنترل بازدید» از هر دو سو لینک دارند؛ رابطه‌های تازه `ClientError.page/sessions`، `Visitor.analysis_run`، `ReminderLog.cart_event`؛ پنل‌های «ارتباط‌ها» (`nm_insight/hub.py`) و فیلترهای نشانی‌محور (`admin_filters.py`)؛ نقشه و جدولِ قبل/بعد: `docs/INSIGHT-fa.md` بخشِ ۱۳.
+- **یک سامانهٔ متصل (۱٫۱٫۴، ۱۴۰۵/۰۹/۱۵)**: همهٔ ۳۱ ورودیِ منوی «کنترل بازدید» از هر دو سو لینک دارند؛ رابطه‌های تازه `ClientError.page/sessions`، `Visitor.analysis_run`، `ReminderLog.cart_event`؛ پنل‌های «ارتباط‌ها» (`nm_insight/hub.py`) و فیلترهای نشانی‌محور (`admin_filters.py`)؛ نقشه و جدولِ قبل/بعد: `docs/INSIGHT-fa.md` بخشِ ۱۳.
+- **آزمون**: `python manage.py test chagher_insight` (۹۴ آزمون، فقط وقتی بسته نصب است).
