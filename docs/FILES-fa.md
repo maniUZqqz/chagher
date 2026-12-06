@@ -207,6 +207,7 @@
 | `test_marketing_links.py` | آزمونِ «ارتباط‌ها» در ادمینِ چغر (۱٫۱٫۲): کاربر ⇄ بازدیدکننده ⇄ نشست ⇄ رویداد ⇄ صفحه ⇄ کمپین ⇄ پرداخت، نقشهٔ حرارتی و خط زمانی. |
 | `test_all_entries.py` | آزمونِ «یک سامانهٔ متصل» (۱٫۱٫۳): هر ۳۳ ورودیِ منوی کنترل بازدید در ادمینِ چغر باز می‌شود و لینک‌هایش کار می‌کند؛ پنلِ کاربر (A/B، خطا، سبد، کوهورت)؛ کمپین ⇄ ثبت‌نام و پرداخت؛ ورودِ کاربرِ قدیمی سابقهٔ ناشناس را ادغام می‌کند. |
 | `test_middleware.py` | آزمونِ ChagherInsightMiddleware: هویتِ دستگاه، رد کردنِ درخواستِ محلی، مسیرهای بی‌نویز، بدونِ کوئری، و ایمنی در برابر خطا. |
+| `test_favicon_and_ghosts.py` | آزمونِ ۱٫۱٫۵: `/favicon.ico` ریدایرکتِ دائمی به لوگوی سایت است (ثبت نمی‌شود)، و بارِ اولِ ردیاب (نامزدِ `nv=1` یا ردیابِ قدیمیِ بی‌شناسه) با اثرانگشتِ کوکی‌نگه‌دار هم یک بازدیدکننده می‌سازد، نه شبح. |
 | `test_setup_pages.py` | آزمونِ دستورِ chagher_insight_setup، لینک/QR کمپین، برچسبِ ردیاب در صفحه‌های عمومی، گروهِ ادمین و بازشدنِ همهٔ صفحه‌های گزارش. |
 | `test_signals_adapters.py` | آزمونِ signals.py و adapters.py: رویدادِ «خرید»، حذفِ دادهٔ کاربرِ حذف‌شده، برچسبِ کاربر، پیام‌نده و پیامکِ یادآوریِ پیش‌فرض‌خاموش. |
 
@@ -218,7 +219,7 @@
 | `asgi.py` | ورودیِ ASGI ِ جنگو (فعلاً استفاده نمی‌شود). |
 | `settings.py` | تنظیماتِ اصلیِ جنگو برای چغر: مسیرها (media/static)، INSTALLED_APPS، middleware، دیتابیسِ SQLite، DRF و Swagger، CORS/CSRF، لاگ، پیامک، کش و آدرسِ عمومی. |
 | `settings_server.py` | تنظیماتِ مخصوصِ سرورِ تولید: روی gym.settings سوار می‌شود (HTTP/HTTPS پشتِ nginx، کوکیِ امن، پیامکِ تست). |
-| `urls.py` | نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین). |
+| `urls.py` | نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt و /favicon.ico (ریدایرکتِ دائمی به لوگوی سایت)؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین). |
 | `wsgi.py` | ورودیِ WSGI ِ جنگو که gunicorn (`gym.wsgi:application`) از آن استفاده می‌کند. |
 
 ### `backend/gym/pdf_generator/`
@@ -415,7 +416,7 @@
 | `backend/gym/accounting/templates/admin/accounting/*` | قالب‌های صفحه‌های حسابداری در ادمین (گزارش‌ها، فرم‌های ساده، بستنِ سال، راهنما). |
 | `backend/gym/chagher_insight/README-fa.md` | راهنمای کوتاهِ اتصالِ چغر به «کنترل بازدید و بازخورد مارکتینگ»: فایل‌ها، اجرای آزمون، افزودنِ رویدادِ تازه. |
 | `backend/gym/chagher_insight/templates/admin/nm_insight/*` | قالب‌های همنامِ nm_insight که همان را extends می‌کنند و در صفحه‌های نقشهٔ حرارتی/بازپخش/سرعت یادداشتِ «فقط برای وب» می‌گذارند. |
-| `backend/gym/chagher_insight/deploy/*` | تایمرهای systemd (flush هر ۳۰ ثانیه، هشدار/یادآوری هر دقیقه، تحلیلِ شبانه، GeoIP ماهانه) و install_timers.sh؛ فقط روی سرور نصب می‌شوند. |
+| `backend/gym/chagher_insight/deploy/*` | تایمرهای systemd (flush هر ۳۰ ثانیه، هشدار/یادآوری هر دقیقه، تحلیلِ شبانه، GeoIP ماهانه)، install_timers.sh و ghost_cleanup.sh (پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح»، با پشتیبانِ sqlite3-backup)؛ فقط روی سرور نصب می‌شوند. |
 | `backend/gym/portfolio/templates/portfolio/*` | قالب‌های رزومه و نمونه‌کارِ تیم (فهرست، رزومه، PDF، پروژه). |
 | `backend/gym/portfolio/templates/admin/*` | قالب‌های سفارشیِ فهرستِ ادمینِ اعضا و پروژه‌ها. |
 | `backend/gym/pdf_generator/assets/*` | لوگو و واترمارکِ چغر برای PDF. |

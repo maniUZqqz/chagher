@@ -17,7 +17,7 @@
 | `apps.py` | وصل‌کردنِ سیگنال‌ها در `ready()` |
 | `management/commands/chagher_insight_setup.py` | ساختِ قیف‌ها، امتیازِ سرنخ، قانون‌های هشدار/یادآوری (غیرفعال) و (با `--examples`) سه لینکِ کمپین |
 | `templates/admin/nm_insight/` | سه قالبِ همنامِ بسته (نقشهٔ حرارتی، بازپخش، سرعت) با یادداشتِ «فقط برای صفحه‌های وب، نه اپ»؛ برای همین `chagher_insight` باید پیش از `nm_insight` در `INSTALLED_APPS` باشد |
-| `deploy/` | هشت فایلِ systemd (چهار سرویس + چهار تایمر) و `install_timers.sh` |
+| `deploy/` | هشت فایلِ systemd (چهار سرویس + چهار تایمر)، `install_timers.sh` و (۱٫۱٫۵) `ghost_cleanup.sh` — پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح»: آزمایشی؛ `--apply` اول نسخهٔ sqlite3-backup در `/root/backups/chg_lofix-<تاریخ>/` می‌گیرد |
 | `tests/` | ۹۴ آزمون (شناسه، middleware، رویدادها، سیگنال‌ها، آداپتورها، setup، صفحه‌ها و ادمین، مسیرِ کاملِ مشتری، `test_marketing_links.py`: ارتباط‌های ادمین، `test_all_entries.py`: خزندهٔ همهٔ ۳۳ ورودیِ منو) |
 
 خارج از این پوشه (تغییرهای کوچک در فایل‌های موجود): `gym/settings_server.py` (بلوکِ nm_insight)، `gym/urls.py` (`include('nm_insight.urls')` فقط اگر بسته نصب است)، `app/admin_layout.py` (گروهِ «کنترل بازدید» در منوی ادمین)، `app/templates/app/base.html` (یک خط: تگِ ردیاب)، `app/templatetags/chagher_insight_tags.py`.

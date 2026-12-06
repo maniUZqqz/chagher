@@ -1,11 +1,11 @@
-"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین)."""
+"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt و /favicon.ico (ریدایرکتِ دائمی به لوگوی سایت)؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین)."""
 
 from django.urls import path, include
 from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.sitemaps.views import sitemap
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from app import views_panel as panel_views
 from app.views import (home_page, blog_list, blog_detail, contact_page, about_page,
@@ -58,6 +58,8 @@ urlpatterns = [
     path('features/', features_page, name='features'),
     # رزومه و نمونه‌کارِ تیم: /team/ ، /team/<نامک>/ (+pdf/ ، portfolio/) ، /portfolio/
     path('', include('portfolio.urls')),
+    # آدرسِ سنتیِ /favicon.ico (مرورگرها خودشان می‌پرسند؛ پیش‌تر ۴۰۴ بود و هر بارگذاری یک خطای کنسول می‌ساخت) ← لوگوی موجودِ سایت
+    path('favicon.ico', RedirectView.as_view(url='/static/img/logo.webp', permanent=True), name='favicon'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
     path(
         'robots.txt',
