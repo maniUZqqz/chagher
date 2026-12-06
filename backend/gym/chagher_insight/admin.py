@@ -47,7 +47,7 @@ class CameFromCampaignFilter(admin.SimpleListFilter):
         return [(c.pk, c.name) for c in CampaignLink.objects.order_by('name')[:60]]
 
     def queryset(self, request, qs):
-        """کاربرانِ بازدیدکننده‌هایی که اولین یا آخرین کمپینشان همین است."""
+        """کاربرانِ بازدیدکننده‌هایی که «اولین کمپینشان» همین است (فقط first_campaign، نه آخرین کمپین؛ همان تعریفِ «خریدارانِ کمپین»)."""
         v = self.value()
         if v and v.isdigit():
             return qs.filter(insight_visitors__first_campaign_id=int(v)).distinct()
@@ -124,10 +124,10 @@ class PurchaseCampaignFilter(admin.SimpleListFilter):
         return [(c.pk, c.name) for c in CampaignLink.objects.order_by('name')[:60]]
 
     def queryset(self, request, qs):
-        """خریدهایی که کاربرشان از طریقِ بازدیدکننده‌ای با آن کمپین (اولین کمپین) شناخته می‌شود."""
+        """خریدهایی که کاربرشان «خریدارِ این کمپین» است؛ تعریف از `conversions.campaign_buyer_ids` (همان که ردیف‌های پرداختِ صفحهٔ کمپین را می‌شمارد)."""
         v = self.value()
         if v and v.isdigit():
-            return qs.filter(user__insight_visitors__first_campaign_id=int(v)).distinct()
+            return qs.filter(user_id__in=conversions.campaign_buyer_ids(v))
         return qs
 
 

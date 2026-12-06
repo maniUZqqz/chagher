@@ -119,12 +119,12 @@ class CampaignAndHeatmapTests(MarketingAdminBase):
         rows = {r['label']: r['value'] for r in p['extra']['rows']}
         self.assertEqual(rows['کاربرِ چغر که از این کمپین آمده (ثبت‌نام‌شده یا واردشده)'], '۱')
         self.assertEqual(rows['ثبت‌نامِ جدید پس از اولین کلیکِ کمپین'], '۱')
-        self.assertEqual(rows['پرداختِ موفق (تعداد)'], '۱')
-        self.assertEqual(rows['رسیدِ کارت‌به‌کارتِ منتظرِ تأیید'], '۱')
-        self.assertIn('۲۰۰٬۰۰۰', rows['مبلغِ پرداخت‌های موفق'].replace(',', '٬'))
+        self.assertEqual(rows['پرداختِ موفقِ خریدارانِ این کمپین (تعداد)'], '۱')
+        self.assertEqual(rows['رسیدِ کارت‌به‌کارتِ منتظرِ تأییدِ خریدارانِ این کمپین'], '۱')
+        self.assertIn('۲۰۰٬۰۰۰', rows['مبلغِ پرداخت‌های موفقِ خریدارانِ این کمپین'].replace(',', '٬'))
         html = self.client.get(reverse('admin:nm_insight_campaignlink_change', args=[self.camp.pk])).content.decode()
         self.assertIn('پرداختِ موفق', html)
-        self.assertIn('/admin/app/tokenpurchase/?status__exact=paid', html)
+        self.assertIn('/admin/app/tokenpurchase/?buyer_campaign=%d&amp;status__exact=paid' % self.camp.pk, html)       # فقط خریدارانِ همین کمپین
 
     def test_campaign_signup_is_not_counted_for_users_who_registered_before_the_click(self):
         """کاربری که پیش از اولین کلیکِ کمپین ثبت‌نام کرده «ثبت‌نامِ جدید» حساب نمی‌شود (ولی «کاربرِ آمده از کمپین» هست)."""

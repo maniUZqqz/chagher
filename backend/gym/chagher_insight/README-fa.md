@@ -12,13 +12,13 @@
 | `signals.py` | رویدادِ `purchase` وقتی `TokenPurchase` پرداخت‌شده شد؛ پاک‌کردنِ دادهٔ تحلیلیِ کاربرِ حذف‌شده؛ سیگنالِ ورودِ بدونِ شمارهٔ خام |
 | `adapters.py` | `resolve_user` (USER_RESOLVER)، `optout_checker`، `sms_adapter` (پیش‌فرض خاموش)، برچسبِ کاربر |
 | `admin.py` | ادمینِ چغر ⇄ «کنترل بازدید»: پنلِ «📈 مارکتینگ» در صفحهٔ هر کاربر، ستونِ «آخرین بازدید»، فیلترهای «بازدید ثبت‌شده» و «از کدام کمپین»، و «مارکتینگِ خریدار» در خریدِ توکن (ارثبری از ادمین‌های `app`) |
-| `conversions.py` | قلاب‌های فقط‌خواندنیِ `CAMPAIGN_CONVERSIONS` (ثبت‌نام/سفارش/پرداختِ هر کمپین) و `TIMELINE_EXTRA` (ثبت‌نام، سفارش، برنامه روی خط زمانیِ کاربر) و جدولِ کسب‌وکارِ پنلِ کاربر |
+| `conversions.py` | قلاب‌های فقط‌خواندنیِ `CAMPAIGN_CONVERSIONS` (ثبت‌نام/سفارش/پرداختِ هر کمپین؛ سفارش و پرداخت فقط خریدارانِ همان کمپین با `campaign_buyer_ids`، و هر ردیفِ لینک‌دار `n` = تعدادِ ردیف‌های لینکش را دارد) و `TIMELINE_EXTRA` (ثبت‌نام، سفارش، برنامه روی خط زمانیِ کاربر) و جدولِ کسب‌وکارِ پنلِ کاربر |
 | `conf.py` | تنظیماتِ `CHAGHER_INSIGHT` با پیش‌فرضِ امن |
 | `apps.py` | وصل‌کردنِ سیگنال‌ها در `ready()` |
 | `management/commands/chagher_insight_setup.py` | ساختِ قیف‌ها، امتیازِ سرنخ، قانون‌های هشدار/یادآوری (غیرفعال) و (با `--examples`) سه لینکِ کمپین |
 | `templates/admin/nm_insight/` | سه قالبِ همنامِ بسته (نقشهٔ حرارتی، بازپخش، سرعت) با یادداشتِ «فقط برای صفحه‌های وب، نه اپ»؛ برای همین `chagher_insight` باید پیش از `nm_insight` در `INSTALLED_APPS` باشد |
 | `deploy/` | هشت فایلِ systemd (چهار سرویس + چهار تایمر)، `install_timers.sh` و (۱٫۱٫۵) `ghost_cleanup.sh` — پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح»: آزمایشی؛ `--apply` اول نسخهٔ sqlite3-backup در `/root/backups/chg_lofix-<تاریخ>/` می‌گیرد |
-| `tests/` | ۹۴ آزمون (شناسه، middleware، رویدادها، سیگنال‌ها، آداپتورها، setup، صفحه‌ها و ادمین، مسیرِ کاملِ مشتری، `test_marketing_links.py`: ارتباط‌های ادمین، `test_all_entries.py`: خزندهٔ همهٔ ۳۳ ورودیِ منو) |
+| `tests/` | ۱۱۸ آزمون (شناسه، middleware، رویدادها، سیگنال‌ها، آداپتورها، setup، صفحه‌ها و ادمین، مسیرِ کاملِ مشتری، `test_marketing_links.py`: ارتباط‌های ادمین، `test_all_entries.py`: خزندهٔ همهٔ ۳۳ ورودیِ منو، `test_campaign_payments.py`: پرداختِ صفحهٔ کمپین فقط خریدارانِ همان کمپین و عدد == ردیف‌ها، `test_seeded_counts.py`: دنیای ساختگیِ کامل (آزمایش، خطا، هشدار، یادآوری، ضبط، آمار) با «عدد == ردیف‌ها» در همهٔ ورودی‌ها، `test_docs_consistent.py`: شمارِ آزمون و نسخهٔ نوشته‌شده در مستندات) |
 
 خارج از این پوشه (تغییرهای کوچک در فایل‌های موجود): `gym/settings_server.py` (بلوکِ nm_insight)، `gym/urls.py` (`include('nm_insight.urls')` فقط اگر بسته نصب است)، `app/admin_layout.py` (گروهِ «کنترل بازدید» در منوی ادمین)، `app/templates/app/base.html` (یک خط: تگِ ردیاب)، `app/templatetags/chagher_insight_tags.py`.
 

@@ -6,7 +6,11 @@
 و تابعِ user_business_html(user) که پنلِ ادمینِ کاربر کنارِ خلاصهٔ مارکتینگِ بسته می‌گذارد.
 
 تعریفِ «از این کمپین»: کاربرِ پروژه‌ای که یکی از بازدیدکننده‌هایش (یا نشست‌هایش) با لینک/QR همین کمپین آمده؛ اولین لمس = اولین نشستِ کمپین.
-ثبت‌نام «بعد از کمپین» یعنی date_joined پس از اولین لمس؛ پرداخت = TokenPurchase با وضعیتِ paid که پس از اولین لمس ساخته شده.
+ثبت‌نام «بعد از کمپین» یعنی date_joined پس از اولین لمس.
+
+«خریدارانِ این کمپین» (۱٫۱٫۶، یک تعریفِ مشترک): کاربری که یکی از بازدیدکننده‌هایش اولین‌بار با این کمپین آمده (`Visitor.first_campaign`). همین تعریف
+هم فیلترِ «خریدار از کدام کمپین آمده» (`?buyer_campaign=`) در فهرستِ خریدها را می‌سازد (`campaign_buyer_ids`) و هم ردیف‌های «سفارش/رسید/پرداخت» صفحهٔ کمپین را
+می‌شمارد؛ پس عددِ هر ردیف دقیقاً با ردیف‌های لینکش برابر است (آزمون: `tests/test_campaign_payments.py`).
 """
 import logging
 
@@ -16,6 +20,9 @@ from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 log = logging.getLogger('chagher_insight')
+
+#: بیشینهٔ شناسه‌های کاربر در نشانیِ `?id__in=` (نشانیِ بلندتر از ~۸ کیلوبایت را nginx رد می‌کند)؛ بیشتر از این فهرست با فیلترِ «از کدام کمپین آمده» باز می‌شود
+MAX_ID_LINK = 800
 
 #: فهرستِ وضعیت‌های خرید برای نمایش (همان برچسب‌های مدل)
 PURCHASE_LABELS = {'pending': 'در انتظار پرداخت', 'awaiting_receipt': 'در انتظار رسید', 'under_review': 'رسید در انتظار تأیید', 'paid': 'پرداخت‌شده',
@@ -39,6 +46,15 @@ def _admin_url(name, *args):
         return None
 
 
+def campaign_buyer_ids(campaign_id):
+    """زیرپرسشِ شناسهٔ کاربرانِ «خریدارانِ این کمپین»: کاربرانی که بازدیدکننده‌ای با `first_campaign` = همین کمپین دارند (هر کاربر یک بار، بدونِ join تکراری).
+
+    ورودی: شناسهٔ کمپین (عدد یا رشتهٔ عددی). خروجی: queryset از user_id برای `TokenPurchase.objects.filter(user_id__in=...)`. تنها منبعِ تعریفِ «خریدارِ کمپین» است
+    و هم ادمینِ خرید (`PurchaseCampaignFilter`) و هم `campaign_conversions` از آن می‌خوانند. فقط می‌خواند."""
+    from nm_insight.models import Visitor
+    return Visitor.objects.filter(first_campaign_id=int(campaign_id), user_id__isnull=False).values('user_id')
+
+
 def first_touch_by_user(campaign, user_ids):
     """{شناسهٔ کاربر: زمانِ اولین نشستِ این کمپین} برای کاربرهای داده‌شده؛ از نشستِ خودِ کاربر یا نشستِ بازدیدکننده‌هایش."""
     from nm_insight.models import Session
@@ -56,40 +72,42 @@ def first_touch_by_user(campaign, user_ids):
 def campaign_conversions(campaign, user_ids):
     """قلابِ CAMPAIGN_CONVERSIONS: ثبت‌نام، سفارش و پرداختِ واقعیِ چغر برای کاربرهای یک کمپین.
 
-    ورودی: campaign (CampaignLink) و فهرستِ شناسهٔ کاربرهایی که از آن آمده‌اند. خروجی: {"rows": [{label, value, url}], "users": [...]}.
+    ورودی: campaign (CampaignLink) و فهرستِ شناسهٔ کاربرهایی که از آن آمده‌اند. خروجی: {"rows": [{label, value, url, n}], "users": [...]} که `n` (اختیاری) تعدادِ ردیف‌هایی است
+    که لینکِ ردیف باید نشان بدهد؛ بسته آن را در `data-n` می‌گذارد و آزمون‌ها «n == ردیف‌های لینک» را می‌سنجند (۱٫۱٫۶).
     """
     from app.models import CustomUser, TokenPurchase
-    if not user_ids:
-        return {'rows': [{'label': 'کاربرِ ثبت‌نام‌شده/واردشده از این کمپین', 'value': '۰', 'url': None}], 'users': []}
-    touch = first_touch_by_user(campaign, user_ids)
-    users = {u.pk: u for u in CustomUser.objects.filter(pk__in=user_ids)}
+    # «کاربرانِ کمپین» از نشست‌های ۳۶۵ روزِ اخیر می‌آیند (user_ids)؛ «خریدارانِ کمپین» از اولین کمپینِ بازدیدکننده‌اند و به آن بازه بسته نیستند، پس ردیف‌های خرید همیشه ساخته می‌شوند
+    touch = first_touch_by_user(campaign, user_ids) if user_ids else {}
+    users = {u.pk: u for u in CustomUser.objects.filter(pk__in=user_ids)} if user_ids else {}
     after = [uid for uid, u in users.items() if uid in touch and u.date_joined >= touch[uid]]
     list_url = _admin_url('admin:app_customuser_changelist')
-    rows = [{'label': 'کاربرِ چغر که از این کمپین آمده (ثبت‌نام‌شده یا واردشده)', 'value': _fa(len(users)),
-             'url': '%s?id__in=%s' % (list_url, ','.join(str(i) for i in sorted(users))) if list_url and users else None},
-            {'label': 'ثبت‌نامِ جدید پس از اولین کلیکِ کمپین', 'value': _fa(len(after)),
-             'url': '%s?id__in=%s' % (list_url, ','.join(str(i) for i in sorted(after))) if list_url and after else None}]
+    rows = [_user_row('کاربرِ چغر که از این کمپین آمده (ثبت‌نام‌شده یا واردشده)', sorted(users), list_url, campaign.pk),
+            _user_row('ثبت‌نامِ جدید پس از اولین کلیکِ کمپین', sorted(after), list_url, campaign.pk)]
+    # سفارش/رسید/پرداخت: «خریدارانِ این کمپین» با همان تعریفِ فیلترِ buyer_campaign؛ لینک همان فیلتر (+ وضعیت) است، پس عدد == ردیف‌ها
     pur_url = _admin_url('admin:app_tokenpurchase_changelist')
-    buyers = set(users)
-    qs = TokenPurchase.objects.filter(user_id__in=buyers)
-    ordered = paid_n = 0
-    paid_sum = 0
-    review = 0
-    for p in qs.only('user_id', 'status', 'final_price', 'created_at'):
-        t0 = touch.get(p.user_id)
-        if t0 is None or p.created_at < t0:
-            continue
-        ordered += 1
-        if p.status == 'paid':
-            paid_n += 1
-            paid_sum += p.final_price or 0
-        elif p.status == 'under_review':
-            review += 1
-    rows += [{'label': 'سفارشِ توکن پس از اولین کلیک (هر وضعیت)', 'value': _fa(ordered), 'url': pur_url},
-             {'label': 'رسیدِ کارت‌به‌کارتِ منتظرِ تأیید', 'value': _fa(review), 'url': '%s?status__exact=under_review' % pur_url if pur_url and review else None},
-             {'label': 'پرداختِ موفق (تعداد)', 'value': _fa(paid_n), 'url': '%s?status__exact=paid' % pur_url if pur_url and paid_n else None},
-             {'label': 'مبلغِ پرداخت‌های موفق', 'value': '%s تومان' % _fa(paid_sum), 'url': None}]
+    qs = TokenPurchase.objects.filter(user_id__in=campaign_buyer_ids(campaign.pk))
+    n_all = qs.count()
+    n_review = qs.filter(status='under_review').count()
+    paid = qs.filter(status='paid')
+    n_paid = paid.count()
+    paid_sum = paid.aggregate(s=Sum('final_price'))['s'] or 0
+    base = '%s?buyer_campaign=%d' % (pur_url, campaign.pk) if pur_url else None
+    rows += [{'label': 'سفارشِ توکنِ خریدارانِ این کمپین (هر وضعیت)', 'value': _fa(n_all), 'url': base if n_all else None, 'n': n_all},
+             {'label': 'رسیدِ کارت‌به‌کارتِ منتظرِ تأییدِ خریدارانِ این کمپین', 'value': _fa(n_review), 'url': '%s&status__exact=under_review' % base if base and n_review else None,
+              'n': n_review},
+             {'label': 'پرداختِ موفقِ خریدارانِ این کمپین (تعداد)', 'value': _fa(n_paid), 'url': '%s&status__exact=paid' % base if base and n_paid else None, 'n': n_paid},
+             {'label': 'مبلغِ پرداخت‌های موفقِ خریدارانِ این کمپین', 'value': '%s تومان' % _fa(paid_sum), 'url': None}]
     return {'rows': rows, 'users': sorted(users)}
+
+
+def _user_row(label, ids, list_url, campaign_id):
+    """یک ردیفِ «کاربرانِ کمپین» با لینک به فهرستِ کاربران (`?id__in=`)؛ اگر شناسه‌ها از MAX_ID_LINK بیشتر باشند لینک به فیلترِ «از کدام کمپین آمده» می‌رود و `n` نمی‌گذارد
+    (آن فیلتر فقط اولین‌ورودها را می‌شمارد، پس با عددِ این ردیف یکی نیست؛ برچسب هم می‌گوید). ورودی: برچسب، شناسه‌های مرتب، نشانیِ فهرست، شناسهٔ کمپین. خروجی: dict ردیف."""
+    if not ids or not list_url:
+        return {'label': label, 'value': _fa(len(ids)), 'url': None, 'n': len(ids)}
+    if len(ids) <= MAX_ID_LINK:
+        return {'label': label, 'value': _fa(len(ids)), 'url': '%s?id__in=%s' % (list_url, ','.join(str(i) for i in ids)), 'n': len(ids)}
+    return {'label': label + ' (پیوند: فقط کسانی که اولین‌بار از این کمپین آمدند)', 'value': _fa(len(ids)), 'url': '%s?mkt_campaign=%d' % (list_url, campaign_id), 'n': None}
 
 
 def timeline_extra(user_id):

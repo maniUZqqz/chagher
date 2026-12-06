@@ -1,4 +1,6 @@
-"""آزمونِ «همهٔ ورودی‌های منوی کنترل بازدید در ادمینِ چغر یک سامانهٔ متصل‌اند» (nm_insight ۱٫۱٫۳).
+"""آزمونِ «یک سامانهٔ متصل» (۱٫۱٫۳): هر ۳۳ ورودیِ منوی کنترل بازدید در ادمینِ چغر باز می‌شود و لینک‌هایش کار می‌کند؛ پنلِ کاربر (A/B، خطا، سبد، کوهورت)؛ کمپین ⇄ ثبت‌نام و پرداخت؛ ورودِ کاربرِ قدیمی سابقهٔ ناشناس را ادغام می‌کند.
+
+جزئیات:
 
 برای هر یک از ۳۳ ورودیِ بخشِ «کنترل بازدید و بازخورد مارکتینگ» (۳۱ ورودیِ تصویرِ مالک + «صفحه‌های سایت» + «خط زمانیِ فعالیتِ کاربر») روی ادمینِ واقعیِ چغر:
 فهرست/گزارش و صفحهٔ جزئیات باز می‌شود، لینک‌های آن‌ها به ورودی‌های دیگر باز می‌شوند، و پنلِ «مارکتینگ» کاربرِ چغر همهٔ مسیرِ او را (A/B، خطا، سبد، کوهورت) دارد.
@@ -24,36 +26,46 @@ REPORTS = ["dashboardpage", "onlinepage", "mappage", "funnelreportpage", "cohort
            "replaypage", "performancepage", "botpage", "timelinepage"]
 
 
+def seed_all_entries_world(self):
+    """داده‌های تکمیلیِ «دنیای کاملِ ساختگی» (A/B، خطای جاوااسکریپت، سرعت، هشدار، یادآوری، آمار روزانه، اجرای تحلیل) را روی یک MarketingAdminBase می‌سازد.
+
+    جدا از کلاس است تا هم `AllEntriesTests` و هم `test_seeded_counts.SeededCountsTests` همین دنیا را بسازند (روی سایتِ زنده این رابطه‌ها خالی‌اند، پس فقط
+    با دادهٔ ساختگی می‌شود زنجیره‌هایشان را کلیک کرد). ورودی: نمونهٔ آزمون (self، پس از super().setUp()). اثر: ردیف‌های ساختگی در دیتابیسِ آزمون و ویژگی‌های
+    self.err، self.exp، self.cart_rule، self.run."""
+    from nm_insight.models import (AlertLog, AlertRule, AnalysisRun, CartReminderRule, ClientError, DailyStat, DeviceInfo, Event, Experiment, ExperimentVariant,
+                                   PerfSample, ReminderLog, Session, Source, Visitor)
+    now = timezone.now()
+    t = now - timedelta(hours=2)
+    src = Source.objects.create(key='s' * 40, channel='instagram', utm_source='instagram', utm_campaign=self.camp.slug)
+    dev = DeviceInfo.objects.create(key='d' * 40, device_type='mobile', is_mobile=True, browser_family='Chrome', os_family='Android')
+    Session.objects.filter(pk=self.s_web.pk).update(source=src, device=dev)
+    Visitor.objects.filter(pk=self.web.pk).update(first_source=src, device=dev)
+    self.err = ClientError.objects.create(fingerprint='f' * 40, message='TypeError: x is undefined', path='/features/', page=self.page, count=2, last_seen=now)
+    self.err.sessions.add(self.s_web)
+    PerfSample.objects.create(ts=t, session=self.s_web, path='/features/', page=self.page, ttfb=100, fcp=800, lcp=1900, cls=0.01, load_ms=2300, device_type='pc')
+    self.exp = Experiment.objects.create(name='آزمایش دکمهٔ شروع', key='cta', status='running', started_at=t - timedelta(days=1), page_path='/features/', goal_event_type='signup')
+    ExperimentVariant.objects.create(experiment=self.exp, key='A', is_control=True)
+    ExperimentVariant.objects.create(experiment=self.exp, key='B')
+    for vis, ses, var in ((self.web, self.s_web, 'B'), (self.anon, self.s_anon, 'A')):
+        Event.objects.create(visitor=vis, session=ses, user=ses.user, type='custom', name='ab_exposure', path='/features/', ts=t, props={'experiment': 'cta', 'variant': var})
+    rule = AlertRule.objects.first() or AlertRule.objects.create(name='جهش ترافیک', kind='traffic_spike')
+    AlertLog.objects.create(rule=rule, kind=rule.kind, message='نمونه', value=30, baseline=10)
+    self.cart_rule = CartReminderRule.objects.first() or CartReminderRule.objects.create(name='یادآوری سبد')
+    cart = Event.objects.create(visitor=self.web, session=self.s_web, user=self.user, type='add_to_cart', path='/panel/', ts=t)
+    ReminderLog.objects.create(rule=self.cart_rule, visitor=self.web, user=self.user, channel='sms', status='dry', reason='dry_run', cart_event=cart)
+    DailyStat.objects.create(date=(now - timedelta(days=120)).date(), kind='event_type', key='pageview', count=10, uniques=4)
+    run = AnalysisRun.objects.create(kind='predictions', method='rule', n_samples=3, finished_at=now)
+    self.run = run
+    Visitor.objects.filter(pk=self.web.pk).update(analysis_run=run)
+
+
 class AllEntriesTests(MarketingAdminBase):
     """دنیای ساختگیِ MarketingAdminBase + داده‌ی A/B، خطا، سرعت، هشدار، یادآوری، آمار روزانه و اجرای تحلیل؛ سپس خزیدن در همهٔ ورودی‌ها."""
 
     def setUp(self):
-        """داده‌های تکمیلی را مستقیم در دیتابیسِ آزمون می‌سازد."""
+        """داده‌های تکمیلی را مستقیم در دیتابیسِ آزمون می‌سازد (seed_all_entries_world)."""
         super().setUp()
-        from nm_insight.models import (AlertLog, AlertRule, AnalysisRun, CartReminderRule, ClientError, DailyStat, DeviceInfo, Event, Experiment, ExperimentVariant,
-                                       PerfSample, ReminderLog, Session, Source, Visitor)
-        now = timezone.now()
-        t = now - timedelta(hours=2)
-        src = Source.objects.create(key='s' * 40, channel='instagram', utm_source='instagram', utm_campaign=self.camp.slug)
-        dev = DeviceInfo.objects.create(key='d' * 40, device_type='mobile', is_mobile=True, browser_family='Chrome', os_family='Android')
-        Session.objects.filter(pk=self.s_web.pk).update(source=src, device=dev)
-        Visitor.objects.filter(pk=self.web.pk).update(first_source=src, device=dev)
-        self.err = ClientError.objects.create(fingerprint='f' * 40, message='TypeError: x is undefined', path='/features/', page=self.page, count=2, last_seen=now)
-        self.err.sessions.add(self.s_web)
-        PerfSample.objects.create(ts=t, session=self.s_web, path='/features/', page=self.page, ttfb=100, fcp=800, lcp=1900, cls=0.01, load_ms=2300, device_type='pc')
-        self.exp = Experiment.objects.create(name='آزمایش دکمهٔ شروع', key='cta', status='running', started_at=t - timedelta(days=1), page_path='/features/', goal_event_type='signup')
-        ExperimentVariant.objects.create(experiment=self.exp, key='A', is_control=True)
-        ExperimentVariant.objects.create(experiment=self.exp, key='B')
-        for vis, ses, var in ((self.web, self.s_web, 'B'), (self.anon, self.s_anon, 'A')):
-            Event.objects.create(visitor=vis, session=ses, user=ses.user, type='custom', name='ab_exposure', path='/features/', ts=t, props={'experiment': 'cta', 'variant': var})
-        rule = AlertRule.objects.first() or AlertRule.objects.create(name='جهش ترافیک', kind='traffic_spike')
-        AlertLog.objects.create(rule=rule, kind=rule.kind, message='نمونه', value=30, baseline=10)
-        self.cart_rule = CartReminderRule.objects.first() or CartReminderRule.objects.create(name='یادآوری سبد')
-        cart = Event.objects.create(visitor=self.web, session=self.s_web, user=self.user, type='add_to_cart', path='/panel/', ts=t)
-        ReminderLog.objects.create(rule=self.cart_rule, visitor=self.web, user=self.user, channel='sms', status='dry', reason='dry_run', cart_event=cart)
-        DailyStat.objects.create(date=(now - timedelta(days=120)).date(), kind='event_type', key='pageview', count=10, uniques=4)
-        run = AnalysisRun.objects.create(kind='predictions', method='rule', n_samples=3, finished_at=now)
-        Visitor.objects.filter(pk=self.web.pk).update(analysis_run=run)
+        seed_all_entries_world(self)
 
     def _get(self, url):
         """GET با پیگیریِ تغییرمسیر (فقط «تنظیمات» تغییرمسیر دارد)؛ ۲۰۰ لازم است."""

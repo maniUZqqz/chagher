@@ -49,7 +49,7 @@ EXTRA = [
     ('backend/gym/accounting/templates/admin/accounting/*', 'قالب‌های صفحه‌های حسابداری در ادمین (گزارش‌ها، فرم‌های ساده، بستنِ سال، راهنما).'),
     ('backend/gym/chagher_insight/README-fa.md', 'راهنمای کوتاهِ اتصالِ چغر به «کنترل بازدید و بازخورد مارکتینگ»: فایل‌ها، اجرای آزمون، افزودنِ رویدادِ تازه.'),
     ('backend/gym/chagher_insight/templates/admin/nm_insight/*', 'قالب‌های همنامِ nm_insight که همان را extends می‌کنند و در صفحه‌های نقشهٔ حرارتی/بازپخش/سرعت یادداشتِ «فقط برای وب» می‌گذارند.'),
-    ('backend/gym/chagher_insight/deploy/*', 'تایمرهای systemd (flush هر ۳۰ ثانیه، هشدار/یادآوری هر دقیقه، تحلیلِ شبانه، GeoIP ماهانه) و install_timers.sh؛ فقط روی سرور نصب می‌شوند.'),
+    ('backend/gym/chagher_insight/deploy/*', 'تایمرهای systemd (flush هر ۳۰ ثانیه، هشدار/یادآوری هر دقیقه، تحلیلِ شبانه، GeoIP ماهانه)، install_timers.sh و ghost_cleanup.sh (پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح»، با پشتیبانِ sqlite3-backup)؛ فقط روی سرور نصب می‌شوند.'),
     ('backend/gym/portfolio/templates/portfolio/*', 'قالب‌های رزومه و نمونه‌کارِ تیم (فهرست، رزومه، PDF، پروژه).'),
     ('backend/gym/portfolio/templates/admin/*', 'قالب‌های سفارشیِ فهرستِ ادمینِ اعضا و پروژه‌ها.'),
     ('backend/gym/pdf_generator/assets/*', 'لوگو و واترمارکِ چغر برای PDF.'),
