@@ -345,6 +345,9 @@ body > header {
             min-width: 20px;
         }
 
+        /* جای نمادِ اینماد در پاورقی: وسط‌چین، با فاصله از متنِ حقوق */
+        .trust-seals { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+        .trust-seals img { max-height: 96px; width: auto; }
         .footer-bottom {
             border-top: 1px solid rgba(255,255,255,0.1);
             padding-top: 25px;
@@ -697,6 +700,8 @@ body > header {
             </div>
             <div class="footer-bottom">
                 <p>&copy; {% now "Y" %} چغر. تمامی حقوق محفوظ است.</p>
+                {# نمادِ اعتمادِ الکترونیکی (اینماد): کدِ رسمیِ اینماد، بی‌تغییر. rel="noopener/noreferrer" نگذارید؛ به گفتهٔ اینماد نماد را از نمایش می‌اندازد. #}
+                <div class="trust-seals"><a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9193156&Code=hohGvXSkXvoQq2h2yTvwlgTB55s6VfQe'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9193156&Code=hohGvXSkXvoQq2h2yTvwlgTB55s6VfQe' alt='' style='cursor:pointer' code='hohGvXSkXvoQq2h2yTvwlgTB55s6VfQe'></a></div>
             </div>
         </div>
     </footer>
