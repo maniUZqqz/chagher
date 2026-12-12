@@ -70,3 +70,29 @@ class DocsConsistentTests(unittest.TestCase):
         as_t = lambda v: tuple(int(x) for x in v.split('.'))      # noqa: E731
         self.assertGreaterEqual(as_t(ver), as_t(w.group(1)))
         self.assertEqual(w.group(1), ver, 'requirements.txt باید همان نسخهٔ نصب‌شده را بگوید')
+
+    def test_install_step_names_the_current_wheel_and_its_real_hash(self):
+        """گامِ «۲) بسته» در راهنمای نصبِ INSIGHT-fa.md همان wheel (نسخه + sha256) را می‌گوید که requirements.txt می‌گوید؛ و اگر wheel روی دیسک هست، هشِ نوشته‌شده هشِ واقعیِ فایل است.
+
+        ایرادِ بازبینیِ مستقل (۱۴۰۵/۰۹/۱۶): این گام هنوز `nm_insight-1.1.1` و هشِ ۱٫۱٫۱ را می‌گفت؛ کسی که از روی راهنما نصبِ تازه می‌کرد نسخه‌ای می‌گرفت که ادمینِ فعلی کار نمی‌کرد.
+        خطوطِ «تاریخچه» (به‌روزرسانیِ ۱٫۱٫۱، ۱٫۱٫۳ ...) عمداً قدیمی می‌مانند و سنجیده نمی‌شوند."""
+        import hashlib
+        import nm_insight
+        ver = nm_insight.__version__
+        doc = _read(os.path.join(self.docs, 'INSIGHT-fa.md'))
+        step = [ln for ln in doc.splitlines() if ln.startswith('۲) **بسته**')]
+        self.assertEqual(len(step), 1, 'گامِ «۲) **بسته**» باید دقیقاً یک بار در INSIGHT-fa.md باشد')
+        w = re.search(r'nm_insight-(\d+\.\d+\.\d+)-py3-none-any\.whl', step[0])
+        self.assertIsNotNone(w, 'گامِ بسته باید نامِ wheel را بگوید')
+        self.assertEqual(w.group(1), ver, 'گامِ نصب در INSIGHT-fa.md باید wheelِ نصب‌شدهٔ %s را بگوید' % ver)
+        doc_sha = re.search(r'sha256[^`]*`([0-9a-f]{64})`', step[0])
+        self.assertIsNotNone(doc_sha, 'هشِ sha256 در گامِ بسته نیست')
+        req = _read(os.path.join(str(settings.BASE_DIR), 'requirements.txt'))
+        req_sha = re.search(r'sha256 ([0-9a-f]{64})', req)
+        self.assertIsNotNone(req_sha, 'requirements.txt باید هشِ wheel را بگوید')
+        self.assertEqual(doc_sha.group(1), req_sha.group(1), 'هشِ INSIGHT-fa.md با هشِ requirements.txt فرق دارد')
+        whl = '/opt/nm-insight/dist/nm_insight-%s-py3-none-any.whl' % ver
+        if os.path.isfile(whl):
+            with open(whl, 'rb') as fh:
+                self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), doc_sha.group(1), 'هشِ نوشته‌شده هشِ واقعیِ wheel نیست')
+

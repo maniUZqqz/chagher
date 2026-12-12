@@ -126,3 +126,27 @@ class CampaignPaymentLinksTests(MarketingAdminBase):
         rows = self.rows(empty)
         for label in ('سفارشِ توکنِ خریدارانِ این کمپین (هر وضعیت)', 'پرداختِ موفقِ خریدارانِ این کمپین (تعداد)'):
             self.assertEqual((rows[label]['value'], rows[label]['url'], rows[label]['n']), ('۰', None, 0))
+
+    def test_check_counts_command_walks_the_real_admin_with_campaign_buyers(self):
+        """فرمانِ `nm_insight_check_counts` (nm_insight ۱٫۱٫۷) روی ادمینِ واقعیِ چغر با خریدارانِ دو کمپین هیچ ناهمخوانی نمی‌بیند و لینک‌های پرداختِ کمپین را هم می‌سنجد.
+
+        این همان بازبینی است که بعد از اولین خریدِ واقعیِ کمپین‌دار روی سایتِ زنده زده می‌شود: صفحهٔ هر دو کمپین باز می‌شود و هر لینکِ `?buyer_campaign=` با `data-n` سنجیده می‌شود."""
+        from io import StringIO
+        from django.core.management import call_command
+        from nm_insight import countcheck
+        seen = []
+        real = countcheck.rows_of
+
+        def spy(url, user, cache=None):
+            """هر نشانی را که بازبین باز می‌کند ثبت می‌کند و نتیجه را از `rows_of` ِ واقعی می‌گیرد."""
+            seen.append(url)
+            return real(url, user, cache)
+        out = StringIO()
+        with mock.patch.object(countcheck, 'rows_of', spy):
+            call_command('nm_insight_check_counts', '--days', '30', stdout=out)
+        text = out.getvalue()
+        self.assertIn('ناهمخوانی: 0', text, text[-600:])
+        self.assertIn('همه‌چیز یکی است', text)
+        pay = [u for u in seen if '/tokenpurchase/' in u and 'buyer_campaign=%d' % self.camp.pk in u]
+        self.assertGreaterEqual(len(pay), 3, 'لینک‌های پرداختِ کمپین الف باید سنجیده شده باشند: %s' % seen[-8:])
+
