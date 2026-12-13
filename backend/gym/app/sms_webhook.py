@@ -1,8 +1,12 @@
 """
-Webhook دریافت JSON کد تایید.
-این endpoint همان چیزی است که SMS_HOOK_URL به آن POST می‌کند.
+Webhookِ آزمایشیِ دریافتِ JSON کد تایید (فقط توسعهٔ محلی؛ روی سرور ۴۰۴ است).
+
+این endpoint همان چیزی بود که SMS_HOOK_URL به آن POST می‌کرد؛ ولی هیچ کدی از SMS_HOOK_URL استفاده نمی‌کند (ارسالِ کد از راهِ صفِ SMSOutbox و گوشیِ فرستنده است).
+تا ۱۴۰۵/۰۹/۲۱ روی سرورِ زنده بدونِ احرازِ هویت هر JSONی را در لاگ و در /tmp/sms_webhook.log می‌نوشت (کدهای پیامکی به‌صورتِ متنِ ساده + راهِ پر‌کردنِ دیسک).
+حالا روی سرور (CHAGHER_PRODUCTION) ۴۰۴ می‌دهد؛ در توسعه فقط تعدادِ کلیدها را لاگ می‌کند و هیچ محتوایی (کد) نه در لاگ می‌آید و نه در فایل.
 """
 import logging
+from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -10,30 +14,28 @@ import json
 
 logger = logging.getLogger(__name__)
 
+# بزرگ‌ترین بدنهٔ پذیرفته‌شده (بایت)
+_MAX_BODY = 4096
+
 
 @csrf_exempt
 @require_POST
 def sms_webhook(request):
     """
-    دریافت JSON به فرمت: {"09225674948": "1234"}
-    فعلاً کد را در لاگ ثبت می‌کند.
+    (فقط توسعه) دریافت JSON به فرمت: {"09225674948": "1234"}؛ روی سرور ۴۰۴.
+    فقط تعدادِ ورودی‌ها لاگ می‌شود؛ شماره‌ها و کدها هیچ‌جا ثبت نمی‌شوند.
     """
+    if getattr(settings, 'CHAGHER_PRODUCTION', False):
+        return JsonResponse({'detail': 'Not found.'}, status=404)
+
+    body = request.body or b''
+    if len(body) > _MAX_BODY:
+        return JsonResponse({'error': 'Payload too large'}, status=413)
     try:
-        payload = json.loads(request.body.decode('utf-8'))
+        payload = json.loads(body.decode('utf-8'))
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        logger.error(f"SMS webhook: invalid JSON - {exc}")
+        logger.error("SMS webhook: invalid JSON - %s", type(exc).__name__)
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
-    logger.info(f"📱 SMS WEBHOOK دریافت کرد: {payload}")
-
-    # اینجا می‌تونی به سرویس پیامک واقعی وصل کنی
-    # مثلاً کاوه‌نگار، ملی‌پیامک، فراز اس‌ام‌اس و ...
-
-    # برای تست: کد را در فایل هم ذخیره می‌کنیم که راحت‌تر ببینی
-    try:
-        with open('/tmp/sms_webhook.log', 'a', encoding='utf-8') as f:
-            f.write(json.dumps(payload, ensure_ascii=False) + '\n')
-    except Exception as exc:
-        logger.warning(f"Could not write sms_webhook.log: {exc}")
-
-    return JsonResponse({'success': True, 'received': payload}, status=200)
+    logger.info("📱 SMS WEBHOOK دریافت کرد: %d ورودی (محتوا عمداً لاگ نمی‌شود)", len(payload) if hasattr(payload, '__len__') else 1)
+    return JsonResponse({'success': True, 'received': len(payload) if hasattr(payload, '__len__') else 1}, status=200)

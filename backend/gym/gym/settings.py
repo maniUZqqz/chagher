@@ -32,16 +32,29 @@ def _env_bool(name, default):
     return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
 
 
+def _env_int(name, default):
+    """متغیرِ محیطیِ name را به عدد (int) تبدیل می‌کند؛ اگر نبود یا عدد نبود، default برمی‌گردد (راه‌اندازی را نمی‌شکند)."""
+    try:
+        return int(os.environ.get(name, '').strip() or default)
+    except ValueError:
+        return default
+
+
 def _env_list(name):
     """متغیرِ محیطیِ name را (جداشده با کاما) به لیستِ رشته‌ها تبدیل می‌کند؛ موردِ خالی حذف می‌شود."""
     return [item.strip() for item in os.environ.get(name, '').split(',') if item.strip()]
 
 
 # ==================== Core ====================
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-f8sgu=byn40z)4s%t$_dw4sej@v8@h)ht5&dgh3d61^o5pbaa)'
-)
+# ⚠ کلیدِ جنگو فقط از env (DJANGO_SECRET_KEY) می‌آید. اگر نبود، مقدارِ «فقط توسعه»ی زیر می‌نشیند (علنی و بی‌ارزش) تا
+#   `manage.py check/test` روی رایانهٔ توسعه کار کند؛ ولی روی سرور (settings_server.py) نبودنِ کلید یا ماندنِ همین مقدار
+#   راه‌اندازی را با ImproperlyConfigured متوقف می‌کند. (پیش‌فرضِ ناامنِ قدیمیِ `django-insecure-…` با ۱۴۰۵/۰۹/۲۱ برداشته شد.)
+DEV_SECRET_KEY = 'chagher-dev-only-secret-key-not-for-production'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip() or DEV_SECRET_KEY
+
+# ⚠ فقط settings_server.py آن را True می‌کند: «این پروسه روی سرورِ زنده است». کدهای حساس (کد در پاسخِ API، peek، webhookِ آزمایشی)
+#   وقتی True است هرگز کار نمی‌کنند، هرچه env بگوید.
+CHAGHER_PRODUCTION = False
 
 # ⚠ ثابتِ False است؛ متغیرِ DJANGO_DEBUG (حتی اگر در cheghar.env باشد) خوانده نمی‌شود و اثری ندارد.
 DEBUG = False
@@ -167,6 +180,9 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.BrowsableAPIRenderer',
     ],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # ⚠ پشتِ nginx یک پراکسی هست: DRF باید «آخرین» آی‌پیِ X-Forwarded-For را (همان که nginx افزوده) بگیرد؛ بدونِ این، هدرِ جعلیِ
+    #   X-Forwarded-For هر درخواست را «یک مشتریِ تازه» می‌کرد و سقفِ نرخ (login/…) دور زده می‌شد.
+    'NUM_PROXIES': 1,
     'DEFAULT_THROTTLE_RATES': {
         'login': '10/min',
         'password_reset': '5/hour',
@@ -195,21 +211,30 @@ SPECTACULAR_SETTINGS = {
 
 
 # ==================== CORS / CSRF ====================
-# ⚠ این‌جا هیچ متغیرِ محیطی خوانده نمی‌شود: DJANGO_CORS_ALLOWED_ORIGINS و DJANGO_CSRF_TRUSTED_ORIGINS (که در
-#   cheghar.env و README.md قدیمی دیده می‌شوند) اثری ندارند. CORS همیشه برای همهٔ originها بازاست و فهرستِ CSRF
-#   ثابت است؛ برای تغییرشان باید همین فایل ویرایش شود. (آی‌پیِ 185.239.3.189 در فهرست = سرورِ قبلی، بی‌اثر.)
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOW_NULL_ORIGIN = True
-
-CSRF_TRUSTED_ORIGINS = [
-    'https://chagher.ir', 'https://www.chagher.ir',
-    'http://185.239.3.189', 'http://185.239.3.189:8000',
-    'https://panel.chagher.ir', 
+# CORS = فهرستِ سفیدِ صریحِ مبدأهای خودِ چغر (قبلاً برای همهٔ مبدأها و حتی `null` باز بود). اپِ موبایل/دسکتاپ Origin نمی‌فرستد و
+# به CORS وابسته نیست؛ نسخهٔ وبِ فلاتر هم API را از **همان دامنه** صدا می‌زند (core/network/api_config.dart) ⇒ هم‌مبدأ. فهرست برای
+# جابه‌جاییِ بینِ زیردامنه‌هاست. بدونِ کوکی/اعتبارنامهٔ cross-origin (CORS_ALLOW_CREDENTIALS=False): ورود با توکنِ هدر است.
+_CHAGHER_ORIGINS = [
+    'https://chagher.ir', 'https://www.chagher.ir', 'https://app.chagher.ir',
+    'https://my.chagher.ir', 'https://panel.chagher.ir',
 ]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_NULL_ORIGIN = False
+CORS_ALLOW_CREDENTIALS = False
+# مبدأهای اضافه (جداشده با کاما) فقط با CHAGHER_CORS_EXTRA_ORIGINS؛ متغیرِ قدیمیِ DJANGO_CORS_ALLOWED_ORIGINS هنوز خوانده نمی‌شود.
+CORS_ALLOWED_ORIGINS = _CHAGHER_ORIGINS + [o for o in _env_list('CHAGHER_CORS_EXTRA_ORIGINS') if o.startswith('https://')]
+# `flutter run -d chrome` روی رایانهٔ توسعه‌دهنده با پورتِ تصادفیِ localhost به API زنده وصل می‌شود (در لاگ‌ها دیده شد) ⇒ فقط
+# localhost/127.0.0.1 مجاز است (صفحهٔ آن روی رایانهٔ خودِ کاربر است و بدونِ کوکی/توکنِ او چیزی نمی‌گیرد). خاموش: CHAGHER_CORS_ALLOW_LOCALHOST=0
+CORS_ALLOW_LOCALHOST = _env_bool('CHAGHER_CORS_ALLOW_LOCALHOST', True)
+CORS_ALLOWED_ORIGIN_REGEXES = [r'^http://(localhost|127\.0\.0\.1):\d{2,5}$'] if CORS_ALLOW_LOCALHOST else []
+
+# مبدأهای مورداعتمادِ CSRF = همان مبدأهای خودِ چغر (آی‌پی‌های سرورِ قبلیِ http برداشته شد). فرم‌های هم‌میزبان (my./app./panel.) بدونِ
+# این فهرست هم با قاعدهٔ «Origin == Host» می‌گذرند. افزودنِ دستی: CHAGHER_CSRF_EXTRA_ORIGINS (فقط https).
+CSRF_TRUSTED_ORIGINS = _CHAGHER_ORIGINS + [o for o in _env_list('CHAGHER_CSRF_EXTRA_ORIGINS') if o.startswith('https://')]
 
 
 # ==================== Production Hardening ====================
-# چون هم روی HTTPS (دامنه) و هم HTTP (آی‌پی) سرویس می‌دیم، این‌ها رو خاموش می‌کنیم
+# ⚠ این‌جا (حالتِ توسعه روی http://localhost) خاموش‌اند؛ روی سرور settings_server.py آن‌ها را روشن می‌کند (CHAGHER_SECURE_COOKIES، پیش‌فرض ۱).
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 
@@ -308,9 +333,30 @@ SMS_HOOK_HEADERS = {
     'Accept': 'application/json',
 }
 
+# ⚠ فقط توسعه: کدِ پیامک را در پاسخِ API می‌گذارد. روی سرور (CHAGHER_PRODUCTION) هرگز اثر ندارد (settings_server.py آن را False می‌کند).
 SMS_RETURN_CODE_IN_RESPONSE = _env_bool('SMS_RETURN_CODE_IN_RESPONSE', DEBUG)
 
-SMS_EMERGENCY_CODE = os.environ.get('SMS_EMERGENCY_CODE', '6985').strip()
+# کدِ اضطراریِ ثبت‌نام: فقط از env و **بدونِ پیش‌فرض** (قبلاً یک عددِ ثابتِ ۴ رقمی در خودِ کد بود که برای همه کار می‌کرد). حتی با مقدار، فقط برای شماره‌ای
+# کار می‌کند که کارمند در ادمین (صفِ پیامک ⇒ «تأییدِ کدِ اضطراری») تأییدش کرده و فقط SMS_EMERGENCY_APPROVAL_TTL ثانیه و یک بار.
+# ⚠ کمتر از ۸ نویسه = تنظیم‌نشده (app/sms_hook.EMERGENCY_MIN_LENGTH)؛ یک مقدارِ بلند و تصادفی بگذارید.
+SMS_EMERGENCY_CODE = os.environ.get('SMS_EMERGENCY_CODE', '').strip()
+SMS_EMERGENCY_APPROVAL_TTL = _env_int('SMS_EMERGENCY_APPROVAL_TTL', 1800)
+
+# گوشیِ فرستندهٔ پیامک (GET /api/next-otp و POST /api/mark-sent): کلیدِ مشترک. بدونِ کلید همه می‌توانستند کدهای در صف را بخوانند.
+#   SMS_GATEWAY_KEY خالی ⇒ حالتِ قدیمی (باز). مقدار + SMS_GATEWAY_ENFORCE=0 ⇒ «نرم»: بدونِ کلید هنوز جواب می‌دهد ولی ثبت و نشان داده می‌شود
+#   (برای وقتی که گوشی هنوز عوض نشده). مقدار + SMS_GATEWAY_ENFORCE=1 ⇒ بدونِ کلیدِ درست ۴۰۳.
+SMS_GATEWAY_KEY = os.environ.get('SMS_GATEWAY_KEY', '').strip()
+SMS_GATEWAY_ENFORCE = _env_bool('SMS_GATEWAY_ENFORCE', False)
+# شماره‌های آزمون: ردیفِ صفِ پیامکِ شماره‌ای که با این پیشوند شروع شود هرگز به گوشیِ فرستنده داده نمی‌شود (هیچ موبایلی با 0000 شروع نمی‌شود)؛
+#   بازبینِ زنده (app/deploy/chgsec-live-check.sh) چرخهٔ ثبت‌نام/ورود را با همین‌ها و بدونِ هیچ پیامکِ واقعی می‌آزماید. خالی = خاموش.
+SMS_TEST_PHONE_PREFIX = os.environ.get('SMS_TEST_PHONE_PREFIX', '0000').strip()
+
+# سقف‌های کدِ پیامکی (app/otp_guard.py). آی‌پی‌ها آی‌پیِ واقعی‌اند (X-Real-IP از nginx)؛ مقدارها برای اینترنتِ موبایلِ مشترک (CGNAT) سخاوتمندانه‌اند.
+SMS_SEND_COOLDOWN = _env_int('SMS_SEND_COOLDOWN', 45)                # ثانیه؛ درخواستِ دوباره در این بازه پیامکِ تازه نمی‌سازد (همان پاسخِ موفق)
+SMS_SEND_PER_PHONE_HOUR = _env_int('SMS_SEND_PER_PHONE_HOUR', 5)     # پیامکِ کد برای هر شماره در ساعت
+SMS_SEND_PER_IP_HOUR = _env_int('SMS_SEND_PER_IP_HOUR', 30)          # پیامکِ کد از هر آی‌پی در ساعت
+SMS_VERIFY_MAX_ATTEMPTS = _env_int('SMS_VERIFY_MAX_ATTEMPTS', 5)     # حدسِ غلط برای هر کد؛ بعد کد باطل می‌شود
+SMS_VERIFY_FAIL_PER_IP_HOUR = _env_int('SMS_VERIFY_FAIL_PER_IP_HOUR', 40)  # حدسِ غلطِ کل از هر آی‌پی در ساعت
 
 
 # ==================== Cache ====================

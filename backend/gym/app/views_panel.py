@@ -139,8 +139,10 @@ def panel_signup(request):
     import time
     from django.contrib.auth import get_user_model
     from .models import PlatformSettings
+    from rest_framework.exceptions import Throttled
     from .serializers import PersonalRegisterSerializer
     from .sms_hook import issue_registration_code, queue_registration_code
+    from .otp_guard import OTPRateLimited, check_send, client_ip
 
     if request.user.is_authenticated:
         return redirect('panel-me')
@@ -153,9 +155,11 @@ def panel_signup(request):
     full_name = ''
 
     def _send(to):
-        """کدِ ثبت‌نام می‌سازد، در صفِ پیامک می‌گذارد و زمانِ ارسال را در نشست ثبت می‌کند."""
+        """کدِ ثبت‌نام می‌سازد، در صفِ پیامک می‌گذارد و زمانِ ارسال را در نشست ثبت می‌کند. سقفِ نرخِ هر شماره/آی‌پی (otp_guard) پر باشد OTPRateLimited می‌دهد؛ درخواستِ تکراریِ بازهٔ کوتاه پیامکِ تازه نمی‌سازد."""
+        send_now = check_send(to, client_ip(request), 'register')
         code = issue_registration_code(to)
-        queue_registration_code(to, code)
+        if send_now:
+            queue_registration_code(to, code)
         request.session['signup_sent_at'] = time.time()
 
     if request.method == 'POST':
@@ -175,6 +179,8 @@ def panel_signup(request):
             else:
                 try:
                     _send(phone)
+                except OTPRateLimited as exc:
+                    error = exc.message
                 except Exception:
                     error = 'فرستادنِ پیامک نشد. چند لحظه بعد دوباره امتحان کن.'
                 else:
@@ -191,6 +197,8 @@ def panel_signup(request):
             else:
                 try:
                     _send(phone)
+                except OTPRateLimited as exc:
+                    error = exc.message
                 except Exception:
                     error = 'فرستادنِ پیامک نشد. چند لحظه بعد دوباره امتحان کن.'
                 else:
@@ -210,8 +218,14 @@ def panel_signup(request):
             }
             if not phone:
                 return redirect('panel-signup')
-            serializer = PersonalRegisterSerializer(data=data)
-            if serializer.is_valid():
+            serializer = PersonalRegisterSerializer(data=data, context={'request': request})
+            try:
+                valid = serializer.is_valid()
+            except Throttled as exc:
+                # سقفِ حدسِ غلطِ این آی‌پی پر شده (۴۲۹ در API؛ این‌جا پیامِ فارسی)
+                valid = False
+                error = 'تلاشِ ناموفقِ زیادی از این شبکه شده؛ کمی بعد دوباره امتحان کن.'
+            if valid:
                 user = serializer.save()
                 for k in ('signup_step', 'signup_phone', 'signup_sent_at'):
                     request.session.pop(k, None)
@@ -222,11 +236,12 @@ def panel_signup(request):
                     return redirect(request.GET.get('next') or 'panel-me')
                 # اگر به هر دلیل ورودِ خودکار نشد، حساب ساخته شده — به ورود برو
                 return redirect('panel-login')
-            # اولین پیامِ خطا، به زبانِ آدمیزاد
-            flat = []
-            for value in serializer.errors.values():
-                flat.extend(value if isinstance(value, (list, tuple)) else [value])
-            error = str(flat[0]) if flat else 'اطلاعات کامل نیست.'
+            # اولین پیامِ خطا، به زبانِ آدمیزاد (اگر خطای سقفِ نرخ بود همان پیام می‌ماند)
+            if not error:
+                flat = []
+                for value in serializer.errors.values():
+                    flat.extend(value if isinstance(value, (list, tuple)) else [value])
+                error = str(flat[0]) if flat else 'اطلاعات کامل نیست.'
 
     try:
         free = PlatformSettings.get_solo().ai_free_programs

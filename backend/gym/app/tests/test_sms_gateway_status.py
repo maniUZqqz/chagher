@@ -1,12 +1,13 @@
 """وضعیتِ گوشیِ پیامک در ادمین: آخرین خواندن/تأییدِ گوشی ثبت و نشان داده می‌شود."""
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from app import sms_gateway
 from app.models import SMSOutbox
 
 
+@override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)
 class GatewayStatusTests(TestCase):
     """آزمونِ وضعیتِ دستگاهِ ارسالِ پیامک در ادمین."""
     def setUp(self):

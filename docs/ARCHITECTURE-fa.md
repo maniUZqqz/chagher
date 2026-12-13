@@ -125,7 +125,7 @@
 ## ۵) جریانِ یک درخواست (Request flow)
 
 1. مرورگر/اپ به `https://chagher.ir/api/...` می‌رود؛ nginx آن را به `127.0.0.1:8001` پروکسی می‌کند (هدرهای `X-Forwarded-Proto` و `X-Real-IP` را می‌گذارد).
-2. gunicorn (`gym.wsgi:application`) درخواست را به Django می‌دهد. زنجیرهٔ middleware (به ترتیبِ `settings.MIDDLEWARE`): CORS → Security → Session → Common → CSRF → Authentication → Messages → `B2CHostMiddleware` → XFrame → `ChagherInsightMiddleware` (ثبتِ بازدید؛ بدونِ دیتابیس، بخشِ ۱۵).
+2. gunicorn (`gym.wsgi:application`) درخواست را به Django می‌دهد. زنجیرهٔ middleware (به ترتیبِ `settings.MIDDLEWARE`): `ForceHttpsMiddleware` (فقط روی سرور؛ http ⇒ https برای `app.`/`my.`) → CORS → Security → Session → Common → CSRF → Authentication → Messages → `B2CHostMiddleware` → XFrame → `ChagherInsightMiddleware` (ثبتِ بازدید؛ بدونِ دیتابیس، بخشِ ۱۵).
 3. `gym/urls.py` مسیر را می‌خواند: `/admin/`، `/api/` (⇒ `app/urls.py`)، `/api/docs/` (Swagger)، صفحه‌های سایت، `/panel/...`، `/team/...`.
 4. در `/api/` احرازِ هویتِ DRF = **`TokenAuthentication`** (هدرِ `Authorization: Token <کلید>`)؛ پیش‌فرضِ دسترسی `IsAuthenticated`. نقش‌ها در `app/permissions.py` (`IsCoach`، `IsGymClient`، `IsCoachOrPersonal`). مسیرهای حساس `SensitiveScopedRateThrottle` دارند (`login` ۱۰/دقیقه، `password_reset` ۵/ساعت، `client_access` ۳۰/ساعت).
 5. ویو (`views*.py`) ورودی را با **سریالایزر** (`serializers.py`) می‌سنجد، مدل‌ها را می‌خواند/می‌نویسد، در صورتِ نیاز توکن کم می‌کند و پاسخ JSON می‌دهد.
@@ -138,7 +138,7 @@
 ## ۶) جریان‌های اصلیِ داده
 
 ### ۶.۱ ثبت‌نام و ورود
-- ثبت‌نام: `POST /api/auth/send-register-code/` ⇒ کدِ ۴ رقمی در کش (`sms_hook.issue_registration_code`) و در صفِ `SMSOutbox` ⇒ **گوشیِ فرستنده** با `GET /api/next-otp` کد را برمی‌دارد، پیامک می‌زند و `mark-sent` می‌زند ⇒ `POST /api/auth/register/` (یا `register-personal/`) کد را با `verify_registration_code` می‌سنجد و کاربر را می‌سازد.
+- ثبت‌نام: `POST /api/auth/send-register-code/` ⇒ سقفِ نرخِ هر شماره/آی‌پی (`otp_guard.check_send`؛ ۴۲۹ اگر پر باشد) ⇒ کدِ ۴ رقمی در کش (`sms_hook.issue_registration_code`) و در صفِ `SMSOutbox` ⇒ **گوشیِ فرستنده** با `GET /api/next-otp` کد را برمی‌دارد (با کلیدِ گیت‌وی؛ `sms_gateway.py`)، پیامک می‌زند و `mark-sent` می‌زند (کدِ ردیف پاک می‌شود) ⇒ `POST /api/auth/register/` (یا `register-personal/`) کد را با `verify_registration_code` می‌سنجد (۵ حدسِ غلط ⇒ کد باطل؛ سقفِ هر آی‌پی) و کاربر را می‌سازد. **کد هیچ‌وقت در پاسخِ API نیست و ابزارِ peek روی سرور ۴۰۴ است**؛ جزئیات و کلیدها: `docs/SECURITY-fa.md`.
 - ورود: `POST /api/auth/login/` ⇒ توکنِ DRF + `account_type`. بازیابیِ رمز: OTP پیامکی (`PasswordResetOTP`).
 - مشتریِ باشگاه: `POST /api/client-access/` با «کدِ دسترسی» (دائمی یا زمان‌دار) که مربی در `GymClient` ساخته.
 
@@ -262,7 +262,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | متغیر | کجا خوانده می‌شود / اثر |
 |---|---|
 | `DJANGO_SETTINGS_MODULE` | `manage.py`، `wsgi.py`، `asgi.py` (پیش‌فرض `gym.settings`)؛ روی سرور `gym.settings_server` |
-| `DJANGO_SECRET_KEY` | `settings.py` — اگر نباشد، کلیدِ ناامنِ پیش‌فرضِ داخلِ کد استفاده می‌شود |
+| `DJANGO_SECRET_KEY` | `settings.py` — **الزامی روی سرور**: نبودنش (یا مقدارِ «فقط توسعه»/`django-insecure…`) `settings_server.py` را با `ImproperlyConfigured` متوقف می‌کند؛ روی رایانهٔ توسعه کلیدِ علنیِ «فقط توسعه» می‌نشیند |
 | `DJANGO_PRIVATE_MEDIA_ROOT` | `settings.py` — پوشهٔ فایل‌های خصوصی (رسید) |
 | `DJANGO_ALLOW_MOCK_GATEWAY` | `settings.py` — اجازهٔ درگاهِ تستی (پیش‌فرض خاموش) |
 | `DJANGO_SCRIPT_NAME` | `settings_server.py` — پیشوندِ مسیر؛ باید خالی بماند |
@@ -270,14 +270,19 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | `B2C_HOSTS`، `B2C_PANEL_HOST`، `B2B_HOST` | `settings.py` — میزبان‌های دنیای ورزشکار/باشگاه |
 | `PUBLIC_BASE_URL` | `settings.py` — آدرسِ عمومی برای لینک‌های داخلِ PDF (پیش‌فرض آدرسِ chagher.ir) |
 | `SMS_CODE_TTL` | `settings.py` — عمرِ کدِ پیامکی (ثانیه) |
-| `SMS_RETURN_CODE_IN_RESPONSE` | `settings.py` و `settings_server.py` (روی سرور مقدارِ `settings_server` مقدم است) — برگرداندنِ کد در پاسخِ API؛ فقط برای آزمایش |
-| `SMS_EMERGENCY_CODE` | `settings.py` — کدِ اضطراریِ ثبت‌نام؛ بدونِ مقدار در env از پیش‌فرضِ داخلِ کد استفاده می‌شود، پس مقدارِ واقعی را فقط در env بگذارید |
+| `SMS_RETURN_CODE_IN_RESPONSE` | `settings.py` — برگرداندنِ کد در پاسخِ API؛ **فقط توسعهٔ محلی**. روی سرور `settings_server.py` آن را همیشه False می‌کند (env و یونیت نادیده گرفته می‌شوند) |
+| `SMS_EMERGENCY_CODE`، `SMS_EMERGENCY_APPROVAL_TTL` | `settings.py` — کدِ اضطراریِ ثبت‌نام؛ **بدونِ پیش‌فرض** و **حداقل ۸ نویسه** (`sms_hook.EMERGENCY_MIN_LENGTH`)؛ فقط با تأییدِ کارمند برای همان شماره (ادمین ← صف پیامک)، یک‌بار، ۳۰ دقیقه |
+| `SMS_GATEWAY_KEY`، `SMS_GATEWAY_ENFORCE` | `settings.py` ⇒ `sms_gateway.py` — کلیدِ مشترکِ گوشیِ پیامک؛ خالی = باز، با مقدار و ENFORCE=0 «نرم» (گوشیِ بی‌کلید فقط کدهای ثبت‌نام را می‌گیرد؛ «فراموشیِ رمز» فقط با کلید)، ENFORCE=1 اجباری |
+| `SMS_TEST_PHONE_PREFIX` | `settings.py` ⇒ `sms_gateway.rows_for_gateway` — پیشوندِ شماره‌های آزمون (پیش‌فرض `0000`) که ردیفشان هرگز به گوشی داده نمی‌شود (بازبینِ زندهٔ بی‌پیامک)؛ خالی = خاموش |
+| `SMS_SEND_COOLDOWN`، `SMS_SEND_PER_PHONE_HOUR`، `SMS_SEND_PER_IP_HOUR`، `SMS_VERIFY_MAX_ATTEMPTS`، `SMS_VERIFY_FAIL_PER_IP_HOUR` | `settings.py` ⇒ `otp_guard.py`/`sms_hook.py` — سقفِ ارسال و حدسِ غلطِ کدِ پیامکی (پیش‌فرض ۴۵ ثانیه، ۵/ساعتِ شماره، ۳۰/ساعتِ آی‌پی، ۵ حدس، ۴۰ حدسِ غلط/ساعتِ آی‌پی) |
+| `CHAGHER_SECURE_COOKIES`، `CHAGHER_HSTS_SECONDS`، `CHAGHER_FORCE_HTTPS` | `settings_server.py` — کوکیِ Secure (۱)، HSTS (۸۶۴۰۰ ثانیه، بدونِ زیردامنه/preload)، ریدایرکتِ http⇒https در جنگو (۱)؛ هر کدام با `0` خاموش می‌شود |
+| `CHAGHER_CORS_EXTRA_ORIGINS`، `CHAGHER_CORS_ALLOW_LOCALHOST`، `CHAGHER_CSRF_EXTRA_ORIGINS` | `settings.py` — مبدأهای اضافه (فقط https) و localhostِ توسعه برای CORS؛ فهرستِ پایه پنج مبدأِ https ِ چغر است |
 | `CHAGHER_INSIGHT` | `settings_server.py` — `0` کلِ «کنترل بازدید» را خاموش می‌کند (پیش‌فرض ۱؛ فقط اگر بستهٔ nm_insight نصب باشد) |
 | `CHAGHER_INSIGHT_REDIS_URL`، `CHAGHER_INSIGHT_PREFIX`، `CHAGHER_INSIGHT_DATA_DIR` | `settings_server.py` — صفِ ردیس (پیش‌فرض db 6، `chg:insight:`) و پوشهٔ دادهٔ GeoIPِ اختصاصیِ چغر (`/var/lib/cheghar-insight`، باید بیرونِ درختِ گیت باشد؛ از ۱٫۱٫۱ فایلِ مشترکِ `CHAGHER_INSIGHT_GEOIP_SHARED` پیش از آن خوانده می‌شود) |
 | `CHAGHER_INSIGHT_USER_LABEL`، `_SKIP_LOCAL`، `_SMS_OUTBOX`، `_SMS_CODE` | `settings_server.py` ⇒ `chagher_insight/conf.py` — برچسبِ کاربر در گزارش‌ها، ثبت‌نکردنِ درخواستِ محلی، یادآوریِ پیامکیِ پیش‌فرض‌خاموش |
 | `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT` | فقط در `settings.py` خوانده می‌شوند و **هیچ کدی از آن‌ها استفاده نمی‌کند** (ارسالِ پیامک از راهِ صفِ `SMSOutbox` و گوشیِ فرستنده است) |
 
-**نام‌هایی که در `/etc/cheghar/cheghar.env` و `backend/gym/README.md` ِ قدیمی دیده می‌شوند ولی هیچ کدی نمی‌خواند — اثری ندارند:** `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS` (و فقط در README ِ قدیمی: `DJANGO_ALLOWED_HOSTS`، `DJANGO_SECURE_SSL_REDIRECT`، `DJANGO_BEHIND_TLS_PROXY`، `DJANGO_HSTS_*`). در عمل در `gym/settings.py`: `DEBUG = False` ثابت است، `CORS_ALLOW_ALL_ORIGINS = True` ثابت است، و `CSRF_TRUSTED_ORIGINS` و `ALLOWED_HOSTS` فهرستِ ثابتِ داخلِ کدند. برای تغییرشان باید همان فایل را ویرایش و سرویس را ری‌استارت کرد.
+**نام‌هایی که در `/etc/cheghar/cheghar.env` و `backend/gym/README.md` ِ قدیمی دیده می‌شوند ولی هیچ کدی نمی‌خواند — اثری ندارند:** `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS` (و فقط در README ِ قدیمی: `DJANGO_ALLOWED_HOSTS`، `DJANGO_SECURE_SSL_REDIRECT`، `DJANGO_BEHIND_TLS_PROXY`، `DJANGO_HSTS_*`). در عمل در `gym/settings.py`: `DEBUG = False` ثابت است و `ALLOWED_HOSTS` فهرستِ ثابتِ داخلِ کد است. (از ۱۴۰۵/۰۹/۲۱ CORS یک فهرستِ صریحِ پنج‌مبدأیِ https است و `CSRF_TRUSTED_ORIGINS` همان پنج مبدأ؛ تغییرشان فقط با `CHAGHER_CORS_EXTRA_ORIGINS`/`CHAGHER_CSRF_EXTRA_ORIGINS` یا ویرایشِ settings ِ.py؛ متغیرِ قدیمیِ `DJANGO_CORS_ALLOWED_ORIGINS` هنوز خوانده نمی‌شود.)
 `DISABLE_API_THROTTLING` متغیرِ محیطی نیست؛ یک setting ِ جنگوست که فقط آزمون‌ها با `override_settings` می‌گذارند.
 مقدارِ واقعیِ هیچ‌کدام را در مخزن ننویسید.
 
@@ -316,6 +321,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | رنگ‌های اپ | `app/lib/colors.dart` (صفحه‌ها رنگ را مستقیم از همین‌جا می‌خوانند) |
 | تمِ سراسریِ اپ (ThemeData) | ⚠ `theme/app_theme.dart` نوشته شده ولی به `MaterialApp` وصل نیست؛ برای اثر باید `theme: buildAppTheme()` در `app/lib/main.dart` اضافه شود (بخشِ ۹) |
 | زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
+| کدِ پیامکی: سقفِ نرخ، کدِ اضطراری، کلیدِ گیت‌وی، CORS، کوکیِ Secure، HSTS، کلیدِ جنگو | `docs/SECURITY-fa.md` (همه‌چیز و برگشت)؛ کد: `app/otp_guard.py`، `app/sms_hook.py`، `app/sms_gateway.py`، `app/middleware_secure.py`، `gym/settings.py`، `gym/settings_server.py` |
 | مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
 | ثبتِ یک رویدادِ کسب‌وکارِ تازه برای «کنترل بازدید» | `chagher_insight/events.py` (جدولِ `ROUTES`) + آزمون در `chagher_insight/tests/test_events.py` (بخشِ ۱۵) |
 | پنلِ «مارکتینگ» صفحهٔ کاربر، فیلترِ کمپین روی کاربران/خریدها، ثبت‌نام و پرداختِ هر کمپین، خط زمانیِ کاربر | `chagher_insight/admin.py` و `chagher_insight/conversions.py` (قلاب‌های `CAMPAIGN_CONVERSIONS`/`TIMELINE_EXTRA` در `settings_server.py`)؛ خودِ لینک‌ها و نقشهٔ حرارتی در بستهٔ `nm_insight` ۱٫۱٫۲ — `INSIGHT-fa.md` بخشِ ۱۲ |
@@ -334,7 +340,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 - بک‌اند: `python manage.py test app accounting portfolio` (آزمون‌ها آفلاین‌اند: AI، PDF و درگاه mock می‌شوند؛ rate-limit خاموش است). پوشهٔ `app/tests/` هر موضوع یک فایل `test_*.py` دارد؛ `accounting/tests.py` و `portfolio/tests.py` برای آن اپ‌ها.
 - ⚠ چند آزمونِ قدیمی از پیش شکست‌خورده بودند (محیطِ سرور)؛ پیش از تغییر، وضعیتِ پایه را ثبت کنید.
-- `DISABLE_API_THROTTLING` فقط در آزمون‌ها (`app/tests/utils.py`، `BaseAPITestCase`) روشن می‌شود.
+- `DISABLE_API_THROTTLING` فقط در آزمون‌ها (`app/tests/utils.py`، `BaseAPITestCase`) روشن می‌شود؛ سقف‌های کدِ پیامکی (`otp_guard`) هم با آن خاموش می‌شوند ولی «۵ حدسِ غلط برای هر کد» هیچ‌وقت خاموش نمی‌شود. آزمون‌های امنیتی: `app/tests/test_security_otp.py` (کد در پاسخ نیست، peek ۴۰۴، سقف‌ها، کدِ اضطراری، کلیدِ گیت‌وی، بی‌لاگِ کد) و `test_security_settings.py` (تنظیمات در پروسهٔ جدا، CORS).
 - فلاتر: `flutter analyze` و `flutter test` (از پوشهٔ `app/`). آزمون‌ها در `app/test/`: `api_config_test.dart` (آدرسِ API و آدرسِ رسانه)، `coach_tools_models_test.dart` (مدل‌های ابزارِ مربی، پیش‌نویسِ برنامهٔ دستی و تمپلیت)، `coach_tools_responsive_test.dart` (واکنش‌گراییِ ابزارهای مربی)، `widget_test.dart` (پیش‌نویسِ تازهٔ برنامهٔ دستی). ⚠ روی سرور Dart/Flutter نصب نیست؛ این آزمون‌ها را روی رایانهٔ توسعه اجرا کنید.
 
 ---

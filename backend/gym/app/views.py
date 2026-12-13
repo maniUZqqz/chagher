@@ -24,6 +24,7 @@ from .permissions import IsCoach, IsCoachOrPersonal
 from .suggestions import get_suggestions
 from .sms_service import SMSService
 from .throttling import SensitiveScopedRateThrottle
+from .otp_guard import OTPRateLimited, check_send, client_ip, mask_phone
 from .serializers import (
     RegisterSerializer, PersonalRegisterSerializer, LoginSerializer,
     PasswordResetRequestSerializer, PasswordResetConfirmSerializer,
@@ -135,7 +136,7 @@ class RegisterView(APIView):
     )
     def post(self, request):
         """ثبت‌نامِ مربی با شماره و رمز؛ کیفِ توکن می‌سازد و توکنِ ورود + اطلاعاتِ کاربر را برمی‌گرداند."""
-        serializer = RegisterSerializer(data=request.data)
+        serializer = RegisterSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             user = serializer.save()
             token, _ = Token.objects.get_or_create(user=user)
@@ -163,7 +164,7 @@ class PersonalRegisterView(APIView):
     )
     def post(self, request):
         """ثبت‌نامِ کاربرِ شخصی (B2C) با محیطِ تمرین؛ خروجی مثلِ ثبت‌نامِ مربی."""
-        serializer = PersonalRegisterSerializer(data=request.data)
+        serializer = PersonalRegisterSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             user = serializer.save()
             token, _ = Token.objects.get_or_create(user=user)
@@ -236,33 +237,42 @@ class PasswordResetRequestView(APIView):
         description="""درخواست بازیابی رمز عبور.
         اگر شماره در سامانه ثبت شده باشد، یک کد ۴ رقمی پیامک می‌شود
         (اعتبار ۱۰ دقیقه). سپس با POST /api/auth/password-reset/confirm/ رمز جدید تعیین کنید.
-        پاسخ برای شماره ناموجود هم یکسان است تا وجود حساب افشا نشود.
+        پاسخ برای شماره ناموجود هم یکسان است تا وجود حساب افشا نشود. سقف: هر شماره ۵ بار در ساعت و هر آی‌پی ۳۰ بار (۴۲۹)؛
+        درخواستِ تکراریِ همان شماره در ۴۵ ثانیه کدِ تازه نمی‌سازد.
         """
     )
     def post(self, request):
-        """درخواستِ بازیابیِ رمز: کدِ OTP پیامکی می‌سازد و می‌فرستد (rate-limit؛ پاسخِ یکسان برای شمارهٔ ناشناخته)."""
+        """درخواستِ بازیابیِ رمز: کدِ OTP پیامکی می‌سازد و می‌فرستد (سقفِ نرخ برای شماره/آی‌پی؛ پاسخِ یکسان برای شمارهٔ ناشناخته)."""
         serializer = PasswordResetRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         phone = serializer.validated_data['phone_number'].strip()
-        user = CustomUser.objects.filter(phone_number=phone).first()
+        # سقفِ نرخِ هر شماره/آی‌پی؛ برای شمارهٔ ناشناخته هم یکسان است (وجودِ حساب لو نمی‌رود). False = درخواستِ تکراریِ بازهٔ کوتاه:
+        # کدِ قبلی هنوز معتبر است، پیامکِ تازه نمی‌سازیم ولی همان پاسخِ یکسان را می‌دهیم.
+        try:
+            send_now = check_send(phone, client_ip(request), 'reset')
+        except OTPRateLimited as exc:
+            return Response({'error': exc.message, 'retry_after': exc.retry_after},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS,
+                            headers={'Retry-After': str(exc.retry_after)})
+        user = CustomUser.objects.filter(phone_number=phone).first() if send_now else None
         if user:
             otp = PasswordResetOTP.issue(user)
             sms = SMSService.get_active_service()
             if sms:
                 result = sms.send_password_reset_code(phone, otp.code)
                 if not result.get('success'):
-                    logger.error(f"Failed to send password reset SMS to {phone}: {result.get('error')}")
+                    logger.error(f"Failed to send password reset SMS to {mask_phone(phone)}: {result.get('error')}")
             else:
                 # بدون سرویس پیامکِ فعال: کد در صفِ گیت‌وی پیامک (گوشی) می‌رود
                 SMSOutbox.enqueue(
                     phone, otp.code, purpose=SMSOutbox.PURPOSE_PASSWORD_RESET,
                     ttl_seconds=PasswordResetOTP.OTP_EXPIRY_MINUTES * 60,
                 )
-            logger.info(f"Password reset code issued for user: {phone}")
-        else:
-            logger.warning(f"Password reset requested for unknown phone: {phone}")
+            logger.info(f"Password reset code issued for user: {mask_phone(phone)}")
+        elif send_now:
+            logger.warning(f"Password reset requested for unknown phone: {mask_phone(phone)}")
 
         return Response({
             'message': 'اگر این شماره در سامانه ثبت شده باشد، کد تایید پیامک می‌شود.'
@@ -304,12 +314,12 @@ class PasswordResetConfirmView(APIView):
             otp = PasswordResetOTP.objects.filter(user=user, is_used=False).order_by('-created_at').first()
 
         if not otp or otp.is_expired() or otp.attempts >= PasswordResetOTP.MAX_ATTEMPTS:
-            logger.warning(f"Password reset confirm failed (no valid OTP) for phone: {phone}")
+            logger.warning(f"Password reset confirm failed (no valid OTP) for phone: {mask_phone(phone)}")
             return invalid_response
 
         if otp.code != code:
             otp.register_failed_attempt()
-            logger.warning(f"Password reset confirm wrong code for phone: {phone} (attempt {otp.attempts})")
+            logger.warning(f"Password reset confirm wrong code for phone: {mask_phone(phone)} (attempt {otp.attempts})")
             return invalid_response
 
         otp.is_used = True
@@ -321,7 +331,7 @@ class PasswordResetConfirmView(APIView):
         # ابطال همه نشست‌های قبلی
         Token.objects.filter(user=user).delete()
 
-        logger.info(f"Password reset completed for user: {phone}")
+        logger.info(f"Password reset completed for user: {mask_phone(phone)}")
         return Response({'message': 'رمز عبور با موفقیت تغییر کرد. اکنون با رمز جدید وارد شوید.'})
 
 

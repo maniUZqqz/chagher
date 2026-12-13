@@ -49,6 +49,7 @@ EXTRA = [
     ('backend/gym/accounting/templates/admin/accounting/*', 'قالب‌های صفحه‌های حسابداری در ادمین (گزارش‌ها، فرم‌های ساده، بستنِ سال، راهنما).'),
     ('backend/gym/chagher_insight/README-fa.md', 'راهنمای کوتاهِ اتصالِ چغر به «کنترل بازدید و بازخورد مارکتینگ»: فایل‌ها، اجرای آزمون، افزودنِ رویدادِ تازه.'),
     ('backend/gym/chagher_insight/templates/admin/nm_insight/*', 'قالب‌های همنامِ nm_insight که همان را extends می‌کنند و در صفحه‌های نقشهٔ حرارتی/بازپخش/سرعت یادداشتِ «فقط برای وب» می‌گذارند.'),
+    ('backend/gym/app/deploy/*', 'ابزارهای نصبِ امنیتِ کدِ پیامکی روی سرور: chgsec-gateway-key.sh (ساخت/اجباری‌کردنِ کلیدِ گیت‌وی در env)، chgsec-live-check.sh (بازبینِ زندهٔ بدونِ پیامکِ واقعی) و chgsec-integrate.sh (نصبِ کامل با بکاپ، آزمون، بازبینی و rollback)؛ فقط روی سرور اجرا می‌شوند.'),
     ('backend/gym/chagher_insight/deploy/*', 'تایمرهای systemd (flush هر ۳۰ ثانیه، هشدار/یادآوری هر دقیقه، تحلیلِ شبانه، GeoIP ماهانه)، install_timers.sh و ghost_cleanup.sh (پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح»، با پشتیبانِ sqlite3-backup) و check_counts.sh (بازبینیِ فقط‌خواندنیِ «عدد == ردیف‌ها» روی دیتابیسِ زنده)؛ فقط روی سرور نصب می‌شوند.'),
     ('backend/gym/portfolio/templates/portfolio/*', 'قالب‌های رزومه و نمونه‌کارِ تیم (فهرست، رزومه، PDF، پروژه).'),
     ('backend/gym/portfolio/templates/admin/*', 'قالب‌های سفارشیِ فهرستِ ادمینِ اعضا و پروژه‌ها.'),
@@ -67,7 +68,7 @@ EXTRA = [
     ('deploy/', 'نسخهٔ کپیِ تنظیماتِ سرور: nginx، systemd، نگهبان، بکاپ، autopush (توسطِ chagher-git-autopush.sh نوشته می‌شود؛ ویرایشِ دستی نکنید).'),
     ('CHANGELOG-fa.md', 'تاریخچهٔ نسخه‌ها (فارسی).'),
     ('prampt.txt', 'خواسته‌های مالک برای نسخهٔ جاری.'),
-    ('docs/', 'همین مستندات: ARCHITECTURE-fa.md، FILES-fa.md، DOCS-PROGRESS.md.'),
+    ('docs/', 'همین مستندات: ARCHITECTURE-fa.md، FILES-fa.md، SECURITY-fa.md (امنیتِ کدِ پیامکی و تنظیماتِ سرور: یافته‌ها، کلیدها، برگشت)، DOCS-PROGRESS.md.'),
     ('tools/', 'ابزارهای کمکی: check_comments_only.py (ثابت می‌کند تغییر فقط توضیح بوده)، gen_files_doc.py (ساختِ همین فهرست؛ `--check` ردیفِ ناقص را می‌گیرد) و test_check_comments_only.py (آزمونِ همین دو).'),
 ]
 

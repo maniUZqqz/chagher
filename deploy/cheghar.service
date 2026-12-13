@@ -8,7 +8,7 @@ Group=www
 WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
 EnvironmentFile=/etc/cheghar/cheghar.env
 Environment="PATH=/www/wwwroot/Cheghar/backend/gym/venv/bin:/usr/local/bin:/usr/bin:/bin"
-Environment="SMS_RETURN_CODE_IN_RESPONSE=1"
+Environment="SMS_RETURN_CODE_IN_RESPONSE=0"
 RuntimeDirectory=cheghar
 ExecStart=/www/wwwroot/Cheghar/backend/gym/venv/bin/gunicorn \
   --workers 2 --threads 4 --preload --timeout 330 \

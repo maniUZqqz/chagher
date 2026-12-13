@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""تست‌های صف پیامک، API گیت‌وی (next-otp / mark-sent) و کد اضطراری ثبت‌نام."""
+"""تست‌های صف پیامک، API گیت‌وی (next-otp / mark-sent) و کد اضطراریِ ثبت‌نام (فقط با تأییدِ کارمند؛ آزمون‌های امنیتیِ کامل در test_security_otp.py)."""
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -11,7 +11,8 @@ from app.models import CustomUser, PasswordResetOTP, SMSOutbox
 from .utils import BaseAPITestCase, create_user
 
 
-@override_settings(SMS_RETURN_CODE_IN_RESPONSE=False, SMS_EMERGENCY_CODE='6985')
+# کدِ اضطراریِ آزمون ≥ ۸ نویسه است (از ۱۴۰۵/۰۹/۲۲ کوتاه‌ترش «تنظیم‌نشده» حساب می‌شود؛ test_security_otp)
+@override_settings(SMS_RETURN_CODE_IN_RESPONSE=False, SMS_EMERGENCY_CODE='Kq7-Rw42x', SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)
 class SMSGatewayTests(BaseAPITestCase):
     """آزمونِ دروازهٔ پیامک (صفِ ارسال برای گوشیِ فرستنده)."""
     phone = '09121234567'
@@ -83,10 +84,17 @@ class SMSGatewayTests(BaseAPITestCase):
         self.assertEqual(self.client.get('/api/next-otp').json(), [])
 
     def test_emergency_code_registers(self):
-        """کدِ اضطراری ثبت‌نام را ممکن می‌کند."""
+        """کدِ اضطراری فقط پس از تأییدِ کارمند برای همین شماره ثبت‌نام را ممکن می‌کند."""
+        from app.sms_hook import approve_emergency
         self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
-        self.assertEqual(self._register('6985').status_code, status.HTTP_201_CREATED)
+        self.assertTrue(approve_emergency(self.phone, 'کارمندِ آزمون'))
+        self.assertEqual(self._register('Kq7-Rw42x').status_code, status.HTTP_201_CREATED)
         self.assertTrue(CustomUser.objects.filter(phone_number=self.phone).exists())
+
+    def test_emergency_code_without_approval_is_useless(self):
+        """بدونِ تأییدِ کارمند، کدِ اضطراریِ تنظیم‌شده هم رد می‌شود (دیگر کلیدِ همگانی نیست)."""
+        self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
+        self.assertEqual(self._register('Kq7-Rw42x').status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_wrong_code_rejected(self):
         """کدِ غلط رد می‌شود."""
@@ -97,9 +105,11 @@ class SMSGatewayTests(BaseAPITestCase):
 
     @override_settings(SMS_EMERGENCY_CODE='')
     def test_emergency_code_can_be_disabled(self):
-        """کدِ اضطراری قابلِ خاموش کردن است."""
+        """کدِ اضطراری قابلِ خاموش کردن است: بدونِ مقدار تأییدِ کارمند هم اثری ندارد."""
+        from app.sms_hook import approve_emergency
         self.client.post('/api/auth/send-register-code/', {'phone_number': self.phone})
-        self.assertEqual(self._register('6985').status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(approve_emergency(self.phone, 'کارمندِ آزمون'))
+        self.assertEqual(self._register('Kq7-Rw42x').status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_password_reset_code_queued(self):
         """کدِ بازیابیِ رمز هم در صف می‌رود."""

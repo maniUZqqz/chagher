@@ -12,7 +12,28 @@ import os
 سرویسِ cheghar این فایل را با DJANGO_SETTINGS_MODULE=gym.settings_server بار
 می‌کند (/etc/cheghar/cheghar.env). خودِ settings.py دست نخورده است.
 """
+import sys as _sys
+
+from django.core.exceptions import ImproperlyConfigured
+
 from .settings import *  # noqa: F401,F403
+
+# ==================== امنیت (chgsec، ۱۴۰۵/۰۹/۲۱) ====================
+# «این پروسه روی سرورِ زنده است»؛ کدهای حساس (کد در پاسخِ API، peek، webhookِ آزمایشی) با این پرچم هرگز کار نمی‌کنند. جزئیات: docs/SECURITY-fa.md
+CHAGHER_PRODUCTION = True
+
+# ⚠ کلیدِ جنگو فقط از env: نبودن، ماندنِ مقدارِ «فقط توسعه» یا پیش‌فرضِ قدیمیِ `django-insecure-…` ⇒ راه‌اندازی متوقف می‌شود (نه یک سایتِ بی‌صدا ناامن).
+#   ⚠ کلیدِ زندهٔ موجود عمداً عوض نشد (عوض‌شدنش همهٔ کاربران را از نشست بیرون می‌اندازد).
+if (not os.environ.get('DJANGO_SECRET_KEY', '').strip()
+        or SECRET_KEY == DEV_SECRET_KEY or SECRET_KEY.startswith('django-insecure')):
+    raise ImproperlyConfigured(
+        'DJANGO_SECRET_KEY در /etc/cheghar/cheghar.env تنظیم نشده (یا مقدارِ ناامنِ پیش‌فرض است)؛ سرور بدونِ کلیدِ واقعی بالا نمی‌آید.')
+
+# http ⇒ https برای مرورگرها (فقط وقتی nginx صریحاً X-Forwarded-Proto: http می‌دهد، یعنی بلوکِ :80ِ app./my.)؛ درخواستِ بدونِ این هدر (پروبِ محلی،
+# نگهبان) و مسیرهای گوشیِ پیامک دست نمی‌خورند. کوکیِ Secure فقط وقتی بی‌خطر است که مرورگر هیچ‌وقت چغر را روی http نبیند.
+CHAGHER_FORCE_HTTPS = os.environ.get('CHAGHER_FORCE_HTTPS', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+if CHAGHER_FORCE_HTTPS:
+    MIDDLEWARE = ['app.middleware_secure.ForceHttpsMiddleware'] + list(MIDDLEWARE)
 
 # ---- مسیر ----
 # nginx روی پورتِ 8000 پروژه را زیرِ /chagher/ سرو می‌کند و پیشوند را پیش از
@@ -29,20 +50,34 @@ MEDIA_URL = '/media/'
 # ---- HTTP/HTTPS پشتِ nginx ----
 # (توضیحِ قدیمیِ «هنوز دامنه و گواهی نداریم» دیگر درست نیست: chagher.ir و زیردامنه‌هایش گواهیِ Let's Encrypt دارند.)
 # nginx خودش TLS را تمام می‌کند، ریدایرکتِ http⇒https را (برای chagher.ir و panel) انجام می‌دهد و هدرِ X-Forwarded-Proto را به gunicorn می‌دهد
-# (settings.py: SECURE_PROXY_SSL_HEADER). این چهار تنظیم از زمانی که فقط HTTP/آی‌پی داشتیم خاموش مانده‌اند؛ پیش از
-# روشن‌کردنشان (ریدایرکت، کوکیِ secure، HSTS) ورودِ ادمین و اپ را آزمایش کنید.
+# (settings.py: SECURE_PROXY_SSL_HEADER).
+# ۱۴۰۵/۰۹/۲۱ (chgsec): بررسیِ لاگ‌ها نشان داد ورود/کوکی فقط روی https رخ می‌دهد (اپِ فلاتر با توکن و https://chagher.ir/api/؛ ادمین و پنل روی https)،
+# و تنها بلوکِ :80ی که جنگو را بدونِ ریدایرکت سرو می‌کرد app./my. بود؛ آن را ForceHttpsMiddleware (بالا) به https می‌برد. پس:
+#   - کوکیِ نشست و CSRF «Secure» شد. کلیدِ برگشتِ فوری بدونِ تغییرِ کد: CHAGHER_SECURE_COOKIES=0 در env + ری‌استارت.
+#   - HSTS «کوچک و بی‌preload»: ۱ روز و بدونِ زیردامنه‌ها (CHAGHER_HSTS_SECONDS؛ ۰ = خاموش). بعد از چند روزِ بی‌مشکل می‌شود بزرگ‌ترش کرد.
+#   - SECURE_SSL_REDIRECT عمداً خاموش می‌ماند: پروبِ نگهبان و تست‌ها http://127.0.0.1:8001 را بدونِ X-Forwarded-Proto صدا می‌زنند.
 SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
-SECURE_HSTS_SECONDS = 0
+_secure_cookies = os.environ.get('CHAGHER_SECURE_COOKIES', '1').strip().lower() not in ('0', 'false', 'no', 'off')
+SESSION_COOKIE_SECURE = _secure_cookies
+CSRF_COOKIE_SECURE = _secure_cookies
+try:
+    SECURE_HSTS_SECONDS = max(0, int(os.environ.get('CHAGHER_HSTS_SECONDS', '86400').strip() or 0))
+except ValueError:
+    SECURE_HSTS_SECONDS = 86400
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
 
 # ---- SMS ----
-# در حالت تست، کد تایید در پاسخ API برگردانده می‌شود.
-# ⚠️ بعد از تست، در /etc/cheghar/cheghar.env مقدارش را 0 کن.
-import os as _os
-SMS_RETURN_CODE_IN_RESPONSE = _os.environ.get(
-    'SMS_RETURN_CODE_IN_RESPONSE', '0'
-).strip().lower() in ('1', 'true', 'yes', 'on')
+# ⚠ روی سرور کدِ پیامک **هرگز** در پاسخِ API نمی‌آید و آدرسِ peek ۴۰۴ است؛ مقدارِ SMS_RETURN_CODE_IN_RESPONSE در env/یونیت نادیده گرفته می‌شود
+# (تا ۱۴۰۵/۰۹/۲۱ یونیتِ cheghar.service آن را 1 می‌گذاشت و هر کسی می‌توانست برای هر شماره ثبت‌نام کند). برای آزمونِ محلی از settings.py استفاده کنید.
+_sms_flag_requested = os.environ.get('SMS_RETURN_CODE_IN_RESPONSE', '0').strip().lower() in ('1', 'true', 'yes', 'on')
+SMS_RETURN_CODE_IN_RESPONSE = False
+if _sms_flag_requested:
+    _sys.stderr.write('chgsec: SMS_RETURN_CODE_IN_RESPONSE در env روشن است ولی روی سرور نادیده گرفته می‌شود؛ '
+                      'خطِ Environment= را از cheghar.service بردارید.' + chr(10))
+# کدِ اضطراریِ کوتاه‌تر از ۸ نویسه (app/sms_hook.EMERGENCY_MIN_LENGTH) هیچ‌جا پذیرفته نمی‌شود؛ هشدار در journal تا مدیر بداند (خودِ کد چاپ نمی‌شود).
+if 0 < len(SMS_EMERGENCY_CODE) < 8:
+    _sys.stderr.write('chgsec: SMS_EMERGENCY_CODE کوتاه‌تر از ۸ نویسه است و نادیده گرفته می‌شود؛ یک مقدارِ بلند و تصادفی بگذارید.' + chr(10))
 
 
 # ==================== کنترل بازدید و بازخورد مارکتینگ (nm_insight) ====================

@@ -18,12 +18,30 @@ from .models import (
 # ==================== Registration OTP Serializers ====================
 
 class SendRegisterCodeSerializer(serializers.Serializer):
-    """درخواست ارسال کد تایید ثبت‌نام."""
-    phone_number = serializers.CharField(max_length=11)
+    """درخواست ارسال کد تایید ثبت‌نام؛ شماره باید فقط رقم (۱۰ یا ۱۱ رقم) باشد (رشتهٔ دلخواه به صفِ پیامک نمی‌رود)."""
+    phone_number = serializers.RegexField(
+        r'^[0-9]{10,11}$', max_length=11,
+        error_messages={'invalid': 'شمارهٔ موبایل باید فقط رقم باشد (مثلِ 09123456789).'},
+    )
     
     
 
 
+
+
+def _check_registration_code(serializer, attrs):
+    """کدِ پیامکیِ ثبت‌نام را می‌سنجد (verify_registration_code با آی‌پیِ درخواست)؛ نادرست ⇒ ValidationError، و سقفِ حدسِ غلطِ آی‌پی پر ⇒ Throttled (۴۲۹)."""
+    from rest_framework.exceptions import Throttled
+    from .otp_guard import OTPRateLimited, client_ip
+    from .sms_hook import verify_registration_code
+    request = serializer.context.get('request')
+    try:
+        ok = verify_registration_code(attrs['phone_number'], attrs['verification_code'],
+                                      ip=client_ip(request) if request is not None else '')
+    except OTPRateLimited as exc:
+        raise Throttled(wait=exc.retry_after, detail=exc.message)
+    if not ok:
+        raise serializers.ValidationError({"verification_code": "کد تایید نامعتبر یا منقضی است."})
 
 
 # ==================== Authentication Serializers ====================
@@ -31,7 +49,7 @@ class RegisterSerializer(serializers.ModelSerializer):
     """سریالایزر ثبت‌نام"""
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True, min_length=8)
-    verification_code = serializers.CharField(write_only=True, min_length=4, max_length=4)
+    verification_code = serializers.CharField(write_only=True, min_length=4, max_length=32)  # کدِ پیامکی ۴ رقم است؛ کدِ اضطراریِ بلند تا ۳۲ نویسه
 
     class Meta:
         """مدلِ پایه و فیلدهای همین سریالایزر."""
@@ -44,11 +62,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"password": "رمزهای عبور مطابقت ندارند."})
 
         # ✅ تایید کد پیامکی — اتمیک و یک‌بارمصرف
-        from .sms_hook import verify_registration_code
-        if not verify_registration_code(attrs['phone_number'], attrs['verification_code']):
-            raise serializers.ValidationError(
-                {"verification_code": "کد تایید نامعتبر یا منقضی است."}
-            )
+        _check_registration_code(self, attrs)
         return attrs
 
     def create(self, validated_data):
@@ -66,7 +80,7 @@ class PersonalRegisterSerializer(serializers.ModelSerializer):
     """سریالایزر ثبت‌نام کاربر شخصی (B2C)"""
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True, min_length=8)
-    verification_code = serializers.CharField(write_only=True, min_length=4, max_length=4)
+    verification_code = serializers.CharField(write_only=True, min_length=4, max_length=32)  # کدِ پیامکی ۴ رقم است؛ کدِ اضطراریِ بلند تا ۳۲ نویسه
     full_name = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
     class Meta:
@@ -79,11 +93,7 @@ class PersonalRegisterSerializer(serializers.ModelSerializer):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "رمزهای عبور مطابقت ندارند."})
 
-        from .sms_hook import verify_registration_code
-        if not verify_registration_code(attrs['phone_number'], attrs['verification_code']):
-            raise serializers.ValidationError(
-                {"verification_code": "کد تایید نامعتبر یا منقضی است."}
-            )
+        _check_registration_code(self, attrs)
         return attrs
 
     def create(self, validated_data):

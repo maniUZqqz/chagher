@@ -1372,7 +1372,7 @@ def _ago(iso):
 def _sms_gateway_banner(request):
     """بالای «صف پیامک»: گوشیِ پیامک وصل است یا نه، و چه چیزی در صف مانده."""
     from django.contrib import messages
-    from .sms_gateway import gateway_status
+    from .sms_gateway import gateway_status, gateway_key_mode
     seen = gateway_status()
     pending = SMSOutbox.pending().count()
     poll = seen.get('poll_phone')
@@ -1396,6 +1396,26 @@ def _sms_gateway_banner(request):
     if other:
         messages.info(request, 'آخرین بازدیدِ next-otp با مرورگر/برنامهٔ دیگر: %s (IP %s) — این گوشیِ پیامک نیست.'
                       % (_ago(other.get('at'))[1], other.get('ip', '?')))
+    # کلیدِ گیت‌وی (۱۴۰۵/۰۹/۲۱): بدونِ آن هر کسی می‌تواند کدهای در صف (از جمله بازیابیِ رمزِ همهٔ کاربران) را از next-otp بخواند
+    mode = gateway_key_mode()
+    if mode == 'open':
+        messages.warning(request, '⚠ کلیدِ گیت‌وی تنظیم نشده: هر کسی با آدرسِ next-otp می‌تواند کدهای در صف (از جمله «فراموشیِ رمز» همهٔ کاربران) را بخواند. '
+                         'راهنما: docs/SECURITY-fa.md بخشِ «کلیدِ گیت‌وی پیامک».')
+    elif mode == 'soft':
+        if poll and poll.get('auth') == 'key':
+            messages.success(request, 'کلیدِ گیت‌وی تنظیم است و گوشی با کلید می‌خواند ✓ — می‌توانید SMS_GATEWAY_ENFORCE=1 را در env بگذارید تا درخواستِ بدونِ کلید رد شود.')
+        else:
+            messages.warning(request, '⚠ کلیدِ گیت‌وی تنظیم شده ولی هنوز اجباری نیست و آخرین خواندنِ گوشی بدونِ کلید بود؛ کلید را در تنظیماتِ برنامهٔ گوشی بگذارید '
+                             '(docs/SECURITY-fa.md)، بعد SMS_GATEWAY_ENFORCE=1.')
+        # ۱۴۰۵/۰۹/۲۲: در حالتِ نرم کدِ «فراموشیِ رمز» به گوشیِ بی‌کلید داده نمی‌شود (sms_gateway.rows_for_gateway)؛ کارمند کد را همین‌جا می‌بیند
+        held = SMSOutbox.pending().filter(purpose=SMSOutbox.PURPOSE_PASSWORD_RESET).count()
+        messages.info(request, 'کدهای «فراموشیِ رمز» فقط به گوشیِ کلیددار داده می‌شوند (تا آن موقع %d کدِ منتظر در همین فهرست است و کارمند می‌تواند '
+                      'کد را تلفنی/حضوری به صاحبِ همان شماره بگوید).' % held)
+    else:
+        messages.info(request, 'کلیدِ گیت‌وی اجباری است: درخواستِ بدونِ کلیدِ درست ۴۰۳ می‌گیرد.')
+    denied = seen.get('denied_phone') or seen.get('denied_other')
+    if denied:
+        messages.info(request, 'آخرین درخواستِ ردشده (کلیدِ نادرست/نبود): %s از IP %s.' % (_ago(denied.get('at'))[1], denied.get('ip', '?')))
     messages.info(request, 'برای آزمون: «افزودن» ⇐ شمارهٔ خودتان و یک کدِ دلخواه ⇐ ذخیره. اگر گوشی وصل باشد، چند ثانیه '
                   'بعد پیامک می‌رسد و وضعیتِ همین ردیف «ارسال شد ✓» می‌شود.')
 
@@ -1411,6 +1431,21 @@ class SMSOutboxAdmin(admin.ModelAdmin):
     search_fields = ['phone']
     readonly_fields = ['created_at', 'sent_at']
     fields = ['phone', 'code', 'purpose', 'sent', 'expires_at', 'created_at', 'sent_at']
+    actions = ['approve_emergency_registration']
+
+    @admin.action(description='تأییدِ «کدِ اضطراری» برای شماره‌های انتخاب‌شده (ثبت‌نام؛ یک‌بار، ۳۰ دقیقه)', permissions=['change'])
+    def approve_emergency_registration(self, request, queryset):
+        """برای شماره‌های ردیف‌های ثبت‌نامِ انتخاب‌شده اجازهٔ یک‌بارِ کدِ اضطراریِ env را می‌دهد (وقتی پیامک نمی‌رسد)؛ بدونِ این تأیید، کدِ اضطراری هیچ‌جا پذیرفته نمی‌شود."""
+        from django.contrib import messages
+        from .sms_hook import approve_emergency, emergency_configured
+        if not emergency_configured():
+            self.message_user(request, 'کدِ اضطراری روی سرور فعال نیست (SMS_EMERGENCY_CODE در env، حداقل ۸ نویسه). راه‌حلِ بی‌نیاز از آن: کدِ همین ردیف را که این‌جا می‌بینید به کاربر بگویید.',
+                              level=messages.WARNING)
+            return
+        phones = sorted(set(queryset.filter(purpose=SMSOutbox.PURPOSE_REGISTER).values_list('phone', flat=True)))
+        for phone in phones:
+            approve_emergency(phone, request.user.get_username())
+        self.message_user(request, 'کدِ اضطراری برای %d شماره تأیید شد (۳۰ دقیقه، یک‌بار؛ در لاگ ثبت شد). خودِ کد را به کاربر حضوری/تلفنی بگویید.' % len(phones))
 
     def changelist_view(self, request, extra_context=None):
         """بالای فهرستِ صفِ پیامک بنرِ وضعیتِ دستگاهِ ارسال را نشان می‌دهد."""
