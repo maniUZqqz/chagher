@@ -13,8 +13,8 @@ arabic-reshaper>=3.0.0
 python-bidi>=0.4.2
 
 # -- optional, server only: "visit control & marketing feedback" (see docs/INSIGHT-fa.md) --
-# nm_insight is a private package (not on PyPI): pip install /opt/nm-insight/dist/nm_insight-1.2.0-py3-none-any.whl
-# (sha256 b647439d3f046b325c33d9c1343590c9407d81b5dcc0406fdba2e076a13545d1). The pinned packages it pulls in:
+# nm_insight is a private package (not on PyPI): pip install /opt/nm-insight/dist/nm_insight-1.2.1-py3-none-any.whl
+# (sha256 e75c9e5601c6ef3ea0c581cf9d61a3b9b51b0bcf42c53b27b2c9f0c23217bff6). The pinned packages it pulls in:
 numpy==2.5.5
 segno==1.6.6
 maxminddb==3.3.0
