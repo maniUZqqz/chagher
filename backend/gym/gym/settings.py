@@ -92,6 +92,7 @@ INSTALLED_APPS = [
     'app',
     'accounting',          # حسابداریِ دوطرفه (۱۴۰۵/۰۸/۰۳)
     'portfolio',           # رزومه و نمونه‌کارِ تیم (۱۴۰۵/۰۸/۰۴)
+    'field_marketing',     # بازاریابانِ میدانی: پنلِ /marketer/، لینک/QR، کمیسیون، دفترِ تغییرات (۱۴۰۵/۰۹/۲۲)
     'rest_framework',
     'rest_framework.authtoken',
     'corsheaders',

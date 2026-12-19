@@ -1,0 +1,68 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}نقشهٔ حرارتیِ کلیک و عمقِ اسکرولِ فقط همین مشتری روی صفحه‌هایی که خودش دیده (اسکریپتِ heatmap.js ِ خودِ «کنترل بازدید»؛ صفحه در قابِ هم‌مبدأ با ردیابِ خاموش).
+دو حالت: nm_insight ≥ ۱٫۲ (unified): لایه‌ها، بخش‌های صفحه و فیلترِ یکپارچه با قابِ هم‌عرضِ دستگاه؛ نسخهٔ قدیمی‌تر: نقطه‌ها روی قابِ ۱۱۰۰/۳۹۰ پیکسلی.
+ساختارِ صحنه (#hms[data-src] > .hm-inner > iframe#hmf + canvas#hmc + #hm-over) با هر دو نسخهٔ heatmap.js کار می‌کند.{% endcomment %}
+{% block title %}نقشهٔ حرارتی · {{ c.full_name }}{% endblock %}
+{% block head %}
+<style>
+  .hm-stage { position:relative; margin:8px auto; direction:ltr; border:1px solid #ccd5e3; background:#fff; overflow:hidden; border-radius:10px; }
+  .hm-stage iframe { position:absolute; top:0; left:0; width:100%; border:0; background:#fff; pointer-events:none; }
+  .hm-stage canvas { position:absolute; top:0; left:0; pointer-events:none; }
+  .hm-stage .hm-badge { position:absolute; transform:translate(-50%,-100%); background:rgba(20,20,20,.85); color:#fff; padding:1px 7px; border-radius:10px; font-size:11px; pointer-events:none; white-space:nowrap; }
+  .hm-stage .hm-fold { position:absolute; left:0; right:0; border-top:1px dashed rgba(229,72,77,.75); pointer-events:none; font-size:11px; color:#e5484d; direction:rtl; text-align:right; padding-right:8px; }
+  .hm-stage .hm-over { position:absolute; inset:0; pointer-events:none; }
+  .hm-legend { height:10px; border-radius:6px; background:linear-gradient(90deg,#00f,#0f0,#ff0,#f00); max-width:220px; margin:4px 0; }
+  {% if unified %}
+  .hm-stage .hm-inner { position:absolute; top:0; right:0; }
+  .hm-stage .hm-inner iframe { width:auto; }
+  .hm-stage .hm-sec { position:absolute; background:rgba(47,107,255,.92); color:#fff; padding:1px 8px; border-radius:8px; font-size:11px; direction:rtl; white-space:nowrap; }
+  .hm-stage .hm-sec.on { background:rgba(234,88,12,.95); }
+  {% endif %}
+</style>
+{% endblock %}
+{% block content %}
+<h1>نقشهٔ حرارتی: <a href="{% url 'field_marketing:customer' c.pk %}">{{ c.full_name|default:'مشتری' }}</a></h1>
+<div class="card">
+  <form method="get" class="filters">
+    <div><label for="h-page">صفحه</label><select id="h-page" name="page">{% for p in paths %}<option value="{{ p.path }}" {% if p.path == path %}selected{% endif %}>{{ p.path }} ({{ p.clicks|fa }} کلیک)</option>{% endfor %}</select></div>
+    {% if unified and uni %}
+      <div><label for="h-layer">لایه</label><select id="h-layer" name="layer">{% for k, l in layers %}<option value="{{ k }}" {% if k == layer %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      {% for b in uni.bar %}{% if b.key != 'cmp' and b.key != 'f_page' %}
+      <div><label for="u-{{ b.key }}">{{ b.label }}</label><select id="u-{{ b.key }}" name="{{ b.key }}">{% if b.blank %}<option value="">همه</option>{% endif %}{% for v, l in b.choices %}<option value="{{ v }}" {% if v|stringformat:'s' == b.value|stringformat:'s' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      {% endif %}{% endfor %}
+    {% else %}
+      <div><label for="h-days">بازه</label><select id="h-days" name="days">{% for d, l in days %}<option value="{{ d }}" {% if d == f.days %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      <div><label for="h-device">دستگاه</label><select id="h-device" name="device">{% for d, l in devices %}<option value="{{ d }}" {% if d == f.device %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div style="flex:0 0 auto"><button class="btn" type="submit">نمایش</button></div>
+  </form>
+  {% if uni and uni.filters %}<p class="muted">فیلتر: {{ uni.filters }}</p>{% endif %}
+</div>
+{% if hm %}
+<div class="card">
+  <div class="kpis"><div class="kpi"><b>{{ hm.total_clicks|fa }}</b><span>کلیکِ همین مشتری روی این صفحه</span></div><div class="kpi"><b>{{ hm.sessions|fa }}</b><span>نشست روی این صفحه</span></div>
+    {% if unified %}<div class="kpi"><b>{{ hm.rage|default:0|fa }}</b><span>کلیکِ خشمگین</span></div><div class="kpi"><b>{{ hm.dead|default:0|fa }}</b><span>کلیکِ بی‌اثر</span></div>{% endif %}</div>
+  <div class="hm-legend" title="کم ← زیاد"></div>
+  <div class="hm-stage" id="hms" data-src="nmi-data" data-hm-ready="0" style="width:{% if unified %}100%{% elif f.device == 'mobile' %}390px{% else %}1100px{% endif %};max-width:100%;height:{{ hm.height }}px"><div class="hm-inner"><iframe id="hmf" src="about:blank" title="صفحه" scrolling="no"></iframe><canvas id="hmc"></canvas><div class="hm-over" id="hm-over"></div></div></div>
+  <p class="muted hm-status" id="hm-status">در حال بارگذاری صفحه…</p>
+</div>
+{% if unified and hm.sections %}
+<div class="card"><h3>بخش‌های صفحه</h3>
+  <div class="tbl"><table><tr><th>بخش</th><th>کلیک</th><th>سهم</th><th>رسیدند</th></tr>
+  {% for s in hm.sections %}<tr><td>{{ s.label }}</td><td>{{ s.clicks|fa }}</td><td>{{ s.share|floatformat:0|fa }}٪</td><td>{% if s.reach_share is not None %}{{ s.reach_share|floatformat:0|fa }}٪{% else %}—{% endif %}</td></tr>{% endfor %}</table></div>
+</div>
+{% endif %}
+<div class="card"><h3>عمقِ اسکرول</h3>
+  {% for d in hm.depth %}<div style="margin:4px 0">{{ d.pct|fa }}٪ صفحه: {{ d.sessions|fa }} نشست<div class="bar"><i style="width:{{ d.share|bar }}%"></i></div></div>{% endfor %}
+</div>
+<div class="card"><h3>پرکلیک‌ترین بخش‌ها</h3>
+  <div class="tbl"><table><tr><th>برچسب</th><th>عنصر</th><th>کلیک</th></tr>
+  {% for e in hm.top_elements %}<tr><td>{{ e.label }}</td><td class="ltr">{{ e.element }}</td><td>{{ e.clicks|fa }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+{{ data|json_script:"nmi-data" }}
+<script src="{% url 'field_marketing:asset' 'heatmap.js' %}"></script>
+{% else %}
+<div class="card"><p class="muted">برای این مشتری هنوز کلیک یا اسکرولی ثبت نشده.</p></div>
+{% endif %}
+{% endblock %}

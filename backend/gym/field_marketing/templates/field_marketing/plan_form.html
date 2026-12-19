@@ -1,0 +1,20 @@
+{% extends 'field_marketing/base.html' %}
+{% comment %}فرمِ پیشنهادِ برنامهٔ تازه، پیشنهادِ تغییرِ برنامهٔ فعال (based_on) یا ویرایشِ پیشنهادِ خود؛ تاریخ‌ها جلالی.{% endcomment %}
+{% block title %}پیشنهادِ برنامه{% endblock %}
+{% block content %}
+<h1>{% if editing %}ویرایشِ پیشنهاد{% elif base %}پیشنهادِ تغییرِ «{{ base.title }}»{% else %}پیشنهادِ برنامهٔ تازه{% endif %}</h1>
+<div class="card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if base and not editing %}<input type="hidden" name="based_on" value="{{ base.pk }}">{% endif %}
+    {{ form.non_field_errors }}
+    {% for f in form %}
+      <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>
+      {{ f }}{% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+    {% endfor %}
+    <p class="muted">تاریخ را جلالی بنویسید، مثلاً ۱۴۰۵/۱۰/۰۱. پیشنهاد تا تأییدِ مالک «منتظرِ تأیید» می‌ماند.</p>
+    <p class="row" style="align-items:center"><button class="primary" type="submit">فرستادن برای مالک</button>
+      <a class="btn" href="{% url 'field_marketing:plans' %}">انصراف</a></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}گزارش‌های بازاریاب: کلی، هفتگی (۱۲ هفته)، ماهانه (۶ ماه) با نمودار و جدولِ همان داده، و جدولِ مشتری‌ها؛ خروجیِ اکسل/PDF.{% endcomment %}
+{% block title %}گزارش‌ها{% endblock %}
+{% block content %}
+<h1>گزارش‌های من</h1>
+<p class="row"><a class="btn primary" href="?export=xlsx">خروجیِ اکسل</a> <a class="btn" href="?export=pdf">خروجیِ PDF</a></p>
+<div class="card"><h3>کلی</h3>
+  <div class="kpis">
+    <div class="kpi"><b>{{ total.customers|fa }}</b><span>همهٔ پرونده‌ها</span></div>
+    <div class="kpi"><b>{{ total.signups|fa }}</b><span>ثبت‌نام در چغر ({{ total.conversion|fa }}٪)</span></div>
+    <div class="kpi"><b>{{ total.paying|fa }}</b><span>خریدار ({{ total.pay_conversion|fa }}٪)</span></div>
+    {% if m.see_payments %}<div class="kpi"><b>{{ total.revenue|money }}</b><span>فروش از مشتری‌ها (تومان)</span></div>{% endif %}
+    <div class="kpi"><b>{{ total.earned|money }}</b><span>کلِ درآمدِ من (تومان)</span></div>
+    <div class="kpi"><b>{{ total.paid_amount|money }}</b><span>پرداخت‌شده</span></div>
+  </div>
+</div>
+{% if uni %}
+<div class="card" id="insight-all"><h3>📈 کنترل بازدید و بازخورد مارکتینگ — فقط مشتری‌های من</h3>
+  {% include 'field_marketing/_unified.html' with anchor='insight-all' %}
+</div>
+{% elif basic %}
+<div class="card" id="insight-all"><h3>📈 کنترل بازدید — مشتری‌های من (۳۰ روزِ اخیر)</h3>
+  <div class="tbl"><table><tr><th>مشتری</th><th>نشست</th><th>صفحه</th><th>آخرین بازدید</th></tr>
+  {% for r in basic %}<tr><td><a href="{% url 'field_marketing:customer' r.pk %}#insight">{{ r.label }}</a></td><td>{{ r.sessions|fa }}</td><td>{{ r.pageviews|fa }}</td><td>{{ r.last }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">—</td></tr>{% endfor %}</table></div>
+  <p class="muted">جزئیات و فیلترِ هر مشتری در صفحهٔ همان مشتری است.</p>
+</div>
+{% endif %}
+<div class="card"><h3>هفتگی: مشتریِ تازه</h3>{{ chart_w }}</div>
+<div class="card"><h3>هفتگی: ثبت‌نام در چغر</h3>{{ chart_s }}</div>
+{% if chart_r %}<div class="card"><h3>هفتگی: فروش از مشتری‌ها</h3>{{ chart_r }}</div>{% endif %}
+<div class="card"><h3>جدولِ هفتگی</h3>
+  <div class="tbl"><table><tr><th>هفته</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th>{% if m.see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+  {% for b in weekly reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td>{% if m.see_payments %}<td>{{ b.revenue|money }}</td>{% endif %}<td>{{ b.earned|money }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h3>ماهانه: درآمد</h3>{{ chart_m }}
+  <div class="tbl"><table><tr><th>ماه</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th>{% if m.see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+  {% for b in monthly reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td>{% if m.see_payments %}<td>{{ b.revenue|money }}</td>{% endif %}<td>{{ b.earned|money }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h3>هر مشتری</h3>
+  <div class="tbl"><table><tr><th>نام</th><th>وضعیت</th><th>انتساب</th><th>ثبت‌نام</th><th>خرید</th>{% if m.see_payments %}<th>فروش</th>{% endif %}<th>درآمدِ من</th><th></th></tr>
+  {% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.status }}</td><td>{{ r.claim }}</td><td>{{ r.signed }}</td><td>{{ r.purchases|fa }}</td>{% if m.see_payments %}<td>{{ r.revenue|money }}</td>{% endif %}<td>{{ r.earned|money }}</td>
+    <td><a class="btn sm" href="{% url 'field_marketing:customer' r.id %}">گزارشِ کامل</a></td></tr>
+  {% empty %}<tr><td colspan="8" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

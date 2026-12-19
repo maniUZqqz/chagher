@@ -1,4 +1,7 @@
-"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt و /favicon.ico (ریدایرکتِ دائمی به لوگوی سایت)؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین)."""
+"""نقشهٔ آدرس‌های ریشهٔ پروژه: /admin/، /api/ (به app.urls)، مستنداتِ API (/api/docs/)، صفحه‌های سایتِ معرفی، پنلِ وب، رزومه/نمونه‌کار (portfolio.urls)، sitemap.xml و robots.txt و /favicon.ico (ریدایرکتِ دائمی به لوگوی سایت)؛ و اگر بستهٔ nm_insight نصب باشد /insight/… (ردیاب، API اپ، رضایت) و /go/<نامک>/ (لینک و QR کمپین).
+
+(۱۴۰۵/۰۹/۲۲) همچنین پنلِ بازاریابانِ میدانی (/marketer/…) و لینکِ ارجاعشان (/m/<کد>/) از field_marketing.urls.
+"""
 
 from django.urls import path, include
 from django.contrib import admin
@@ -67,6 +70,10 @@ urlpatterns = [
         name='robots_txt'
     ),
 ]
+
+# ==================== بازاریابانِ میدانی ====================
+# پنلِ جدای بازاریاب (/marketer/…) و لینکِ ارجاعِ /m/<کد>/ (field_marketing/urls.py)؛ پیش از nm_insight تا /m/ با چیزی برخورد نکند.
+urlpatterns += [path('', include('field_marketing.urls'))]
 
 # ==================== کنترل بازدید و بازخورد مارکتینگ ====================
 # /insight/t.js، /insight/b، /insight/e (API اپِ فلاتر)، /insight/qr/… و /go/<نامک>/ (لینک و QR کمپین).

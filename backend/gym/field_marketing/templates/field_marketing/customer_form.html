@@ -1,0 +1,21 @@
+{% extends 'field_marketing/base.html' %}
+{% comment %}ثبتِ مشتریِ تازه یا ویرایشِ پرونده (فقط فیلدهایی که مالک اجازه داده؛ فیلدهای قفل فقط نام برده می‌شوند).{% endcomment %}
+{% block title %}{% if new %}مشتریِ تازه{% else %}ویرایشِ مشتری{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if new %}ثبتِ مشتریِ تازه{% else %}ویرایشِ {{ c.full_name|default:'مشتری' }}{% endif %}</h1>
+<div class="card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for f in form %}
+      <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>
+      {{ f }}{% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+    {% endfor %}
+    {% if new %}<p class="muted">اگر این شماره قبلاً در چغر حساب دارد یا بازاریابِ دیگری ثبتش کرده، پرونده «در انتظارِ بررسیِ مالک» می‌ماند.</p>{% endif %}
+    {% if locked %}<p class="muted">این موارد را فقط مالک می‌تواند عوض کند: {{ locked|join:'، ' }}.</p>{% endif %}
+    <p class="muted">هر تغییر با مقدارِ قبلی و تازه برای مالک ثبت می‌شود.</p>
+    <p class="row" style="align-items:center"><button class="primary" type="submit">ذخیره</button>
+      <a class="btn" href="{% if new %}{% url 'field_marketing:customers' %}{% else %}{% url 'field_marketing:customer' c.pk %}{% endif %}">انصراف</a></p>
+  </form>
+</div>
+{% endblock %}

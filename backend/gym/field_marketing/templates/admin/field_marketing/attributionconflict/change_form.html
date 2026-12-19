@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+{% comment %}صفحهٔ یک تعارضِ انتساب: کنارِ دکمهٔ ذخیره، دو دکمهٔ تصمیمِ مالک (به مدعی بده / ادعا را رد کن) — فقط برای تعارضِ باز.{% endcomment %}
+{% block submit_buttons_bottom %}
+{{ block.super }}
+{% if original and original.status == 'open' %}
+<div class="submit-row" style="justify-content:flex-start;gap:8px">
+  <input type="submit" class="default" name="_fm_award" value="✔ به مدعی بده">
+  <input type="submit" name="_fm_reject" value="✖ ادعا را رد کن (نزدِ پروندهٔ موجود بماند)">
+  <span class="help">پیش از تصمیم می‌توانید «توضیحِ مالک» و تیکِ «دستمزدِ جذب» را عوض کنید؛ همان‌ها با تصمیم ذخیره می‌شوند.</span>
+</div>
+{% endif %}
+{% endblock %}

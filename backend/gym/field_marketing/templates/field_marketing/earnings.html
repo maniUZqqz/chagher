@@ -1,0 +1,41 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}درآمدِ بازاریاب: جمع به تفکیکِ وضعیت، صورت‌حسابِ هفتگی/ماهانه (نمودار + جدول)، درآمد از هر مشتری، ریزِ ردیف‌ها و پرداخت‌های مالک.{% endcomment %}
+{% block title %}درآمد{% endblock %}
+{% block content %}
+<h1>درآمدِ من</h1>
+<div class="card">
+  <div class="kpis">
+    <div class="kpi"><b>{{ t.earned|money }}</b><span>کلِ درآمد (تومان)</span></div>
+    <div class="kpi"><b>{{ t.pending|money }}</b><span>در انتظارِ تأییدِ مالک</span></div>
+    <div class="kpi"><b>{{ t.approved|money }}</b><span>تأییدشده، هنوز پرداخت‌نشده</span></div>
+    <div class="kpi"><b>{{ t.paid|money }}</b><span>پرداخت‌شده به شما</span></div>
+  </div>
+  <p class="muted">درصدِ سودِ شما: {{ m.commission_percent.normalize|fa }}٪ از هر پرداختِ مشتری‌هایتان · دستمزدِ هر مشتری: {{ m.customer_fee|money }} تومان ({{ m.get_fee_trigger_display }}).</p>
+</div>
+<div class="card">
+  <h3>صورت‌حساب <a class="btn sm {% if by == 'week' %}primary{% endif %}" href="?by=week">هفتگی</a> <a class="btn sm {% if by == 'month' %}primary{% endif %}" href="?by=month">ماهانه</a></h3>
+  {{ chart }}
+  <div class="tbl"><table><tr><th>بازه</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th>{% if m.see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+  {% for b in series reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td>{% if m.see_payments %}<td>{{ b.revenue|money }}</td>{% endif %}<td>{{ b.earned|money }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h3>درآمد از هر مشتری</h3>
+  <div class="tbl"><table><tr><th>مشتری</th><th>دستمزدِ جذب</th><th>کمیسیون</th><th>جمع</th></tr>
+  {% for d in per_customer %}<tr><td>{% if d.id %}<a href="{% url 'field_marketing:customer' d.id %}">{{ d.name }}</a>{% else %}{{ d.name }}{% endif %}</td><td>{{ d.fee|money }}</td><td>{{ d.commission|money }}</td><td><b>{{ d.total|money }}</b></td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card">
+  <h3>ریزِ ردیف‌ها</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>مشتری</th><th>نوع</th>{% if m.see_payments %}<th>مبلغِ پایه</th>{% endif %}<th>درصد</th><th>درآمد</th><th>وضعیت</th><th>توضیح</th></tr>
+  {% for e in entries %}<tr><td>{{ e.earned_at|jdt }}</td><td>{{ e.customer.full_name|default:'—' }}</td><td>{{ e.get_kind_display }}</td>{% if m.see_payments %}<td>{{ e.base_amount|money }}</td>{% endif %}<td>{{ e.rate.normalize|fa }}٪</td><td>{{ e.amount|money }}</td><td>{{ e.get_status_display }}</td><td>{{ e.note }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="muted">هنوز درآمدی ثبت نشده.</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card">
+  <h3>پرداخت‌های مالک به شما</h3>
+  <div class="tbl"><table><tr><th>تاریخ</th><th>مبلغ (تومان)</th><th>روش</th><th>شمارهٔ پیگیری</th></tr>
+  {% for p in payouts %}<tr><td>{{ p.paid_on|jd }}</td><td>{{ p.amount|money }}</td><td>{{ p.method }}</td><td class="ltr">{{ p.reference }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

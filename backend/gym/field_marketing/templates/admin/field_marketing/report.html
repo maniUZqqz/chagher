@@ -1,0 +1,72 @@
+{% extends "admin/base_site.html" %}
+{% load fm_tags %}
+{% comment %}صفحهٔ گزارشِ مالک برای بازاریابانِ میدانی: کارهای منتظر، فیلتر (بازاریاب، هفتگی/ماهانه، بازه)، جدولِ هر بازاریاب، نمودارها با جدولِ همان داده، مشتری‌های یک بازاریاب و خروجیِ اکسل/PDF.{% endcomment %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">خانه</a> › <a href="{% url 'admin:app_list' 'field_marketing' %}">بازاریابانِ میدانی</a> › گزارش‌ها</div>{% endblock %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fmr { direction: rtl; }
+  .fmr .kpis { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 14px; }
+  .fmr .kpi { border:1px solid var(--hairline-color,#ddd); border-radius:10px; padding:8px 12px; min-width:130px; }
+  .fmr .kpi b { display:block; font-size:18px; }
+  .fmr .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:14px; }
+  .fmr .box { border:1px solid var(--hairline-color,#ddd); border-radius:10px; padding:10px 12px; }
+  .fmr table { width:100%; }
+  .fmr .todo a { margin-inline-end:14px; }
+  .fm-bar:hover path { fill:#163F75; }
+</style>{% endblock %}
+{% block content %}
+<div class="fmr">
+  <p class="todo">
+    <a href="{% url 'admin:field_marketing_attributionconflict_changelist' %}?status__exact=open">تعارضِ باز: <b>{{ open_conflicts|fa }}</b></a>
+    <a href="{% url 'admin:field_marketing_marketingplan_changelist' %}?status__exact=proposed">پیشنهادِ برنامهٔ منتظر: <b>{{ proposed|fa }}</b></a>
+    <a href="{% url 'admin:field_marketing_earningentry_changelist' %}?status__exact=pending">درآمدِ منتظرِ تأیید: <b>{{ pending_entries|fa }}</b></a>
+    <a href="{% url 'admin:field_marketing_fieldchangelog_changelist' %}">دفترِ تغییرات</a>
+  </p>
+  <form method="get" style="margin-bottom:10px">
+    <label>بازاریاب: <select name="marketer"><option value="">همه</option>{% for mk in marketers %}<option value="{{ mk.pk }}" {% if one and one.pk == mk.pk %}selected{% endif %}>{{ mk.full_name }}</option>{% endfor %}</select></label>
+    <label>سری: <select name="by"><option value="week" {% if by == 'week' %}selected{% endif %}>هفتگی (۱۲ هفته)</option><option value="month" {% if by == 'month' %}selected{% endif %}>ماهانه (۶ ماه)</option></select></label>
+    <label>جدولِ بازاریابان در: <select name="days"><option value="0" {% if not days %}selected{% endif %}>کلِ دوره</option><option value="7" {% if days == 7 %}selected{% endif %}>۷ روزِ اخیر</option><option value="30" {% if days == 30 %}selected{% endif %}>۳۰ روزِ اخیر</option><option value="90" {% if days == 90 %}selected{% endif %}>۹۰ روزِ اخیر</option></select></label>
+    <input type="submit" value="نمایش">
+    <a class="button" href="?{{ request.GET.urlencode }}&export=xlsx">خروجیِ اکسل</a>
+    <a class="button" href="?{{ request.GET.urlencode }}&export=pdf">خروجیِ PDF</a>
+  </form>
+  <div class="kpis">
+    <div class="kpi"><b>{{ total.customers|fa }}</b>پرونده</div>
+    <div class="kpi"><b>{{ total.signups|fa }}</b>ثبت‌نام در چغر</div>
+    <div class="kpi"><b>{{ total.paying|fa }}</b>خریدار</div>
+    <div class="kpi"><b>{{ total.revenue|money }}</b>فروش (تومان)</div>
+    <div class="kpi"><b>{{ total.earned|money }}</b>درآمدِ بازاریابان</div>
+    <div class="kpi"><b>{{ total.pending_amount|money }}</b>منتظرِ تأیید</div>
+    <div class="kpi"><b>{{ total.approved_amount|money }}</b>تأییدشده، پرداخت‌نشده</div>
+    <div class="kpi"><b>{{ total.paid_amount|money }}</b>پرداخت‌شده</div>
+  </div>
+  <div class="box">
+    <h2>هر بازاریاب</h2>
+    <table><thead><tr><th>بازاریاب</th><th>پرونده</th><th>پذیرفته</th><th>در انتظار</th><th>ثبت‌نام</th><th>خریدار</th><th>فروش</th><th>دستمزد</th><th>کمیسیون</th><th>کلِ درآمد</th><th>منتظرِ تأیید</th><th>پرداخت‌شده</th><th></th></tr></thead>
+    <tbody>{% for r in table %}<tr><td><a href="{% url 'admin:field_marketing_fieldmarketer_change' r.marketer.pk %}">{{ r.marketer.full_name }}</a>{% if not r.marketer.is_active %} (غیرفعال){% endif %}</td>
+      <td>{{ r.customers|fa }}</td><td>{{ r.accepted|fa }}</td><td>{{ r.pending|fa }}</td><td>{{ r.signups|fa }}</td><td>{{ r.paying|fa }}</td><td>{{ r.revenue|money }}</td>
+      <td>{{ r.fees|money }}</td><td>{{ r.commission|money }}</td><td>{{ r.earned|money }}</td><td>{{ r.pending_amount|money }}</td><td>{{ r.paid_amount|money }}</td>
+      <td><a href="?marketer={{ r.marketer.pk }}&by={{ by }}">جزئیات</a> · <a href="{% url 'admin:field_marketing_fieldcustomer_changelist' %}?marketer__id__exact={{ r.marketer.pk }}">مشتری‌ها</a></td></tr>
+    {% empty %}<tr><td colspan="13">هنوز بازاریابی تعریف نشده. <a href="{% url 'admin:field_marketing_fieldmarketer_add' %}">بازاریابِ تازه</a></td></tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="grid" style="margin-top:14px">
+    <div class="box"><h2>مشتریِ تازه {% if one %}· {{ one.full_name }}{% endif %}</h2>{{ chart_new }}</div>
+    <div class="box"><h2>ثبت‌نام در چغر</h2>{{ chart_signups }}</div>
+    <div class="box"><h2>فروش از مشتری‌ها (تومان)</h2>{{ chart_revenue }}</div>
+    <div class="box"><h2>درآمدِ بازاریابان (تومان)</h2>{{ chart_earned }}</div>
+  </div>
+  <div class="box" style="margin-top:14px">
+    <h2>{% if by == 'month' %}ماهانه{% else %}هفتگی{% endif %} (جدولِ همان نمودارها)</h2>
+    <table><thead><tr><th>بازه</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th><th>فروش</th><th>درآمد</th></tr></thead>
+    <tbody>{% for b in series reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td><td>{{ b.revenue|money }}</td><td>{{ b.earned|money }}</td></tr>{% endfor %}</tbody></table>
+  </div>
+  {% if one %}
+  <div class="box" style="margin-top:14px">
+    <h2>مشتری‌های {{ one.full_name }}</h2>
+    <table><thead><tr><th>نام</th><th>شماره</th><th>نقش</th><th>وضعیت</th><th>انتساب</th><th>راهِ جذب</th><th>ثبت‌نام</th><th>خرید</th><th>فروش</th><th>درآمدِ بازاریاب</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td><a href="{% url 'admin:field_marketing_fieldcustomer_change' r.id %}">{{ r.name }}</a></td><td dir="ltr">{{ r.phone }}</td><td>{{ r.role }}</td><td>{{ r.status }}</td><td>{{ r.claim }}</td><td>{{ r.source }}</td><td>{{ r.signed }}</td><td>{{ r.purchases|fa }}</td><td>{{ r.revenue|money }}</td><td>{{ r.earned|money }}</td></tr>
+    {% empty %}<tr><td colspan="10">—</td></tr>{% endfor %}</tbody></table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

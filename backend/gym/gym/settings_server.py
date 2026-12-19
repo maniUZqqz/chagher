@@ -113,7 +113,9 @@ if _nm_insight is not None and os.environ.get('CHAGHER_INSIGHT', '1').strip().lo
         'EXCLUDE_PREFIXES': ['/static/', '/media/', '/favicon.ico', '/robots.txt', '/sitemap.xml', '/health', '/healthz',
                              '/admin/jsi18n', '/insight/', '/go/',
                              '/api/next-otp', '/api/mark-sent', '/chagher/api/', '/api/ai-bridge/', '/api/sms/webhook/',
-                             '/api/schema/', '/api/docs/', '/api/redoc/', '/chagherpanel/'],
+                             '/api/schema/', '/api/docs/', '/api/redoc/', '/chagherpanel/',
+                             # پنلِ بازاریابانِ میدانی و لینکِ ارجاعشان (رفتارِ بازاریاب «بازدیدِ مشتری» نیست؛ کلیکِ لینک را خودِ /go/ ثبت می‌کند)
+                             '/marketer/', '/m/'],
         'TRUSTED_PROXIES': ['127.0.0.1', '::1'],     # nginx روی همین سرور است و X-Real-IP می‌گذارد
         'CART_URL': 'https://chagher.ir/panel/',      # لینکِ داخلِ پیامِ یادآوریِ سفارشِ پرداخت‌نشده
         # آداپتورها (همه در chagher_insight/adapters.py؛ تلگرام و ایمیل عمداً خالی‌اند)

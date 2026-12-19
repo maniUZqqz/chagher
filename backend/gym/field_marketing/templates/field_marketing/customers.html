@@ -1,0 +1,40 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}فهرستِ فقط مشتری‌های خودِ بازاریاب با جست‌وجو و فیلترِ وضعیت/انتساب.{% endcomment %}
+{% block title %}مشتری‌ها{% endblock %}
+{% block content %}
+<h1>مشتری‌های من</h1>
+<div class="card">
+  <form method="get" class="filters">
+    <div><label for="q">جست‌وجو</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="نام، شماره، باشگاه، شهر"></div>
+    <div><label for="status">وضعیتِ پیگیری</label><select id="status" name="status"><option value="">همه</option>
+      {% for k, v in statuses %}<option value="{{ k }}" {% if k == st %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label for="claim">انتساب</label><select id="claim" name="claim"><option value="">همه</option>
+      {% for k, v in claims %}<option value="{{ k }}" {% if k == claim %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+    <div style="flex:0 0 auto"><button class="btn" type="submit">نمایش</button></div>
+  </form>
+  {% if m.can_add_customers %}<p style="margin-top:12px"><a class="btn primary" href="{% url 'field_marketing:customer_new' %}">＋ مشتریِ تازه</a></p>{% endif %}
+</div>
+<div class="card">
+  <p class="muted">{{ rows|length|fa }} پرونده</p>
+  <div class="tbl"><table>
+    <tr><th>نام</th><th>شماره</th><th>نقش / باشگاه</th><th>وضعیت</th><th>انتساب</th><th>ثبت‌نام</th><th>خرید</th>{% if m.see_payments %}<th>فروش</th>{% endif %}<th>درآمدِ من</th><th>پیگیری</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{% url 'field_marketing:customer' r.id %}">{{ r.name }}</a><br><span class="muted">{{ r.source }} · {{ r.created }}</span></td>
+      <td class="ltr">{{ r.phone }}</td>
+      <td>{{ r.role }}{% if r.gym %}<br><span class="muted">{{ r.gym }}</span>{% endif %}{% if r.city %}<br><span class="muted">{{ r.city }}</span>{% endif %}</td>
+      <td>{{ r.status }}</td>
+      <td><span class="chip {% if r.claim_state == 'accepted' %}ok{% elif r.claim_state == 'pending' %}warn{% else %}bad{% endif %}">{{ r.claim }}</span></td>
+      <td>{{ r.signed }}</td>
+      <td>{{ r.purchases|fa }}</td>
+      {% if m.see_payments %}<td>{{ r.revenue|money }}</td>{% endif %}
+      <td>{{ r.earned|money }}</td>
+      <td>{{ r.follow_up }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="10" class="muted">هنوز مشتری‌ای ندارید. لینک و QR ِ خود را پخش کنید یا مشتری را دستی ثبت کنید.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

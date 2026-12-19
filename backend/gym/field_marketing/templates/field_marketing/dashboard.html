@@ -1,0 +1,51 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}داشبوردِ بازاریاب: همین هفته، کلِ دوره، درآمد، برنامه‌های فعال با پیشرفت، پیگیری‌های نزدیک و دو نمودارِ هفتگی (هرکدام با جدولِ همان داده در گزارش‌ها).{% endcomment %}
+{% block title %}داشبورد{% endblock %}
+{% block content %}
+<h1>سلام {{ m.full_name }} 👋</h1>
+<div class="card">
+  <h3>همین هفته (از شنبه)</h3>
+  <div class="kpis">
+    <div class="kpi"><b>{{ week.customers|fa }}</b><span>مشتریِ تازه</span></div>
+    <div class="kpi"><b>{{ week.signups|fa }}</b><span>ثبت‌نام در چغر</span></div>
+    <div class="kpi"><b>{{ week.paying|fa }}</b><span>خریدارِ تازه</span></div>
+    <div class="kpi"><b>{{ week.earned|money }}</b><span>درآمدِ این هفته (تومان)</span></div>
+  </div>
+</div>
+<div class="card">
+  <h3>کلِ کارِ شما</h3>
+  <div class="kpis">
+    <div class="kpi"><b>{{ total.accepted|fa }}</b><span>مشتری (پذیرفته)</span></div>
+    {% if total.pending %}<div class="kpi"><b>{{ total.pending|fa }}</b><span>در انتظارِ بررسیِ مالک</span></div>{% endif %}
+    <div class="kpi"><b>{{ total.signups|fa }}</b><span>ثبت‌نام‌کرده · {{ total.conversion|fa }}٪</span></div>
+    <div class="kpi"><b>{{ total.paying|fa }}</b><span>خریدار · {{ total.pay_conversion|fa }}٪ از ثبت‌نام‌ها</span></div>
+    <div class="kpi"><b>{{ total.unpaid_amount|money }}</b><span>درآمدِ پرداخت‌نشده (تومان)</span></div>
+    <div class="kpi"><b>{{ total.paid_amount|money }}</b><span>پرداخت‌شده به شما (تومان)</span></div>
+  </div>
+  <p class="muted">لینکِ شما: <a class="ltr" href="{% url 'field_marketing:link' %}">{{ share }}</a></p>
+</div>
+{% for item in plans %}
+<div class="card">
+  <h3>برنامهٔ فعال: <a href="{% url 'field_marketing:plan' item.plan.pk %}">{{ item.plan.title }}</a></h3>
+  <p class="muted">{{ item.plan.period_start|jd }} تا {{ item.plan.period_end|jd }}</p>
+  {% for r in item.progress %}
+    <div style="margin:6px 0">{{ r.label }}: <b>{{ r.value }}</b> از {{ r.target }}{% if r.raw_pct is not None %} ({{ r.raw_pct|fa }}٪){% endif %}
+      {% if r.pct is not None %}<div class="bar" role="img" aria-label="{{ r.raw_pct }} درصد"><i style="width:{{ r.pct|bar }}%"></i></div>{% endif %}</div>
+  {% endfor %}
+</div>
+{% empty %}
+<div class="card"><h3>برنامهٔ مارکتینگ</h3><p class="muted">برنامهٔ فعالی ندارید. <a href="{% url 'field_marketing:plan_new' %}">یک برنامه پیشنهاد بدهید</a>.</p></div>
+{% endfor %}
+<div class="card">
+  <h3>پیگیری‌های نزدیک</h3>
+  {% if follow %}
+  <div class="tbl"><table><tr><th>مشتری</th><th>تاریخ</th><th>وضعیت</th></tr>
+  {% for c in follow %}<tr><td><a href="{% url 'field_marketing:customer' c.pk %}">{{ c.full_name|default:'بی‌نام' }}</a></td><td>{{ c.next_follow_up|jd }}</td><td>{{ c.get_status_display }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted">پیگیریِ نزدیکی ثبت نشده.</p>{% endif %}
+  {% if by_status %}<p>{% for s in by_status %}<span class="chip">{{ s.label }}: {{ s.n|fa }}</span>{% endfor %}</p>{% endif %}
+</div>
+<div class="card"><h3>مشتریِ تازه در ۸ هفتهٔ اخیر</h3>{{ chart_new }}</div>
+<div class="card"><h3>درآمد در ۸ هفتهٔ اخیر (تومان)</h3>{{ chart_earned }}<p class="muted">جدولِ همین اعداد در <a href="{% url 'field_marketing:reports' %}">گزارش‌ها</a>.</p></div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'field_marketing/base.html' %}
+{% comment %}«لینک و QR من»: لینکِ رسمی (کمپینِ «کنترل بازدید» با UTM)، QR با دانلودِ PNG/SVG، کارتِ چاپی/PDF و متنِ پیامِ آماده با دکمهٔ کپی (سامانه پیامی نمی‌فرستد).{% endcomment %}
+{% block title %}لینک و QR من{% endblock %}
+{% block content %}
+<h1>لینک و QR من</h1>
+<div class="card">
+  <h3>لینکِ شخصیِ شما</h3>
+  <p><input type="text" id="fm-link" value="{{ share }}" readonly dir="ltr" onclick="this.select()"></p>
+  <p class="row" style="align-items:center">
+    <button class="btn primary" type="button" data-copy="fm-link">کپیِ لینک</button>
+    <a class="btn" href="{{ share }}" target="_blank" rel="noopener">بازکردنِ لینک</a>
+  </p>
+  <p class="muted">هر کس با این لینک یا QR بیاید و در چغر ثبت‌نام کند، خودکار مشتریِ شما ثبت می‌شود (تا ۶۰ روز بعد از اولین کلیک) و رفتارش در «کنترل بازدید» دیده می‌شود.</p>
+</div>
+<div class="card">
+  <h3>QR</h3>
+  <div style="max-width:220px">{{ qr_svg|safe }}</div>
+  <p class="muted ltr">{{ share_qr }}</p>
+  <p class="row">
+    <a class="btn" href="{% url 'field_marketing:link_qr' 'png' %}?download=1">دانلودِ PNG</a>
+    <a class="btn" href="{% url 'field_marketing:link_qr' 'svg' %}?download=1">دانلودِ SVG (چاپِ بزرگ)</a>
+    <a class="btn" href="{% url 'field_marketing:link_card' %}" target="_blank">کارتِ چاپی</a>
+    <a class="btn primary" href="{% url 'field_marketing:link_card' %}?pdf=1">کارتِ PDF</a>
+  </p>
+</div>
+<div class="card">
+  <h3>پیامِ آماده</h3>
+  <textarea id="fm-msg" rows="6" readonly style="unicode-bidi:plaintext">{{ message }}</textarea>
+  <p><button class="btn primary" type="button" data-copy="fm-msg">کپیِ پیام</button>
+     <span class="muted">خودتان در پیام‌رسان یا پیامک بفرستید؛ چغر از طرفِ شما پیامی نمی‌فرستد.</span></p>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var el = document.getElementById(b.getAttribute('data-copy'));
+    el.select();
+    var done = function () { var t = b.textContent; b.textContent = 'کپی شد ✓'; setTimeout(function () { b.textContent = t; }, 1500); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(el.value).then(done, function () { document.execCommand('copy'); done(); }); }
+    else { document.execCommand('copy'); done(); }
+  });
+});
+</script>
+{% endblock %}

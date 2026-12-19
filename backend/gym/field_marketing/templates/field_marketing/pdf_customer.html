@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+{% comment %}قالبِ PDF ِ گزارشِ کاملِ یک مشتری: پرونده، رفتار در «کنترل بازدید» (اگر اجازه است)، خریدها، درآمدِ بازاریاب، یادداشت‌ها و تاریخچهٔ تغییرات.{% endcomment %}
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>گزارشِ مشتری</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm; }
+  body { font-family: Vazirmatn, sans-serif; font-size: 9pt; color: #1B2B45; direction: rtl; }
+  h1 { font-size: 14pt; color: #163F75; border-bottom: 2px solid #126F85; padding-bottom: 4px; }
+  h2 { font-size: 11pt; color: #126F85; margin: 12px 0 5px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #E3E8F0; padding: 3px; text-align: right; vertical-align: top; }
+  th { background: #F4F7FB; color: #4A5566; }
+</style>
+</head>
+<body>
+<h1>گزارشِ مشتری: {{ c.full_name|default:'بی‌نام' }} — بازاریاب: {{ m.full_name }}</h1>
+<h2>پرونده</h2>
+<table>{% for k, v in info %}<tr><th>{{ k }}</th><td>{{ v|default:'—' }}</td></tr>{% endfor %}</table>
+{% if a %}
+<h2>رفتار در «کنترل بازدید و بازخورد مارکتینگ»</h2>
+<p>نشست: {{ a.sessions_n }} · صفحه: {{ a.pageviews }} · کلیک: {{ a.clicks }} · زمانِ حضور: {{ a.duration }} · اولین بازدید: {{ a.first }} · آخرین: {{ a.last }}{% if a.first_campaign %} · کمپین: {{ a.first_campaign }}{% endif %}</p>
+{% if a.funnels %}<p>{% for fn in a.funnels %}{{ fn.name }}: گامِ {{ fn.done }} از {{ fn.total }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+<table><tr><th>زمان</th><th>مدت</th><th>صفحه</th><th>دستگاه</th><th>ورود</th><th>کمپین/منبع</th></tr>
+{% for s in a.sessions|slice:':30' %}<tr><td>{{ s.when }}</td><td>{{ s.duration }}</td><td>{{ s.pages }}</td><td>{{ s.device }}</td><td dir="ltr">{{ s.entry }}</td><td>{{ s.campaign|default:s.source }}</td></tr>{% endfor %}</table>
+<h2>کارهایی که کرده</h2>
+<table><tr><th>زمان</th><th>نوع</th><th>نام</th><th>مسیر</th><th>مبلغ</th></tr>
+{% for e in a.events|slice:':40' %}<tr><td>{{ e.when }}</td><td>{{ e.type }}</td><td>{{ e.name }}</td><td dir="ltr">{{ e.path }}</td><td>{{ e.value }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% if rep.purchases %}
+<h2>خریدها</h2>
+<table><tr><th>زمان</th><th>وضعیت</th><th>توکن</th><th>مبلغ</th></tr>
+{% for p in rep.purchases %}<tr><td>{{ p.when }}</td><td>{{ p.status }}</td><td>{{ p.tokens }}</td><td>{{ p.amount }}</td></tr>{% endfor %}</table>
+{% endif %}
+<h2>درآمدِ بازاریاب از این مشتری</h2>
+<table><tr><th>زمان</th><th>نوع</th><th>درصد</th><th>درآمد</th><th>وضعیت</th></tr>
+{% for e in rep.earnings %}<tr><td>{{ e.when }}</td><td>{{ e.kind }}</td><td>{{ e.rate }}٪</td><td>{{ e.amount }}</td><td>{{ e.status }}</td></tr>{% empty %}<tr><td colspan="5">—</td></tr>{% endfor %}</table>
+{% if rep.notes %}<h2>یادداشت‌ها</h2>{% for n in rep.notes %}<p>{{ n.when }} · {{ n.who }}: {{ n.text }}</p>{% endfor %}{% endif %}
+<h2>تاریخچهٔ تغییرات</h2>
+<table><tr><th>زمان</th><th>چه کسی</th><th>کار</th><th>فیلد</th><th>قبلی</th><th>تازه</th></tr>
+{% for l in rep.logs|slice:':80' %}<tr><td>{{ l.when }}</td><td>{{ l.who }}</td><td>{{ l.action }}</td><td>{{ l.field }}</td><td>{{ l.old }}</td><td>{{ l.new }}</td></tr>{% endfor %}</table>
+</body>
+</html>

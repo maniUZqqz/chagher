@@ -1,0 +1,110 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}صفحهٔ کاملِ یک مشتریِ بازاریاب: پرونده، یادداشت‌ها، «کنترل بازدید» ِ فقط همین مشتری با فیلترها، خریدها، درآمدِ بازاریاب از او و تاریخچهٔ تغییرات؛ خروجیِ PDF/اکسل.{% endcomment %}
+{% block title %}{{ c.full_name|default:'مشتری' }}{% endblock %}
+{% block content %}
+<h1>{{ c.full_name|default:'بی‌نام' }}</h1>
+<div class="card">
+  <h3>پرونده</h3>
+  <div class="tbl"><table>
+    <tr><th>شماره</th><td class="ltr">{{ phone|default:'—' }}</td><th>نقش</th><td>{{ c.get_role_display }}</td></tr>
+    <tr><th>باشگاه</th><td>{{ c.gym_name|default:'—' }}</td><th>شهر</th><td>{{ c.city|default:'—' }}</td></tr>
+    <tr><th>وضعیت</th><td>{{ c.get_status_display }}</td><th>پیگیریِ بعدی</th><td>{{ c.next_follow_up|jd }}</td></tr>
+    <tr><th>برچسب‌ها</th><td>{{ c.tags|default:'—' }}</td><th>راهِ جذب</th><td>{{ c.get_source_display }}</td></tr>
+    <tr><th>انتساب</th><td><span class="chip {% if c.claim_state == 'accepted' %}ok{% elif c.claim_state == 'pending' %}warn{% else %}bad{% endif %}">{{ c.get_claim_state_display }}</span></td>
+        <th>حسابِ چغر</th><td>{% if c.user_id and c.is_accepted %}ثبت‌نام کرده · {{ c.attributed_at|jd }}{% else %}هنوز نه{% endif %}</td></tr>
+  </table></div>
+  <p class="row" style="align-items:center">
+    {% if editable and c.claim_state != 'rejected' %}<a class="btn" href="{% url 'field_marketing:customer_edit' c.pk %}">ویرایش</a>{% endif %}
+    <a class="btn" href="?{{ qs }}&export=pdf">گزارشِ PDF</a>
+    <a class="btn" href="?{{ qs }}&export=xlsx">اکسل</a>
+  </p>
+  {% if c.claim_state == 'pending' %}<p class="warn">این پرونده منتظرِ تصمیمِ مالک است؛ تا آن موقع دادهٔ رفتاری و درآمد نشان داده نمی‌شود.</p>{% endif %}
+  {% if c.claim_state == 'rejected' %}<p class="bad">مالک این ادعا را رد کرده است.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3>یادداشت‌ها</h3>
+  {% if m.can_add_notes and c.claim_state != 'rejected' %}
+  <form method="post">{% csrf_token %}{{ note_form.text }}{{ note_form.text.errors }}<p><button class="btn primary" type="submit">افزودنِ یادداشت</button></p></form>
+  {% endif %}
+  {% for n in rep.notes %}<p><span class="muted">{{ n.when }} · {{ n.who }}</span><br>{{ n.text|linebreaksbr }}</p>{% empty %}<p class="muted">یادداشتی نیست.</p>{% endfor %}
+</div>
+
+{% if m.see_analytics %}
+<div class="card" id="insight">
+  <h3>📈 کنترل بازدید و بازخورد مارکتینگ — فقط همین مشتری</h3>
+  {% if not insight %}<p class="muted">بخشِ «کنترل بازدید» فعلاً روشن نیست.</p>
+  {% elif not a %}<p class="muted">این مشتری هنوز به حسابِ چغر وصل نشده یا انتسابش پذیرفته نیست؛ بعد از ثبت‌نام، رفتارش این‌جا می‌آید.</p>
+  {% elif uni %}
+  {% include 'field_marketing/_unified.html' with anchor='insight' %}
+  {% if a.funnels %}<h3 style="margin-top:12px">قیف‌ها</h3>{% for fn in a.funnels %}<div style="margin:4px 0">{{ fn.name }}: گامِ {{ fn.done }} از {{ fn.total }}<div class="bar"><i style="width:{{ fn.pct|bar }}%"></i></div></div>{% endfor %}{% endif %}
+  <h3 style="margin-top:12px">کارهایی که کرده (رویدادها)</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>نوع</th><th>نام</th><th>مسیر</th>{% if m.see_payments %}<th>مبلغ</th>{% endif %}</tr>
+  {% for e in a.events %}<tr><td>{{ e.when }}</td><td>{{ e.type }}</td><td>{{ e.name }}</td><td class="ltr">{{ e.path }}</td>{% if m.see_payments %}<td>{{ e.value }}</td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="5" class="muted">—</td></tr>{% endfor %}</table></div>
+  <p class="row" style="margin-top:10px">
+    {% if m.see_heatmap and a.heat_paths %}<a class="btn" href="{% url 'field_marketing:customer_heatmap' c.pk %}">نقشهٔ حرارتیِ کلیک و اسکرول ({{ a.heat_paths|length|fa }} صفحه)</a>{% endif %}
+    {% if m.see_replay %}<a class="btn" href="{% url 'field_marketing:customer_replay' c.pk %}">ضبطِ نشست‌ها ({{ a.replays|length|fa }})</a>{% endif %}
+  </p>
+  {% else %}
+  <form method="get" class="filters" action="#insight">
+    <div><label for="f-days">بازه</label><select id="f-days" name="days">{% for d, l in days %}<option value="{{ d }}" {% if d == f.days %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="f-device">دستگاه</label><select id="f-device" name="device">{% for d, l in devices %}<option value="{{ d }}" {% if d == f.device %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="f-platform">پلتفرم</label><select id="f-platform" name="platform">{% for d, l in platforms %}<option value="{{ d }}" {% if d == f.platform %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label for="f-path">بخشِ سایت</label><select id="f-path" name="path">{% for d, l in sections %}<option value="{{ d }}" {% if d == f.path %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    {% if a.campaigns %}<div><label for="f-campaign">کمپین</label><select id="f-campaign" name="campaign"><option value="">همه</option>{% for cp in a.campaigns %}<option value="{{ cp.id }}" {% if cp.id == f.campaign %}selected{% endif %}>{{ cp.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div style="flex:0 0 auto"><button class="btn" type="submit">اعمال</button></div>
+  </form>
+  <div class="kpis" style="margin-top:12px">
+    <div class="kpi"><b>{{ a.sessions_n|fa }}</b><span>نشست (بازدید)</span></div>
+    <div class="kpi"><b>{{ a.pageviews|fa }}</b><span>صفحهٔ دیده‌شده</span></div>
+    <div class="kpi"><b>{{ a.clicks|fa }}</b><span>کلیک</span></div>
+    <div class="kpi"><b>{{ a.duration }}</b><span>زمانِ کلِ حضور</span></div>
+  </div>
+  <p class="muted">اولین بازدید: {{ a.first }} · آخرین: {{ a.last }}{% if a.first_campaign %} · اولین کمپین: {{ a.first_campaign }}{% endif %}{% if a.first_source %} · منبعِ اول: {{ a.first_source }}{% endif %}{% if a.platforms %} · {{ a.platforms|join:'، ' }}{% endif %}{% if a.lead %} · دمای سرنخ: {{ a.lead.temperature }}{% endif %}</p>
+  {% if a.funnels %}<h3>قیف‌ها</h3>{% for fn in a.funnels %}<div style="margin:4px 0">{{ fn.name }}: گامِ {{ fn.done }} از {{ fn.total }}<div class="bar"><i style="width:{{ fn.pct|bar }}%"></i></div></div>{% endfor %}{% endif %}
+  <h3 style="margin-top:12px">نشست‌ها</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>مدت</th><th>صفحه</th><th>دستگاه</th><th>شهر</th><th>ورود ← خروج</th><th>کمپین / منبع</th><th>پلتفرم</th></tr>
+  {% for s in a.sessions %}<tr><td>{{ s.when }}</td><td>{{ s.duration }}</td><td>{{ s.pages }}</td><td>{{ s.device }}</td><td>{{ s.city }}</td>
+    <td class="ltr">{{ s.entry }} → {{ s.exit }}</td><td>{{ s.campaign|default:s.source }}</td><td>{{ s.platform }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="muted">در این فیلتر نشستی نیست.</td></tr>{% endfor %}</table></div>
+  <h3 style="margin-top:12px">صفحه‌های دیده‌شده</h3>
+  <div class="tbl"><table><tr><th>صفحه</th><th>بازدید</th>{% if m.see_heatmap %}<th></th>{% endif %}</tr>
+  {% for p in a.pages %}<tr><td class="ltr">{{ p.path }}</td><td>{{ p.n }}</td>{% if m.see_heatmap %}<td><a class="btn sm" href="{% url 'field_marketing:customer_heatmap' c.pk %}?page={{ p.path|urlencode }}&{{ qs }}">نقشهٔ حرارتی</a></td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="3" class="muted">—</td></tr>{% endfor %}</table></div>
+  <h3 style="margin-top:12px">کارهایی که کرده (رویدادها)</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>نوع</th><th>نام</th><th>مسیر</th>{% if m.see_payments %}<th>مبلغ</th>{% endif %}</tr>
+  {% for e in a.events %}<tr><td>{{ e.when }}</td><td>{{ e.type }}</td><td>{{ e.name }}</td><td class="ltr">{{ e.path }}</td>{% if m.see_payments %}<td>{{ e.value }}</td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="5" class="muted">—</td></tr>{% endfor %}</table></div>
+  <p class="row" style="margin-top:10px">
+    {% if m.see_heatmap and a.heat_paths %}<a class="btn" href="{% url 'field_marketing:customer_heatmap' c.pk %}?{{ qs }}">نقشهٔ حرارتیِ کلیک و اسکرول ({{ a.heat_paths|length|fa }} صفحه)</a>{% endif %}
+    {% if m.see_replay %}<a class="btn" href="{% url 'field_marketing:customer_replay' c.pk %}">ضبطِ نشست‌ها ({{ a.replays|length|fa }})</a>{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if rep.purchases %}
+<div class="card">
+  <h3>خریدهای توکن</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>وضعیت</th><th>توکن</th>{% if m.see_payments %}<th>مبلغ (تومان)</th>{% endif %}<th>کمیسیون دارد</th></tr>
+  {% for p in rep.purchases %}<tr><td>{{ p.when }}</td><td>{{ p.status }}</td><td>{{ p.tokens }}</td>{% if m.see_payments %}<td>{{ p.amount }}</td>{% endif %}<td>{% if p.counted %}<span class="ok">بله</span>{% else %}—{% endif %}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>درآمدِ من از این مشتری</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>نوع</th>{% if m.see_payments %}<th>مبلغِ پایه</th>{% endif %}<th>درصد</th><th>درآمد</th><th>وضعیت</th><th>توضیح</th></tr>
+  {% for e in rep.earnings %}<tr><td>{{ e.when }}</td><td>{{ e.kind }}</td>{% if m.see_payments %}<td>{{ e.base }}</td>{% endif %}<td>{{ e.rate }}٪</td><td>{{ e.amount }}</td><td>{{ e.status }}</td><td>{{ e.note }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="muted">هنوز درآمدی از این مشتری ثبت نشده.</td></tr>{% endfor %}</table></div>
+</div>
+
+<div class="card">
+  <h3>تاریخچهٔ تغییرات</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>چه کسی</th><th>کار</th><th>فیلد</th><th>قبلی</th><th>تازه</th></tr>
+  {% for l in rep.logs %}<tr><td>{{ l.when }}</td><td>{{ l.who }}</td><td>{{ l.action }}</td><td>{{ l.field }}</td><td>{{ l.old }}</td><td>{{ l.new }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}برنامه‌های مارکتینگِ بازاریاب: داده‌شدهٔ مالک و پیشنهادهای خودش، با پیشرفتِ برنامه‌های فعال.{% endcomment %}
+{% block title %}برنامهٔ مارکتینگ{% endblock %}
+{% block content %}
+<h1>برنامهٔ مارکتینگ</h1>
+<p><a class="btn primary" href="{% url 'field_marketing:plan_new' %}">＋ پیشنهادِ برنامهٔ تازه</a></p>
+{% for it in items %}
+<div class="card">
+  <h3><a href="{% url 'field_marketing:plan' it.plan.pk %}">{{ it.plan.title }}</a></h3>
+  <p class="muted">{{ it.plan.get_origin_display }} · {{ it.plan.period_start|jd }} تا {{ it.plan.period_end|jd }} ·
+    <span class="chip {% if it.plan.status == 'active' %}ok{% elif it.plan.status in 'proposed changes' %}warn{% elif it.plan.status == 'rejected' %}bad{% endif %}">{{ it.plan.get_status_display }}</span></p>
+  {% if it.plan.owner_comment %}<p>نظرِ مالک: {{ it.plan.owner_comment|linebreaksbr }}</p>{% endif %}
+  {% if it.progress %}{% for r in it.progress %}<div style="margin:4px 0">{{ r.label }}: <b>{{ r.value }}</b> از {{ r.target }}{% if r.pct is not None %}<div class="bar"><i style="width:{{ r.pct|bar }}%"></i></div>{% endif %}</div>{% endfor %}{% endif %}
+</div>
+{% empty %}
+<div class="card"><p class="muted">هنوز برنامه‌ای نیست. مالک می‌تواند برنامه بدهد یا شما پیشنهاد بدهید.</p></div>
+{% endfor %}
+{% endblock %}

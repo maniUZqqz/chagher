@@ -45,6 +45,11 @@ GROUPS = [
      ['homepage', 'blogpost', 'teammember', 'portfolioproject', 'portfoliocategory',
       'feature', 'contactmessage']),
 
+    # اپِ field_marketing (۱۴۰۵/۰۹/۲۲): بازاریابانِ میدانی، مشتری‌ها، تعارض، برنامه، گزارش، دفترِ تغییرات، درآمد و پرداخت
+    ('🧭 بازاریابانِ میدانی',
+     ['fieldmarketer', 'fieldcustomer', 'attributionconflict', 'marketingplan', 'marketerreport',
+      'fieldchangelog', 'earningentry', 'payout', 'marketerloginaudit']),
+
     ('⚙️ تنظیمات سامانه',
      ['platformsettings', 'apiconfig', 'smsconfig', 'smsoutbox']),
 
@@ -64,6 +69,13 @@ PENDING = {
                           lambda M: M.objects.filter(status='new').count()),
     'contactmessage': ('خوانده‌نشده',
                        lambda M: M.objects.filter(is_read=False).count()),
+    # بازاریابانِ میدانی: تعارضِ باز، پیشنهادِ برنامهٔ منتظر، درآمدِ منتظرِ تأیید
+    'attributionconflict': ('تعارضِ باز',
+                            lambda M: M.objects.filter(status='open').count()),
+    'marketingplan': ('پیشنهادِ منتظر',
+                      lambda M: M.objects.filter(status='proposed').count()),
+    'earningentry': ('منتظرِ تأیید',
+                     lambda M: M.objects.filter(status='pending').count()),
 }
 
 

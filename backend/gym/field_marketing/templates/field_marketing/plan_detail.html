@@ -1,0 +1,35 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}جزئیاتِ یک برنامه: محتوا، هدف‌ها، پیشرفت (فعال/پایان‌یافته)، نظرِ مالک، دکمهٔ پیشنهادِ تغییر/ویرایش و تاریخچه.{% endcomment %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+<h1>{{ p.title }}</h1>
+<div class="card">
+  <p class="muted">{{ p.get_origin_display }} · {{ p.period_start|jd }} تا {{ p.period_end|jd }} · <b>{{ p.get_status_display }}</b>{% if p.based_on %} · پیشنهادِ تغییرِ «{{ p.based_on.title }}»{% endif %}</p>
+  <div class="tbl"><table>
+    {% if p.goals %}<tr><th>هدف‌ها</th><td>{{ p.goals|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.target_areas %}<tr><th>منطقه‌ها</th><td>{{ p.target_areas|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.segments %}<tr><th>گروهِ هدف</th><td>{{ p.segments|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.channels %}<tr><th>کانال‌ها</th><td>{{ p.channels|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.materials %}<tr><th>ابزار و محتوا</th><td>{{ p.materials|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.kpi_notes %}<tr><th>شاخص‌ها</th><td>{{ p.kpi_notes|linebreaksbr }}</td></tr>{% endif %}
+    <tr><th>هدف‌های عددی</th><td>مشتریِ تازه {{ p.target_customers|fa }} · ثبت‌نام {{ p.target_signups|fa }} · خریدار {{ p.target_paying|fa }} · فروش {{ p.target_revenue|money }} تومان</td></tr>
+    {% if p.marketer_note %}<tr><th>توضیحِ من</th><td>{{ p.marketer_note|linebreaksbr }}</td></tr>{% endif %}
+    {% if p.owner_comment %}<tr><th>نظرِ مالک</th><td>{{ p.owner_comment|linebreaksbr }}</td></tr>{% endif %}
+  </table></div>
+  <p class="row">
+    {% if p.status == 'active' %}<a class="btn" href="{% url 'field_marketing:plan_new' %}?based_on={{ p.pk }}">پیشنهادِ تغییرِ این برنامه</a>{% endif %}
+    {% if p.origin == 'marketer' and p.status in 'proposed changes' %}<a class="btn primary" href="{% url 'field_marketing:plan_edit' p.pk %}">ویرایشِ پیشنهاد</a>{% endif %}
+  </p>
+</div>
+{% if progress %}
+<div class="card"><h3>پیشرفت در بازهٔ برنامه</h3>
+  {% for r in progress %}<div style="margin:6px 0">{{ r.label }}: <b>{{ r.value }}</b> از {{ r.target }}{% if r.raw_pct is not None %} ({{ r.raw_pct|fa }}٪){% endif %}{% if r.pct is not None %}<div class="bar"><i style="width:{{ r.pct|bar }}%"></i></div>{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+<div class="card"><h3>تاریخچه</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>چه کسی</th><th>مورد</th><th>قبلی</th><th>تازه</th></tr>
+  {% for l in logs %}<tr><td>{{ l.created_at|jdt }}</td><td>{{ l.get_actor_kind_display }}</td><td>{{ l.field_label }}</td><td>{{ l.old_value }}</td><td>{{ l.new_value }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">—</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

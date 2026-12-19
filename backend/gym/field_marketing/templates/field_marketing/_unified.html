@@ -1,0 +1,39 @@
+{% load fm_tags %}
+{% comment %}بلوکِ «فیلترِ یکپارچه» ِ کنترل بازدید (nm_insight ≥ ۱٫۲) برای پنلِ بازاریاب: نوارِ فیلتر با همان نام‌های پارامترِ بخشِ «کنترل بازدید» (days، cmp، f_*)،
+شاخص‌ها با مقایسه، جدول‌های صفحه/کانال/دستگاه/کمپین، و (اگر داده شده) نشست‌ها، مشتری‌ها و هفتگی. ورودی: uni (از views._unified_block)، anchor، m.{% endcomment %}
+<form method="get" class="filters" action="#{{ anchor }}">
+  {% for b in uni.bar %}
+  <div><label for="u-{{ anchor }}-{{ b.key }}">{{ b.label }}</label><select id="u-{{ anchor }}-{{ b.key }}" name="{{ b.key }}">{% if b.blank %}<option value="">{% if b.key == 'cmp' %}بی‌مقایسه{% else %}همه{% endif %}</option>{% endif %}{% for v, l in b.choices %}<option value="{{ v }}" {% if v|stringformat:'s' == b.value|stringformat:'s' %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  {% endfor %}
+  <div style="flex:0 0 auto"><button class="btn" type="submit">اعمال</button></div>
+</form>
+{% if uni.filters %}<p class="muted">فیلترِ فعال: {{ uni.filters }}</p>{% endif %}
+<div class="kpis" style="margin-top:10px">
+  {% for k in uni.kpis %}<div class="kpi"><b>{{ k.value }}</b><span>{{ k.label }}{% if k.delta %} · <span class="{% if k.up %}ok{% elif k.up is False %}bad{% endif %}">{% if k.up %}▲{% elif k.up is False %}▼{% endif %} {{ k.delta }}٪</span>{% endif %}</span></div>{% endfor %}
+</div>
+{% if uni.compare %}<p class="muted">درصدها تغییر نسبت به دورهٔ مقایسه‌اند.</p>{% endif %}
+{% if uni.customers %}
+<h3 style="margin-top:12px">هر مشتری</h3>
+<div class="tbl"><table><tr><th>مشتری</th><th>نشست</th><th>صفحه</th><th>خرید</th>{% if m.see_payments %}<th>مبلغ</th>{% endif %}<th>آخرین بازدید</th><th>اولین کمپین</th></tr>
+{% for r in uni.customers %}<tr><td>{% if r.pk %}<a href="{% url 'field_marketing:customer' r.pk %}">{{ r.label }}</a>{% else %}{{ r.label }}{% endif %}</td><td>{{ r.sessions|fa }}</td><td>{{ r.pageviews|fa }}</td><td>{{ r.purchases|fa }}</td>{% if m.see_payments %}<td>{{ r.revenue }}</td>{% endif %}<td>{{ r.last }}</td><td>{{ r.first_campaign|default:'—' }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% if uni.weekly %}
+<h3 style="margin-top:12px">هفتگی (بازدید)</h3>
+{{ uni.chart }}
+<div class="tbl"><table><tr><th>هفته</th><th>نشست</th><th>بازدیدکننده</th><th>صفحه</th><th>خرید</th>{% if m.see_payments %}<th>مبلغ</th>{% endif %}</tr>
+{% for w in uni.weekly reversed %}<tr><td>{{ w.label }}</td><td>{{ w.sessions|fa }}</td><td>{{ w.visitors|fa }}</td><td>{{ w.pageviews|fa }}</td><td>{{ w.purchases|fa }}</td>{% if m.see_payments %}<td>{{ w.revenue|money }}</td>{% endif %}</tr>{% endfor %}
+</table></div>
+{% endif %}
+<div class="row" style="align-items:flex-start;margin-top:10px">
+  {% if uni.summary.pages %}<div><h3>صفحه‌ها</h3><div class="tbl"><table><tr><th>صفحه</th><th>بازدید</th></tr>{% for p in uni.summary.pages %}<tr><td class="ltr">{{ p.path }}</td><td>{{ p.views|fa }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+  {% if uni.summary.channels %}<div><h3>کانال</h3><div class="tbl"><table><tr><th>کانال</th><th>نشست</th></tr>{% for ch in uni.summary.channels %}<tr><td>{{ ch.label }}</td><td>{{ ch.sessions|fa }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+  {% if uni.summary.devices %}<div><h3>دستگاه</h3><div class="tbl"><table><tr><th>نوع</th><th>نشست</th></tr>{% for d in uni.summary.devices %}<tr><td>{{ d.label }}</td><td>{{ d.sessions|fa }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+  {% if uni.summary.campaigns %}<div><h3>کمپین / QR</h3><div class="tbl"><table><tr><th>کمپین</th><th>نشست</th></tr>{% for cp in uni.summary.campaigns %}<tr><td>{{ cp.name }}</td><td>{{ cp.sessions|fa }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+</div>
+{% if uni.sessions %}
+<h3 style="margin-top:12px">نشست‌ها</h3>
+<div class="tbl"><table><tr><th>زمان</th><th>مدت</th><th>صفحه</th><th>ورود</th><th>دستگاه</th><th>شهر</th><th>کمپین</th></tr>
+{% for s in uni.sessions %}<tr><td>{{ s.when }}</td><td>{{ s.duration }}</td><td>{{ s.pages }}</td><td class="ltr">{{ s.entry_path }}</td><td>{{ s.device }} {{ s.browser }}</td><td>{{ s.city }}</td><td>{{ s.campaign|default:'—' }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}

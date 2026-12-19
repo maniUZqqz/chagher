@@ -1,0 +1,90 @@
+{% load static %}<!DOCTYPE html>
+{% comment %}
+پوستهٔ پنلِ بازاریاب (موبایل‌اول، راست‌به‌چپ، رنگِ برندِ چغر): سرتیتر، منو (فقط وقتی واردشده)، پیام‌ها و بلوکِ content.
+جدا از پوستهٔ سایت و پنلِ مربی‌ها؛ استایل درون‌خطی است تا به collectstatic نیازی نباشد. ردیابِ «کنترل بازدید» روی /marketer/ خاموش است.
+{% endcomment %}
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{% block title %}پنلِ بازاریاب{% endblock %} · چغر</title>
+<link rel="stylesheet" href="{% static 'vendor/vazirmatn.css' %}">
+<style>
+  :root { --p:#126F85; --deep:#163F75; --line:#dfe6f3; --ink:#1f2733; --muted:#6b7686; --bg:#f4f7fb; --ok:#1b7f3b; --warn:#9a6200; --bad:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:'Vazirmatn','Segoe UI',Tahoma,sans-serif; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.8; }
+  a { color:var(--p); }
+  .fm-top { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; background:linear-gradient(140deg,#126F85,#163F75); color:#fff; }
+  .fm-brand { color:#fff; text-decoration:none; font-weight:800; display:flex; align-items:center; gap:8px; }
+  .fm-brand img { border-radius:8px; background:#fff; }
+  .fm-who { font-size:13px; opacity:.9; }
+  .fm-nav { display:flex; gap:6px; overflow-x:auto; padding:10px 12px; background:#fff; border-bottom:1px solid var(--line); white-space:nowrap; }
+  .fm-nav a, .fm-nav button { flex:0 0 auto; padding:7px 13px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink);
+    text-decoration:none; font:inherit; font-size:14px; cursor:pointer; }
+  .fm-nav a.on { background:var(--p); color:#fff; border-color:var(--p); }
+  .fm-nav form { display:inline; margin:0; }
+  .fm-main { max-width:980px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; box-shadow:0 2px 10px rgba(22,63,117,.04); }
+  .card h2, .card h3 { margin:0 0 10px; color:var(--deep); font-size:17px; font-weight:800; }
+  h1 { font-size:20px; color:var(--deep); margin:4px 0 14px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .kpi b { display:block; font-size:20px; color:var(--deep); }
+  .kpi span { font-size:13px; color:var(--muted); }
+  .muted { color:var(--muted); font-size:13px; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .btn, button.btn { display:inline-block; padding:9px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; color:var(--ink);
+    text-decoration:none; font:inherit; font-size:14px; cursor:pointer; }
+  .btn.primary, button.primary { background:linear-gradient(140deg,#126F85,#163F75); color:#fff; border:0; font-weight:800; }
+  .btn.sm { padding:5px 11px; font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > * { flex:1 1 150px; }
+  label { display:block; font-size:13px; color:#55606f; margin:8px 0 3px; }
+  input[type=text], input[type=password], input[type=number], input[type=search], input[type=tel], select, textarea {
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:11px; font:inherit; background:#fbfcfe; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--p); box-shadow:0 0 0 3px rgba(18,111,133,.12); background:#fff; }
+  .errorlist { color:var(--bad); font-size:13px; margin:2px 0; padding:0; list-style:none; }
+  .helptext { font-size:12px; color:var(--muted); }
+  .tbl { width:100%; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px 6px; border-bottom:1px solid #eef1f6; text-align:right; vertical-align:top; }
+  th { color:var(--muted); font-weight:700; font-size:13px; white-space:nowrap; }
+  .chip { display:inline-block; background:#eef2f9; border-radius:999px; padding:1px 9px; font-size:12px; margin:1px; }
+  .chip.ok { background:#e6f4ea; } .chip.warn { background:#fff4e0; } .chip.bad { background:#fdecea; }
+  .ltr { direction:ltr; unicode-bidi:embed; display:inline-block; }
+  .msgs { list-style:none; padding:0; margin:0 0 12px; }
+  .msgs li { padding:10px 12px; border-radius:12px; margin-bottom:6px; background:#e8f3f6; }
+  .msgs li.error { background:#fdecea; } .msgs li.warning { background:#fff4e0; } .msgs li.success { background:#e6f4ea; }
+  .bar { height:10px; background:#eef2f9; border-radius:999px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--p); border-radius:999px; }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  .filters > div { flex:1 1 130px; }
+  .fm-bar:hover path { fill:#163F75; }
+  @media (max-width:640px) { .fm-main { padding:10px; } .card { padding:12px; } th, td { padding:6px 4px; font-size:13px; } }
+</style>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="fm-top">
+  <a class="fm-brand" href="{% url 'field_marketing:dashboard' %}"><img src="{% static 'img/logo.webp' %}" alt="" width="28" height="28"> چغر · پنلِ بازاریاب</a>
+  {% if m %}<span class="fm-who">{{ m.full_name }}</span>{% endif %}
+</header>
+{% if m and not m.must_change_password %}
+<nav class="fm-nav" aria-label="منوی پنل">
+  <a href="{% url 'field_marketing:dashboard' %}" {% if page == 'home' %}class="on"{% endif %}>داشبورد</a>
+  <a href="{% url 'field_marketing:link' %}" {% if page == 'link' %}class="on"{% endif %}>لینک و QR من</a>
+  <a href="{% url 'field_marketing:customers' %}" {% if page == 'customers' %}class="on"{% endif %}>مشتری‌ها</a>
+  <a href="{% url 'field_marketing:plans' %}" {% if page == 'plans' %}class="on"{% endif %}>برنامهٔ مارکتینگ</a>
+  <a href="{% url 'field_marketing:earnings' %}" {% if page == 'earnings' %}class="on"{% endif %}>درآمد</a>
+  <a href="{% url 'field_marketing:reports' %}" {% if page == 'reports' %}class="on"{% endif %}>گزارش‌ها</a>
+  <a href="{% url 'field_marketing:password' %}" {% if page == 'password' %}class="on"{% endif %}>رمز</a>
+  <form method="post" action="{% url 'field_marketing:logout' %}">{% csrf_token %}<button type="submit">خروج</button></form>
+</nav>
+{% endif %}
+<main class="fm-main">
+  {% if messages %}<ul class="msgs">{% for msg in messages %}<li class="{{ msg.tags }}">{{ msg }}</li>{% endfor %}</ul>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

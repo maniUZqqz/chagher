@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+{% comment %}کارتِ معرفیِ چاپی (A6) با لوگوی چغر، QR، نامِ بازاریاب و لینک؛ همین قالب با WeasyPrint به PDF تبدیل می‌شود (همهٔ تصویرها data: اند).{% endcomment %}
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>کارتِ معرفیِ چغر</title>
+<style>
+  @page { size: A6; margin: 8mm; }
+  body { margin:0; font-family:Vazirmatn,Tahoma,sans-serif; color:#1B2B45; background:#fff; }
+  .card { border:2px solid #126F85; border-radius:14px; padding:14px; text-align:center; max-width:105mm; margin:0 auto; }
+  .logo { height:42px; }
+  h1 { font-size:17px; margin:6px 0 2px; color:#163F75; }
+  .tag { font-size:12px; color:#4A5566; margin:0 0 8px; }
+  .qr { width:62mm; height:62mm; }
+  .who { font-size:13px; margin:6px 0 2px; }
+  .url { direction:ltr; font-size:10px; color:#126F85; word-break:break-all; }
+  .hint { font-size:10px; color:#6b7686; margin-top:6px; }
+  .noprint { text-align:center; margin:12px; }
+  @media print { .noprint { display:none; } }
+</style>
+</head>
+<body>
+{% if not for_pdf %}<div class="noprint"><button onclick="window.print()">چاپ</button></div>{% endif %}
+<div class="card">
+  {% if logo %}<img class="logo" src="{{ logo }}" alt="چغر">{% endif %}
+  <h1>چغر | برنامهٔ تمرین و تغذیه با هوش مصنوعی</h1>
+  <p class="tag">برای مربی‌ها، باشگاه‌ها و ورزشکارها</p>
+  <img class="qr" src="{{ qr }}" alt="QR">
+  <p class="who">معرف: {{ m.full_name }}</p>
+  <p class="url">{{ share }}</p>
+  <p class="hint">با دوربینِ گوشی QR را اسکن کنید و ثبت‌نام کنید.</p>
+</div>
+</body>
+</html>

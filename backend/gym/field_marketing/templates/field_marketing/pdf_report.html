@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+{% load fm_tags %}
+{% comment %}قالبِ PDF ِ گزارش (پنلِ بازاریاب و صفحهٔ گزارشِ مالک): خلاصه، جدولِ بازاریابان (مالک)، هفتگی/ماهانه با نمودارِ SVG و جدولِ مشتری‌ها.{% endcomment %}
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm; @bottom-center { content: "چغر · " counter(page); font-family: Vazirmatn; font-size: 8pt; color: #5A6B85; } }
+  body { font-family: Vazirmatn, sans-serif; font-size: 9pt; color: #1B2B45; direction: rtl; }
+  h1 { font-size: 15pt; color: #163F75; margin: 0 0 4px; }
+  h2 { font-size: 11pt; color: #126F85; margin: 14px 0 6px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  th, td { border-bottom: 1px solid #E3E8F0; padding: 4px 3px; text-align: right; }
+  th { background: #F4F7FB; color: #4A5566; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #126F85; padding-bottom: 6px; }
+  .logo { height: 34px; }
+  .kpi { display: inline-block; border: 1px solid #DFE6F3; border-radius: 8px; padding: 5px 9px; margin: 2px; }
+  .kpi b { color: #163F75; }
+  svg { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="head"><h1>{{ title }}</h1>{% if logo %}<img class="logo" src="{{ logo }}" alt="چغر">{% endif %}</div>
+{% if total %}
+<h2>خلاصه</h2>
+<span class="kpi">پرونده‌ها: <b>{{ total.customers|fa }}</b></span>
+<span class="kpi">ثبت‌نام: <b>{{ total.signups|fa }}</b> ({{ total.conversion|fa }}٪)</span>
+<span class="kpi">خریدار: <b>{{ total.paying|fa }}</b></span>
+{% if see_payments %}<span class="kpi">فروش: <b>{{ total.revenue|money }}</b> تومان</span>{% endif %}
+<span class="kpi">درآمد: <b>{{ total.earned|money }}</b> تومان</span>
+<span class="kpi">پرداخت‌شده: <b>{{ total.paid_amount|money }}</b></span>
+{% endif %}
+{% if owner_table %}
+<h2>بازاریابان</h2>
+<table><tr><th>بازاریاب</th><th>پرونده</th><th>ثبت‌نام</th><th>خریدار</th><th>فروش</th><th>دستمزد</th><th>کمیسیون</th><th>کلِ درآمد</th><th>پرداخت‌شده</th></tr>
+{% for r in owner_table %}<tr><td>{{ r.marketer.full_name }}</td><td>{{ r.customers|fa }}</td><td>{{ r.signups|fa }}</td><td>{{ r.paying|fa }}</td><td>{{ r.revenue|money }}</td><td>{{ r.fees|money }}</td><td>{{ r.commission|money }}</td><td>{{ r.earned|money }}</td><td>{{ r.paid_amount|money }}</td></tr>{% endfor %}
+<tr><th>جمع</th><th>{{ owner_total.customers|fa }}</th><th>{{ owner_total.signups|fa }}</th><th>{{ owner_total.paying|fa }}</th><th>{{ owner_total.revenue|money }}</th><th>{{ owner_total.fees|money }}</th><th>{{ owner_total.commission|money }}</th><th>{{ owner_total.earned|money }}</th><th>{{ owner_total.paid_amount|money }}</th></tr>
+</table>
+{% endif %}
+{% if chart_w %}<h2>مشتریِ تازه</h2>{{ chart_w }}{% endif %}
+{% if chart_e %}<h2>درآمد</h2>{{ chart_e }}{% endif %}
+{% if weekly %}
+<h2>هفتگی</h2>
+<table><tr><th>هفته</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th>{% if see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+{% for b in weekly reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td>{% if see_payments %}<td>{{ b.revenue|money }}</td>{% endif %}<td>{{ b.earned|money }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% if monthly %}
+<h2>ماهانه</h2>
+<table><tr><th>ماه</th><th>مشتریِ تازه</th><th>ثبت‌نام</th><th>خریدارِ تازه</th>{% if see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+{% for b in monthly reversed %}<tr><td>{{ b.label }}</td><td>{{ b.new|fa }}</td><td>{{ b.signups|fa }}</td><td>{{ b.paying|fa }}</td>{% if see_payments %}<td>{{ b.revenue|money }}</td>{% endif %}<td>{{ b.earned|money }}</td></tr>{% endfor %}</table>
+{% endif %}
+{% if rows %}
+<h2>مشتری‌ها</h2>
+<table><tr><th>نام</th><th>شماره</th><th>وضعیت</th><th>انتساب</th><th>ثبت‌نام</th><th>خرید</th>{% if see_payments %}<th>فروش</th>{% endif %}<th>درآمد</th></tr>
+{% for r in rows %}<tr><td>{{ r.name }}</td><td dir="ltr">{{ r.phone }}</td><td>{{ r.status }}</td><td>{{ r.claim }}</td><td>{{ r.signed }}</td><td>{{ r.purchases|fa }}</td>{% if see_payments %}<td>{{ r.revenue|money }}</td>{% endif %}<td>{{ r.earned|money }}</td></tr>{% endfor %}</table>
+{% endif %}
+</body>
+</html>

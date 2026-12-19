@@ -1,0 +1,27 @@
+{% extends 'field_marketing/base.html' %}
+{% comment %}پخشِ ضبطِ نشست‌های فقط همین مشتری (اگر مالک «دیدنِ ضبط» را داده)؛ پخش‌کنندهٔ rrweb از بستهٔ «کنترل بازدید».{% endcomment %}
+{% block title %}ضبطِ نشست · {{ c.full_name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% url 'field_marketing:asset' 'rrweb-player.css' %}">{% endblock %}
+{% block content %}
+<h1>ضبطِ نشست‌ها: <a href="{% url 'field_marketing:customer' c.pk %}">{{ c.full_name|default:'مشتری' }}</a></h1>
+<div class="card">
+  <div class="tbl"><table><tr><th>زمان</th><th>مدت</th><th>صفحه</th><th>دستگاه</th><th></th></tr>
+  {% for s in sessions %}<tr><td>{{ s.when }}</td><td>{{ s.duration }}</td><td>{{ s.pages }}</td><td>{{ s.device }} {{ s.city }}</td><td><button type="button" class="btn sm play" data-id="{{ s.id }}">پخش</button></td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">ضبطی از این مشتری نیست (ضبطِ نشست باید در «کنترل بازدید» روشن باشد).</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h3>پخش‌کننده</h3><div id="player" dir="ltr" class="muted">یک نشست را انتخاب کنید.</div></div>
+<script src="{% url 'field_marketing:asset' 'rrweb-player.min.js' %}"></script>
+<script>
+document.querySelectorAll('.play').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = document.getElementById('player'); box.textContent = 'در حال بارگذاری…';
+    fetch('?json=1&session=' + b.dataset.id, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      box.textContent = '';
+      if (!j.events || j.events.length < 2) { box.textContent = 'این نشست دادهٔ کافی ندارد.'; return; }
+      var w = Math.min(box.clientWidth || 760, 900);
+      new rrwebPlayer({target: box, props: {events: j.events, width: w, height: Math.round(w * 0.6), autoPlay: false}});
+    }).catch(function () { box.textContent = 'خطا در بارگذاری.'; });
+  });
+});
+</script>
+{% endblock %}
