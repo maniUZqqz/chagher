@@ -82,7 +82,7 @@
 2. **`/chagher/` پیشوندِ قدیمی است.** روی chagher.ir و app/my با `rewrite … permanent` به ریشه می‌رود (لینک‌های چاپ‌شدهٔ قدیمی)؛ روی panel.chagher.ir برعکس به gunicorn پروکسی می‌شود. در `settings_server.py` `FORCE_SCRIPT_NAME` عمداً خالی است.
 3. **`/chagherpanel/`** (فقط روی chagher.ir:443) نسخهٔ قدیمیِ وبِ فلاتر را از `/www/wwwroot/Cheghar/frontend/web` سرو می‌کند؛ مسیرِ فعلیِ پنل همان panel.chagher.ir است.
 4. **`/healthz`** (فقط پورتِ ۸۰ ِ chagher.ir) را خودِ nginx جواب می‌دهد (`ok-direct`) و سلامتِ gunicorn را نمی‌سنجد؛ آن کار را نگهبانِ سرور (`chagher-watchdog.sh`) می‌کند.
-5. پورتِ ۸۰ ِ chagher.ir هر درخواست را به https ریدایرکت می‌کند، مگر درخواست از پروکسی (هدرِ `X-Forwarded-Proto: https`) بیاید یا یکی از استثناهای بالا باشد.
+5. پورتِ ۸۰ ِ chagher.ir هر درخواست را به https ریدایرکت می‌کند، مگر یکی از استثناهای بالا باشد. (chgpolish ۱۴۰۵/۰۹/۲۸: `map` ِ `$chagher_need_https` حالا روی «`$realip_remote_addr:$http_x_forwarded_proto`» است؛ هدرِ `X-Forwarded-Proto: https` فقط از سرورِ قبلی ‎185.239.3.189‎ پذیرفته می‌شود و هدرِ فرستادهٔ کلاینت دیگر ریدایرکت را دور نمی‌زند. نصب/برگشت: `backend/gym/app/deploy/chgpolish-nginx-xfp.sh`.)
 6. `set_real_ip_from 185.239.3.189`: آی‌پیِ سرورِ قبلی؛ وقتی آن سرور درخواست را پروکسی می‌کرد، `X-Real-IP` ش پذیرفته می‌شد (باقیِ دورانِ انتقالِ DNS؛ بی‌ضرر).
 7. `proxy_read_timeout 330s` برای تولیدِ برنامهٔ AI است و باید با `--timeout` ِ gunicorn (۳۳۰) هم‌خوان بماند؛ `client_max_body_size 25m` برای عکسِ اسکن/رسید.
 8. `/static/` و `/media/` با `alias` مستقیم از دیسک سرو می‌شوند؛ `private_media/` (رسیدها) هرگز در nginx نیست و فقط از راهِ Django با احراز هویت داده می‌شود.
@@ -324,6 +324,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | تمِ سراسریِ اپ (ThemeData) | ⚠ `theme/app_theme.dart` نوشته شده ولی به `MaterialApp` وصل نیست؛ برای اثر باید `theme: buildAppTheme()` در `app/lib/main.dart` اضافه شود (بخشِ ۹) |
 | زمان‌بندیِ بازگشتِ توکنِ رزروشده | cron ِ سرور برای `manage.py reclaim_expired_tokens` (فعلاً ندارد، بخشِ ۸)؛ کد: `app/management/commands/reclaim_expired_tokens.py` و `GymClient.reclaim_pending_tokens` در `app/models.py` |
 | کدِ پیامکی: سقفِ نرخ، کدِ اضطراری، کلیدِ گیت‌وی، CORS، کوکیِ Secure، HSTS، کلیدِ جنگو | `docs/SECURITY-fa.md` (همه‌چیز و برگشت)؛ کد: `app/otp_guard.py`، `app/sms_hook.py`، `app/sms_gateway.py`، `app/middleware_secure.py`، `gym/settings.py`، `gym/settings_server.py` |
+| ابزارهای سرورِ امنیتِ پیامک (بازبینِ زنده، کلیدِ گیت‌وی، برگشتِ chgsec، اصلاحِ nginx و وضعیتِ گوشی) | `app/deploy/` — `chgsec-live-check.sh` (UA ِ خودش، بی env در argv)، `chgsec-gateway-key.sh` (`--setup`: راهنمای https)، `chgsec-rollback.sh` (وصلهٔ معکوس)، `chgpolish-nginx-xfp.sh`، `chgpolish-fix-gateway-seen.sh`، `run_with_env_stdin.py`؛ توضیح: `docs/SECURITY-fa.md` بخشِ ۸ |
 | مسیرهای `next-otp`/`mark-sent` یا ریدایرکت‌های nginx | `deploy/zz-chagher.conf` و `zz-chagher-ip.conf` — **اول بخشِ ۳.۱ را بخوانید**؛ کدِ سمتِ جنگو: `app/sms_gateway.py` |
 | ثبتِ یک رویدادِ کسب‌وکارِ تازه برای «کنترل بازدید» | `chagher_insight/events.py` (جدولِ `ROUTES`) + آزمون در `chagher_insight/tests/test_events.py` (بخشِ ۱۵) |
 | پنلِ «مارکتینگ» صفحهٔ کاربر، فیلترِ کمپین روی کاربران/خریدها، ثبت‌نام و پرداختِ هر کمپین، خط زمانیِ کاربر | `chagher_insight/admin.py` و `chagher_insight/conversions.py` (قلاب‌های `CAMPAIGN_CONVERSIONS`/`TIMELINE_EXTRA` در `settings_server.py`)؛ خودِ لینک‌ها و نقشهٔ حرارتی در بستهٔ `nm_insight` ۱٫۱٫۲ — `INSIGHT-fa.md` بخشِ ۱۲ |
@@ -366,7 +367,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 بخشِ «📈 کنترل بازدید و بازخورد مارکتینگ» در ادمین (گروهِ بعد از «سایت و محتوا»؛ `app/admin_layout.py`): بازدید و رفتارِ کاربرانِ وب و اپ، لینک و QR کمپین، قیف، اتریبیوشن، A/B، امتیازِ سرنخ، نقشهٔ حرارتی/ضبطِ نشستِ صفحه‌های وب، هشدار، تشخیصِ ربات، GeoIP. راهنمای کاملِ فارسی: [`INSIGHT-fa.md`](INSIGHT-fa.md).
 
-- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۲٫۳). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
+- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۲٫۴). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
 - **مسیرِ داده**: `ChagherInsightMiddleware` (بعد از ویو؛ بدونِ دیتابیس) ⇒ لیستِ ردیس `chg:insight:q` (db 6) ⇒ تایمرِ systemd هر ۳۰ ثانیه `nm_insight_flush` ⇒ جدول‌های `nm_insight_*` در همان SQLite ⇒ گزارش‌های ادمین.
 - **فقط وقتی فعال است** که بسته در venv باشد و `CHAGHER_INSIGHT=0` نباشد؛ وگرنه `settings_server.py` چیزی اضافه نمی‌کند، `urls.py` آدرسی نمی‌گذارد و تگِ قالب رشتهٔ خالی می‌دهد (چغر دقیقاً مثلِ قبل).
 - **اپِ فلاتر**: بدونِ تغییرِ اپ، هر تماسِ API ثبت و کاربر از توکن شناخته می‌شود؛ شناسهٔ دستگاه از روی توکن مشتق می‌شود (`identity.py`). نقشهٔ حرارتی، اسکرول و بازپخش فقط برای صفحه‌های وب است. کدِ پیشنهادیِ اپ: `INSIGHT-fa.md` بخشِ ۶.

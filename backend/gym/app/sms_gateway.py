@@ -49,9 +49,28 @@ _last_write = {}
 # سقفِ تلاشِ ناموفق (کلیدِ غلط/نبود در حالتِ اجباری) برای هر آی‌پی در دقیقه
 _FAIL_LIMIT_PER_MIN = 30
 
+# User-Agent ِ بازبینِ زنده (deploy/chgsec-live-check.sh). ۱۴۰۵/۰۹/۲۸ (chgpolish): بازبین پیش‌تر UA ِ «Dart» ِ گوشی را جعل می‌کرد و
+# «آخرین تماسِ گوشی» در ادمین را با زمانِ نصب و IP 127.0.0.1 بازنویسی کرد (کارمند خیال می‌کرد گوشیِ خاموش کار می‌کند).
+# حالا بازبین UA ِ خودش را دارد و تماسِ آن — فقط وقتی از خودِ سرور (loopback) می‌آید — هیچ‌جای این وضعیت ثبت نمی‌شود.
+SELFTEST_UA = 'chgsec-live-check'
+_LOOPBACK = ('127.0.0.1', '::1', 'localhost', '')
+
+
+def is_selftest(request) -> bool:
+    """True اگر درخواست از بازبینِ زندهٔ خودِ سرور است: UA با SELFTEST_UA شروع شود **و** آی‌پیِ واقعی loopback باشد.
+
+    ورودی: درخواستِ جنگو. خروجی: bool. بی‌اثرِ جانبی. درخواستِ بیرونی با همین UA (از nginx، با X-Real-IP ِ واقعی) self-test حساب نمی‌شود
+    و مثلِ هر تماسِ دیگری ثبت می‌شود."""
+    ua = request.META.get('HTTP_USER_AGENT', '')
+    return ua.startswith(SELFTEST_UA) and client_ip(request) in _LOOPBACK
+
 
 def _remember(request, what, extra=None):
-    """آخرین تماسِ دستگاهِ پیامک‌خوان (گوشی/غیر) را در کش ثبت می‌کند تا ادمین ببیند دستگاهِ ارسال زنده است؛ خطا نادیده گرفته می‌شود."""
+    """آخرین تماسِ دستگاهِ پیامک‌خوان (گوشی/غیر) را در کش ثبت می‌کند تا ادمین ببیند دستگاهِ ارسال زنده است؛ خطا نادیده گرفته می‌شود.
+
+    تماسِ بازبینِ زندهٔ خودِ سرور (is_selftest) ثبت نمی‌شود تا وضعیتِ «آخرین تماسِ گوشی» همیشه مالِ دستگاهِ واقعی بماند."""
+    if is_selftest(request):
+        return
     ua = request.META.get('HTTP_USER_AGENT', '')
     who = 'phone' if 'dart' in ua.lower() else 'other'
     now = time.time()

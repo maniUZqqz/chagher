@@ -101,6 +101,7 @@ class OTPNotInResponseTests(_Base):
         _send(self.client)
         self.assertEqual(self.client.get('/api/auth/peek-register-code/', {'phone_number': PHONE}).status_code, 404)
 
+    @override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)  # chgpolish: حالتِ باز، مستقل از env ِ سرور (کلید آنجا اجباری است)
     def test_registration_still_works_with_the_sms_code(self):
         """جریانِ واقعی سالم است: کد را گوشی می‌گیرد (صف)، کاربر وارد می‌کند، ثبت‌نام می‌شود."""
         _send(self.client)
@@ -362,6 +363,7 @@ class GatewayKeyTests(_Base):
         """یک ردیفِ در صف می‌سازد."""
         return SMSOutbox.enqueue(PHONE, code)
 
+    @override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)  # chgpolish: حالتِ باز، مستقل از env ِ سرور (کلید آنجا اجباری است)
     def test_open_mode_keeps_legacy_behaviour(self):
         """بدونِ کلیدِ تنظیم‌شده، گوشیِ فعلی مثلِ قبل کار می‌کند (سازگاری)."""
         self._row()
@@ -435,6 +437,7 @@ class GatewayKeyTests(_Base):
         keyed = self.client.get('/api/next-otp', HTTP_X_GATEWAY_KEY=KEY).json()
         self.assertEqual(sorted(r['code'] for r in keyed), ['4826', '7391'])
 
+    @override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)  # chgpolish: حالتِ باز، مستقل از env ِ سرور (کلید آنجا اجباری است)
     def test_open_mode_still_serves_password_reset_codes(self):
         """حالتِ باز (هنوز کلیدی تنظیم نشده): رفتارِ قدیمی، کدِ «فراموشیِ رمز» هم داده می‌شود (گوشیِ فعلی نمی‌شکند)."""
         SMSOutbox.enqueue(PHONE2, '4826', purpose=SMSOutbox.PURPOSE_PASSWORD_RESET, ttl_seconds=600)
@@ -451,6 +454,7 @@ class GatewayKeyTests(_Base):
         with override_settings(SMS_TEST_PHONE_PREFIX=''):
             self.assertEqual(len(self.client.get('/api/next-otp', HTTP_X_GATEWAY_KEY=KEY).json()), 2)
 
+    @override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)  # chgpolish: حالتِ باز، مستقل از env ِ سرور (کلید آنجا اجباری است)
     def test_test_phone_registration_round_trip_works_without_the_gateway(self):
         """چرخهٔ ثبت‌نامِ شمارهٔ آزمون (همان کاری که بازبینِ زنده می‌کند): کد در صف هست ولی به گوشی نمی‌رسد؛ با کدِ ردیف ثبت‌نام می‌شود."""
         test_phone = '00000000007'
@@ -460,6 +464,7 @@ class GatewayKeyTests(_Base):
         self.assertEqual(_register(self.client, code, phone=test_phone).status_code, 201)
         self.assertEqual(self.client.post('/api/auth/login/', {'phone_number': test_phone, 'password': 'StrongPass123'}).status_code, 200)
 
+    @override_settings(SMS_GATEWAY_KEY='', SMS_GATEWAY_ENFORCE=False)  # chgpolish: حالتِ باز، مستقل از env ِ سرور (کلید آنجا اجباری است)
     def test_mark_sent_erases_the_code_from_the_database(self):
         """بعد از «ارسال شد»، خودِ کد از ردیف پاک می‌شود."""
         item = self._row('7391')

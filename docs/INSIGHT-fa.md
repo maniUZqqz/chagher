@@ -203,7 +203,7 @@ class Insight {
 > فایلِ `docs/INSIGHT-fa.md` فقط توضیح است؛ استقرارِ کامل را اسکریپتِ `/root/stage/insightchg-integrate.sh` انجام می‌دهد. این بخش همان گام‌ها را شرح می‌دهد تا دستی هم بشود.
 
 ۱) **بکاپ پیش از migration** (کاربرانِ واقعی دارد): با API ِ بکاپِ sqlite به `/root/backups/chg_insight-<تاریخ>/db.sqlite3` (نه پیشوندِ `chagher-`).
-۲) **بسته** (خصوصی، نه PyPI؛ در گیت نمی‌گذاریم): `/www/wwwroot/Cheghar/backend/gym/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.2.3-py3-none-any.whl numpy==2.5.5 segno==1.6.6 maxminddb==3.3.0` (sha256 ِ wheel: `178b47c3bbdc664799881d1bc287c8036fe73bcf10e4d48f043b779153a4778f`؛ نصبِ تازه: همین فرمان، بعد `migrate nm_insight` (همهٔ مهاجرت‌ها تا ۰۰۱۰)؛ ارتقا از نسخهٔ قدیمی‌تر: `pip install --upgrade` همان wheel، بعد `migrate nm_insight`، `collectstatic --noinput` و `systemctl restart cheghar.service`؛ پیش از migrate بکاپِ `/root/backups/chg_<کلید>-<تاریخ>/` بگیرید). _این گام با آزمونِ `test_docs_consistent` به نسخه و هشِ واقعیِ wheel گره خورده است._
+۲) **بسته** (خصوصی، نه PyPI؛ در گیت نمی‌گذاریم): `/www/wwwroot/Cheghar/backend/gym/venv/bin/pip install --no-cache-dir /opt/nm-insight/dist/nm_insight-1.2.4-py3-none-any.whl numpy==2.5.5 segno==1.6.6 maxminddb==3.3.0` (sha256 ِ wheel: `b85f27192da39c790bcd837c2795ee3e4d04560db9043a2dc4cd522e11023e10`؛ نصبِ تازه: همین فرمان، بعد `migrate nm_insight` (همهٔ مهاجرت‌ها تا ۰۰۱۰)؛ ارتقا از نسخهٔ قدیمی‌تر: `pip install --upgrade` همان wheel، بعد `migrate nm_insight`، `collectstatic --noinput` و `systemctl restart cheghar.service`؛ پیش از migrate بکاپِ `/root/backups/chg_<کلید>-<تاریخ>/` بگیرید). _این گام با آزمونِ `test_docs_consistent` به نسخه و هشِ واقعیِ wheel گره خورده است._
 ۳) **کد**: `gym/settings_server.py` (بلوکِ nm_insight)، `gym/urls.py`، `app/admin_layout.py`، `app/templates/app/base.html`، `app/templatetags/`، پوشهٔ `chagher_insight/`.
 ۴) `sudo -u www venv/bin/python manage.py migrate nm_insight` و `collectstatic --noinput` و `chagher_insight_setup --examples` — **همه به‌عنوانِ کاربرِ www** (اجرا با root فایل‌های root در `logs/` و کنارِ دیتابیس می‌سازد و gunicorn را می‌شکند).
 ۵) پوشهٔ داده: `install -d -o www -g www -m 0750 /var/lib/cheghar-insight`.
@@ -417,7 +417,7 @@ systemctl restart cheghar.service
 | +۲ | خط زمانیِ فعالیتِ کاربر (۱٫۱٫۲) | نبود | کاربر/بازدیدکننده/نشست روزبه‌روز؛ در چغر: ثبت‌نام، سفارش‌ها و برنامه‌ها | خط زمانی ⇄ نشست/بازدیدکننده/کاربر |
 
 ### فنی و استقرار
-- بسته `nm_insight` (۱٫۱٫۴ این بخش را ساخت؛ نسخهٔ جاری و سنجیده‌شده **۱٫۲٫۳** است: `/opt/nm-insight/dist/nm_insight-1.2.3-py3-none-any.whl`)؛ فایل‌های تازه: `hub.py`، `admin_filters.py`، قالبِ `_related_generic.html`، مهاجرت‌های `0008`/`0009`، `docs/RELATIONS-fa.md`. چغر: `chagher_insight/tests/test_all_entries.py` (فقط آزمون)، و پنلِ کاربر همان `related.render_user_panel` است که حالا بخش‌های تازه را هم دارد (بدونِ تغییرِ کدِ چغر).
+- بسته `nm_insight` (۱٫۱٫۴ این بخش را ساخت؛ نسخهٔ جاری و سنجیده‌شده **۱٫۲٫۴** است: `/opt/nm-insight/dist/nm_insight-1.2.4-py3-none-any.whl`)؛ فایل‌های تازه: `hub.py`، `admin_filters.py`، قالبِ `_related_generic.html`، مهاجرت‌های `0008`/`0009`، `docs/RELATIONS-fa.md`. چغر: `chagher_insight/tests/test_all_entries.py` (فقط آزمون)، و پنلِ کاربر همان `related.render_user_panel` است که حالا بخش‌های تازه را هم دارد (بدونِ تغییرِ کدِ چغر).
 - مراحل (مدیر سرور): بکاپ با sqlite3 backup API به `/root/backups/chg_<کلید>-<تاریخ>/` ← `pip install --upgrade` همان wheel ← `manage.py migrate nm_insight` (۰۰۰۸ چند ستون و یک جدولِ کوچک می‌افزاید، ۰۰۰۹ دسته‌ای پر می‌کند؛ ۰۰۰۵–۰۰۰۷ از پیش اجرا شده‌اند) ← `collectstatic --noinput` ← ری‌استارتِ ملایمِ `cheghar`.
 - برگشت: `migrate nm_insight 0007` + نصبِ wheel ِ ۱٫۱٫۳؛ ستون‌ها و جدولِ واسطِ تازه پاک می‌شوند و بقیهٔ داده دست‌نخورده است.
 - آزمون: `python manage.py test chagher_insight` (۱۲۴ آزمون). در بسته: `pytest` (`tests/test_relations_114.py`: خزندهٔ ۳۳ ورودی؛ `tests/test_counts_116.py`: «عدد == ردیف‌ها»).
@@ -519,3 +519,20 @@ hm = scoped.heatmap(customer_user_ids, '/', request.GET)          # نقشهٔ �
   ← ری‌استارتِ `cheghar.service`. برگشت: `migrate nm_insight 0009` + wheel ِ ۱٫۱٫۷.
 - **۱٫۲٫۱ (همان روز، یکپارچه‌ساز):** پس از استقرار، بازبینِ فقط‌خواندنیِ `check_counts` روی دادهٔ زنده در «سرعت و خطاها» ۶ ناهمخوانی دید («/»: عدد ۸۴، فهرست ۴۸؛ نمونه‌های بی‌نشست/ربات). لینکِ «نمونه» حالا قاعدهٔ ربات را فقط وقتی صریحاً انتخاب شده می‌برد؛ wheel ِ ۱٫۲٫۱، بی‌مهاجرت. بازبینیِ زندهٔ ۱٫۲٫۰: مرورگرِ بی‌پنجره ۱۳۳ بررسی (همهٔ ۳۳ ورودی با فیلتر، نقشهٔ حرارتی، بخش‌های صفحه، کاوشِ ردیاب) و ۷۸۶ لینکِ «عدد == ردیف‌ها»، همه درست.
 - محدودیت: «بخشِ صفحه»، کلیکِ خشمگین/بی‌اثر و حرکتِ ماوس از دادهٔ ردیابِ تازه به بعد است؛ کلیک‌های قدیمی «بی‌بخش» می‌مانند (جدولِ «دهمِ ارتفاعِ صفحه» برای آن‌ها هست).
+
+## ۱۷) اسکنرهای آسیب‌پذیری ربات‌اند و عنوان‌ها کاملاً فارسی (۱۴۰۵/۰۹/۲۸، nm_insight ۱٫۲٫۴، chgpolish)
+
+**ایرادِ بازبینِ مستقل:** اسکنرهایی که User-Agent ِ یک مرورگرِ واقعی را جعل می‌کنند «انسان» شمرده می‌شدند و ‎/.env‎، ‎/.git/config‎، ‎/wp-login.php‎ در
+«پربازدیدترین صفحه‌ها» ِ حالتِ بی‌ربات می‌آمدند. روی رونوشتِ دیتابیسِ زنده (۱۴۰۵/۰۹/۲۸): ‎/.env‎ ۵۸ ردیف از ۳۵ بازدیدکنندهٔ «انسان»، ‎/.git/config‎ ۳۸، ‎/.git/HEAD‎ ۲۳،
+‎/wp-login.php‎ ۲۰، ‎/.svn/wc.db‎ ۱۳ و ده‌ها مسیرِ ‎…/cache.php‎ و ‎wlwmanifest.xml‎.
+
+- **قاعدهٔ عمومی در خودِ بسته** (`nm_insight/scanners.py`؛ پس NM و InstAI هم می‌گیرند): بخشی از مسیر که با «.» شروع شود (جز ‎/.well-known/‎)، ‎.php/.asp/.jsp/.cgi‎،
+  وردپرس (‎wp-admin‎، ‎wp-login‎، ‎wp-includes‎، ‎xmlrpc.php‎ …)، phpMyAdmin/adminer/cgi-bin/actuator و دامپِ ریشه (‎/x.sql‎، ‎/x.bak‎). دلیل در «بازدیدکننده‌ها»: `scanner:<نوع>`.
+  کاربرِ واردشده، خریدار، کسی که کلیک/اسکرول/سبد دارد و «انسان» ِ مالک هرگز علامت نمی‌خورد. عمداً گرفته نمی‌شوند: ‎/config.js‎، ‎/admin‎، ‎*.zip‎.
+- **بازدیدهای تازه** خودکار (میان‌افزار + فلاشر)؛ اسکنِ شبانه ۲ روزِ اخیر را هم می‌گیرد.
+- **تاریخچه** (یک بار پس از نصبِ ۱٫۲٫۴، پس از بکاپ): `cd /www/wwwroot/Cheghar/backend/gym && sudo -u www venv/bin/python manage.py nm_insight_reclassify_scanners`
+  (فقط گزارش) و بعد همان با `--apply` (فقط ستون‌های `is_bot`/`bot_reason` و `is_bot` ِ نشست‌های کاوش؛ هیچ ردیفی پاک نمی‌شود). برگشت: بازدیدکننده‌ها ← فیلترِ دلیل ← «انسان است».
+- **عنوان‌های فارسی**: «اجرای تحلیلِ پیش‌بینیِ خرید و ریزش شمارهٔ ۳۳ …» (نه predictions/clusters/lead_score) و «آمارِ ۱۴۰۵/۰۹/۱۵ · نوعِ رویداد: بازدید صفحه» (نه event_type:pageview)؛
+  ستون‌ها، فیلترِ کناری و صفحهٔ جزئیاتِ «اجراهای تحلیل» و «آمارِ روزانه» هم فارسی‌اند (پارامترِ لینک‌ها همان ‎?kind__exact=…‎ است).
+- بی‌مهاجرت، بی‌فایلِ ایستای تازه، بی‌وابستگیِ تازه: `pip install --upgrade` همان wheel (بخشِ «۲) بسته» بالا) ⇒ ری‌استارتِ `cheghar.service` و تایمرهای flush ⇒ دستورِ تاریخچه.
+  برگشت: wheel ِ ۱٫۲٫۱ (`/opt/nm-insight/dist/nm_insight-1.2.1-py3-none-any.whl`) + ری‌استارت؛ علامت‌های `scanner:` با اکشنِ «انسان است» برمی‌گردند.

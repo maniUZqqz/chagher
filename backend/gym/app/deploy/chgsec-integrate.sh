@@ -8,6 +8,9 @@
 #   بعد از اعمال روی درختِ زنده می‌دوید و ~۱۰ دقیقه کدِ نو روی دیسک کنارِ کدِ کهنه در حافظه بود) → بکاپ + rollback.sh → اعمالِ وصله → یونیت/env →
 #   ری‌استارت → بازبینِ زنده (بدونِ پیامکِ واقعی: شمارهٔ آزمونِ 0000…) → ۹۰ ثانیه دیدبانیِ journal → push به GitHub. هر شکستِ پس از دست‌زدن ⇒ rollback.
 # متغیرها (برای آزمونِ اسکریپت روی کپی): LIVE، ENVFILE، UNIT، PATCH، BK، WORK، DRY=1 (بدونِ systemctl/ری‌استارت/آزمون/push)، SKIPTESTS=1، HEAVY_WAIT (ثانیه‌های صبر برای قفلِ nm-heavy؛ پیش‌فرض ۳۶۰۰).
+# chgpolish (۱۴۰۵/۰۹/۲۸): env ِ سرویس دیگر در argv ِ هیچ پروسه‌ای نیست (manage() و گامِ آزمون از راهِ stdin و app/deploy/run_with_env_stdin.py)؛
+#   rollback.sh ِ پوشهٔ بکاپ = app/deploy/chgsec-rollback.sh (وصلهٔ معکوس با --check؛ اگر لاین‌های بعدی همان خط‌ها را عوض کرده‌اند امتناع می‌کند)؛
+#   برگشتِ کامل از tar فقط داخلِ همین اجرا (restore_now).
 set -u
 echo 800 > /proc/self/oom_score_adj 2>/dev/null
 LIVE="${LIVE:-/www/wwwroot/Cheghar}"
@@ -26,14 +29,21 @@ LIVE_TOUCHED=0
 log() { echo "[$(date +%H:%M:%S)] $*"; }
 http() { curl -s -o /dev/null -w '%{http_code}' --max-time 25 "$@"; }
 sysctl_() { [ "$DRY" = 1 ] && { log "  (dry) systemctl $*"; return 0; }; systemctl "$@"; }
-manage() {   # با کاربرِ www و envِ سرویس
-  local envs=(); while IFS= read -r l; do [ -n "$l" ] && envs+=("$l"); done < <(grep -vE '^\s*(#|$)' "$ENVFILE")
-  ( cd "$GYM" && runuser -u www -- env -i HOME=/tmp PATH="$GYM/venv/bin:/usr/local/bin:/usr/bin:/bin" "${envs[@]}" DJANGO_SETTINGS_MODULE=gym.settings_server PYTHONDONTWRITEBYTECODE=1 "$PY" -X utf8 manage.py "$@" )
+manage() {   # با کاربرِ www و envِ سرویس؛ chgpolish: env از stdin (run_with_env_stdin.py)، نه argv — DJANGO_SECRET_KEY/SMS_GATEWAY_KEY در ps دیده نمی‌شوند
+  ( cd "$GYM" && grep -vE '^\s*(#|$)' "$ENVFILE" | runuser -u www -- env -i HOME=/tmp PATH="$GYM/venv/bin:/usr/local/bin:/usr/bin:/bin" \
+      DJANGO_SETTINGS_MODULE=gym.settings_server PYTHONDONTWRITEBYTECODE=1 "$PY" -X utf8 "$GYM/app/deploy/run_with_env_stdin.py" manage.py "$@" )
 }
 die_early() { echo "$*"; echo "INTEGRATE-END FAILED-CLEAN (nothing was changed)"; echo FAILED; exit 1; }
+restore_now() {   # برگشتِ کاملِ همین اجرا (فقط داخلِ همین نصب و زیرِ قفلِ استقرار، پس هیچ لاینِ دیگری در این فاصله چیزی عوض نکرده): tar + یونیت + env
+  tar -xzf "$BK/code-before.tgz" -C "$LIVE"
+  if [ -s "$BK/added-files.txt" ]; then while read -r f; do [ -n "$f" ] && { rm -f "$LIVE/$f"; rmdir --ignore-fail-on-non-empty "$(dirname "$LIVE/$f")" 2>/dev/null; }; done < "$BK/added-files.txt"; fi
+  cp -p "$BK/cheghar.service.before" "$UNIT"; cp -p "$BK/cheghar.env.before" "$ENVFILE"; chmod 600 "$ENVFILE"
+  chown -R www:www "$GYM/gym" "$GYM/app" 2>/dev/null
+  if [ "$DRY" != 1 ]; then systemctl daemon-reload; systemctl restart cheghar.service; sleep 3; echo "service: $(systemctl is-active cheghar.service)"; fi
+}
 rollback_now() {
   log "!! FAILURE after live changes: $* -> rollback"
-  bash "$BK/rollback.sh"
+  restore_now
   sleep 4
   log "after rollback: service=$([ "$DRY" = 1 ] && echo dry || systemctl is-active cheghar.service) site=$([ "$DRY" = 1 ] && echo dry || http $HEALTH/)"
   echo "INTEGRATE-END ROLLED-BACK"; echo FAILED; exit 1
@@ -68,16 +78,16 @@ if [ "$DRY" != 1 ] && [ "${SKIPTESTS:-0}" != 1 ]; then
   # فایل‌های دیگری که وصله ویرایش می‌کند و بیرونِ این پوشه‌هایند (مثلاً CHANGELOG-fa.md ِ ریشه؛ ۱۴۰۵/۰۹/۲۲: بدونِ این، git apply روی کپی شکست می‌خورد)
   while read -r f; do [ -e "$LIVE/$f" ] && [ ! -e "$TC/$f" ] && { mkdir -p "$TC/$(dirname "$f")"; cp -p "$LIVE/$f" "$TC/$f"; }; done < "$WORK/files.txt"
   ( cd "$TC" && git -c core.autocrlf=false apply -p1 "$PATCH" ) || die_early "patch does not apply to the copy"
-  envs=(); while IFS= read -r l; do [ -n "$l" ] && envs+=("$l"); done < <(grep -vE '^\s*(#|$)' "$ENVFILE")
   exec 9>"$HEAVY"
   # قاعدهٔ سرور (۱۴۰۵/۰۹/۲۲): کارِ سنگین فقط زیرِ قفلِ nm-heavy با flock -w 3600؛ اجرای بی‌قفل (پیش‌تر پس از ۹۰۰ ثانیه) حذف شد.
   # نگرفتنِ قفل ⇒ توقفِ تمیز (زنده دست‌نخورده)؛ بعداً دوباره اجرا شود.
   #   مدتِ صبر: HEAVY_WAIT (ثانیه؛ پیش‌فرض ۳۶۰۰) — وقتی صفِ قفل شلوغ است می‌شود بیشترش کرد (مثلاً HEAVY_WAIT=10800).
   flock -w "${HEAVY_WAIT:-3600}" 9 || die_early "could not get $HEAVY within ${HEAVY_WAIT:-3600} s (other heavy jobs) - run again later"; HMODE=locked
   log "  heavy lock: $HMODE"
-  ( cd "$TC/backend/gym" && renice -n 10 -p $BASHPID >/dev/null 2>&1; env -i HOME=/tmp PATH="$GYM/venv/bin:/usr/local/bin:/usr/bin:/bin" "${envs[@]}" \
+  # chgpolish: env ِ سرویس از stdin به run_with_env_stdin.py (کپیِ همان فایل در درختِ کپی)، نه argv
+  ( cd "$TC/backend/gym" && renice -n 10 -p $BASHPID >/dev/null 2>&1; grep -vE '^\s*(#|$)' "$ENVFILE" | env -i HOME=/tmp PATH="$GYM/venv/bin:/usr/local/bin:/usr/bin:/bin" \
       DJANGO_SETTINGS_MODULE=gym.settings_server PYTHONDONTWRITEBYTECODE=1 TMPDIR="$TC/tmp" DJANGO_PRIVATE_MEDIA_ROOT="$TC/tmp/priv" \
-      timeout 3300 "$PY" -X utf8 manage.py test app accounting portfolio chagher_insight --noinput > "$WORK/tests.log" 2>&1 )
+      timeout 3300 "$PY" -X utf8 "$TC/backend/gym/app/deploy/run_with_env_stdin.py" manage.py test app accounting portfolio chagher_insight --noinput > "$WORK/tests.log" 2>&1 )
   flock -u 9 2>/dev/null; exec 9>&-
   grep -E '^(Ran|OK|FAILED)' "$WORK/tests.log" | tail -3 | while read -r l; do log "  tests: $l"; done
   # خطِ پایه: ۳ شکستِ شناخته‌شده؛ هر چیزِ دیگر ⇒ توقف پیش از دست‌زدن به زنده
@@ -101,22 +111,13 @@ chk=$($PY -c "import sqlite3;print(sqlite3.connect('$BK/db.sqlite3').execute('pr
 while read -r f; do if [ -e "$LIVE/$f" ]; then echo "$f" >> "$WORK/existing.txt"; else echo "$f" >> "$BK/added-files.txt"; fi; done < "$WORK/files.txt"
 tar -czf "$BK/code-before.tgz" -C "$LIVE" -T "$WORK/existing.txt" || die_early "tar of the touched files failed"
 cp -p "$UNIT" "$BK/cheghar.service.before"; cp -p "$ENVFILE" "$BK/cheghar.env.before"; chmod 600 "$BK/cheghar.env.before"
-cp -f "$PATCH" "$BK/"
-cat > "$BK/rollback.sh" <<'RBEOF'
-#!/bin/bash
-# rollback of chgsec: files back (tar), new files removed, unit + env back, daemon-reload, service restarted.
-# No migration ran (none exists), so the DB needs no restore; $BK/db.sqlite3 is only a safety net.
-LIVE=__LIVE__; GYM=$LIVE/backend/gym; BK=__BK__; UNIT=__UNIT__; ENVFILE=__ENVFILE__; DRY=__DRY__
-echo "== rollback chgsec ($BK)"
-tar -xzf $BK/code-before.tgz -C $LIVE
-if [ -s $BK/added-files.txt ]; then while read -r f; do [ -n "$f" ] && { rm -f "$LIVE/$f"; rmdir --ignore-fail-on-non-empty "$(dirname "$LIVE/$f")" 2>/dev/null; }; done < $BK/added-files.txt; fi
-cp -p $BK/cheghar.service.before $UNIT
-cp -p $BK/cheghar.env.before $ENVFILE; chmod 600 $ENVFILE
-chown -R www:www $GYM/gym $GYM/app 2>/dev/null
-if [ "$DRY" != 1 ]; then systemctl daemon-reload; systemctl restart cheghar.service; sleep 3; echo "service: $(systemctl is-active cheghar.service)"; fi
-echo "rollback done"
-RBEOF
-sed -i "s#__LIVE__#$LIVE#g; s#__BK__#$BK#g; s#__UNIT__#$UNIT#g; s#__ENVFILE__#$ENVFILE#g; s#__DRY__#$DRY#g" "$BK/rollback.sh"; chmod +x "$BK/rollback.sh"; bash -n "$BK/rollback.sh" || die_early "rollback.sh syntax"
+cp -f "$PATCH" "$BK/chgsec.rooted.patch"
+# chgpolish (۱۴۰۵/۰۹/۲۸): rollback.sh ِ ماندگار = وصلهٔ معکوس (app/deploy/chgsec-rollback.sh)، نه بازنویسیِ کورِ فایل‌ها از tar:
+# اگر لاین‌های بعدی همان خط‌ها را عوض کرده باشند، هیچ چیز را دست نمی‌زند و می‌گوید کدام فایل/تکه. بازگرداندنِ کامل از tar فقط در خودِ همین
+# اجرا (rollback_now، زیرِ قفلِ استقرار و پیش از هر لاینِ دیگری) انجام می‌شود.
+cp -f "$GYM/app/deploy/chgsec-rollback.sh" "$BK/rollback.sh" 2>/dev/null || cp -f "$(dirname "$(readlink -f "$0")")/chgsec-rollback.sh" "$BK/rollback.sh" \
+  || die_early "chgsec-rollback.sh not found"
+chmod +x "$BK/rollback.sh"; bash -n "$BK/rollback.sh" || die_early "rollback.sh syntax"
 log "  backup $(du -sh "$BK" | cut -f1); rollback: $BK/rollback.sh"
 
 log "== 2) APPLY the patch (the service still runs the old code in memory)"

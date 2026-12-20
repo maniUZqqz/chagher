@@ -9,7 +9,7 @@
 | **سریالایزر / دسترسی** | `serializers.py`، `permissions.py`، `throttling.py` |
 | **ادمین** | `admin.py`، `admin_layout.py` (گروه‌بندیِ منو)، `branding.py` (مهرِ لوگو) |
 | **پرداخت و پیامک** | `payment_gateway.py`، `sms_service.py`، `sms_hook.py` (کدِ ثبت‌نام + تأییدِ امن)، `sms_views.py` (ارسالِ کد)، `sms_gateway.py` (next-otp/mark-sent با کلید)، `sms_webhook.py` (فقط توسعه)، `otp_guard.py` (سقفِ نرخ، آی‌پیِ واقعی) |
-| **امنیت** | `middleware_secure.py` (http⇒https برای `app.`/`my.`)؛ راهنمای کامل: [`docs/SECURITY-fa.md`](../../../docs/SECURITY-fa.md) |
+| **امنیت** | `middleware_secure.py` (http⇒https برای `app.`/`my.`)؛ `sms_gateway.is_selftest` (تماسِ بازبینِ زنده در وضعیتِ «آخرین تماسِ گوشی» ثبت نمی‌شود)؛ ابزارهای سرور در `deploy/` (بازبینِ زنده، کلیدِ گیت‌وی با راهنمای https، برگشتِ chgsec با وصلهٔ معکوس، اصلاحِ X-Forwarded-Proto ِ nginx، `run_with_env_stdin.py` برای env ِ بی‌argv)؛ راهنمای کامل: [`docs/SECURITY-fa.md`](../../../docs/SECURITY-fa.md) |
 | **منطقِ برنامه** | `manual_program.py`، `manual_ai.py`، `coach_templates.py`، `coach_profiles.py`، `pricing.py`، `suggestions.py` |
 | **کتابخانهٔ حرکت‌ها و دستگاه‌ها** | `exercise_catalog.py`، `exercise_library_api.py`، `exercise_mine_api.py`، `exercise_match.py`، `equipment_catalog.py`، `equipment_scan.py`، `form_check.py` |
 | **وب (قالب‌ها)** | `views_panel.py`، `templates/`، `context_processors.py`، `sitemaps.py`، `middleware_b2c.py`، `templatetags/chagher_insight_tags.py` (تگِ ردیابِ بازدید در `templates/app/base.html`) |
