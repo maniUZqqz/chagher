@@ -157,8 +157,8 @@ class FieldMarketerAdmin(admin.ModelAdmin):
 
     @admin.display(description='درصدِ سود')
     def commission_col(self, obj):
-        """درصدِ کمیسیون."""
-        return '%s٪' % fmt.fa(obj.commission_percent.normalize())
+        """درصدِ کمیسیون با رقمِ فارسی و بی‌نمادِ علمی (۱۰٫۰۰ ⇒ «۱۰٪»، نه «۱E+۱٪»؛ chgfield2-fix)."""
+        return '%s٪' % fmt.percent(obj.commission_percent)
 
     @admin.display(description='دستمزدِ هر مشتری')
     def fee_col(self, obj):
@@ -727,7 +727,7 @@ class EarningEntryForm(forms.ModelForm):
 class EarningEntryAdmin(admin.ModelAdmin):
     """دفترِ درآمد: دستمزدِ جذب و کمیسیونِ هر پرداخت (خودکار) + اصلاحِ دستی؛ تأیید، باطل و ثبتِ پرداخت با اکشن (بی‌انتقالِ خودکارِ پول)."""
     form = EarningEntryForm
-    list_display = ('when_col', 'marketer', 'customer', 'kind', 'base_col', 'rate', 'amount_col', 'status', 'payout', 'note')
+    list_display = ('when_col', 'marketer', 'customer', 'kind', 'base_col', 'rate_col', 'amount_col', 'status', 'payout', 'note')
     list_filter = ('status', 'kind', 'marketer', ('earned_at', admin.DateFieldListFilter))
     search_fields = ('customer__full_name', 'customer__phone', 'marketer__full_name', 'note')
     list_select_related = ('marketer', 'customer', 'payout')
@@ -774,6 +774,11 @@ class EarningEntryAdmin(admin.ModelAdmin):
     def base_col(self, obj):
         """مبلغِ پرداختِ مشتری یا دستمزدِ پایه."""
         return fmt.money(obj.base_amount)
+
+    @admin.display(description='درصد', ordering='rate')
+    def rate_col(self, obj):
+        """درصدِ ردیف با رقمِ فارسی و بی‌صفرِ اضافه (۱۰٫۰۰ ⇒ «۱۰٪»؛ chgfield2-fix)."""
+        return '%s٪' % fmt.percent(obj.rate)
 
     @admin.display(description='درآمد (تومان)', ordering='amount')
     def amount_col(self, obj):

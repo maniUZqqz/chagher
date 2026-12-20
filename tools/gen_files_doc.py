@@ -162,6 +162,7 @@ def section(title, prefix, root, files, summarizer, override=None):
 def main(argv):
     """نقطهٔ ورود: Markdown را روی stdout چاپ می‌کند."""
     def opt(name, default):
+        """مقدارِ گزینهٔ خطِ فرمانِ name (مثلاً --py-root) از argv، یا default اگر داده نشده باشد."""
         return argv[argv.index(name) + 1] if name in argv else default
     py_root = opt('--py-root', 'backend/gym')
     py_prefix = opt('--py-prefix', 'backend/gym')

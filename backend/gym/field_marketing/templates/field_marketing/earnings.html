@@ -11,7 +11,7 @@
     <div class="kpi"><b>{{ t.approved|money }}</b><span>تأییدشده، هنوز پرداخت‌نشده</span></div>
     <div class="kpi"><b>{{ t.paid|money }}</b><span>پرداخت‌شده به شما</span></div>
   </div>
-  <p class="muted">درصدِ سودِ شما: {{ m.commission_percent.normalize|fa }}٪ از هر پرداختِ مشتری‌هایتان · دستمزدِ هر مشتری: {{ m.customer_fee|money }} تومان ({{ m.get_fee_trigger_display }}).</p>
+  <p class="muted">درصدِ سودِ شما: {{ m.commission_percent|percent }}٪ از هر پرداختِ مشتری‌هایتان · دستمزدِ هر مشتری: {{ m.customer_fee|money }} تومان ({{ m.get_fee_trigger_display }}).</p>
 </div>
 <div class="card">
   <h3>صورت‌حساب <a class="btn sm {% if by == 'week' %}primary{% endif %}" href="?by=week">هفتگی</a> <a class="btn sm {% if by == 'month' %}primary{% endif %}" href="?by=month">ماهانه</a></h3>
@@ -29,7 +29,7 @@
 <div class="card">
   <h3>ریزِ ردیف‌ها</h3>
   <div class="tbl"><table><tr><th>زمان</th><th>مشتری</th><th>نوع</th>{% if m.see_payments %}<th>مبلغِ پایه</th>{% endif %}<th>درصد</th><th>درآمد</th><th>وضعیت</th><th>توضیح</th></tr>
-  {% for e in entries %}<tr><td>{{ e.earned_at|jdt }}</td><td>{{ e.customer.full_name|default:'—' }}</td><td>{{ e.get_kind_display }}</td>{% if m.see_payments %}<td>{{ e.base_amount|money }}</td>{% endif %}<td>{{ e.rate.normalize|fa }}٪</td><td>{{ e.amount|money }}</td><td>{{ e.get_status_display }}</td><td>{{ e.note }}</td></tr>
+  {% for e in entries %}<tr><td>{{ e.earned_at|jdt }}</td><td>{{ e.customer.full_name|default:'—' }}</td><td>{{ e.get_kind_display }}</td>{% if m.see_payments %}<td>{{ e.base_amount|money }}</td>{% endif %}<td>{{ e.rate|percent }}٪</td><td>{{ e.amount|money }}</td><td>{{ e.get_status_display }}</td><td>{{ e.note }}</td></tr>
   {% empty %}<tr><td colspan="8" class="muted">هنوز درآمدی ثبت نشده.</td></tr>{% endfor %}</table></div>
 </div>
 <div class="card">

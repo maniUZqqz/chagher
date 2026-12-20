@@ -6,6 +6,7 @@
    AttributionConflict می‌رود، هرگز وصلِ خودکار و دستمزدِ جذب؛ ثبتِ دوبارهٔ همان شماره هم وصل نمی‌کند.
 ۲) ثبتِ مشتری لو نمی‌دهد شماره مالِ کیست: پیام، برچسبِ انتساب، داشبورد و تاریخچه برای پروندهٔ «در انتظار» و سرنخِ عادی یکی است؛ مالک جزئیات را دارد.
 ۳) نمایش: درصدِ کمیسیون «۱۰٪» (نه 1E+1)، رقمِ فارسی در دفترِ تغییرات (۵۰٬۰۰۰ تومان)، منوی گوشی که می‌شکند، docstring ِ مایگریشن.
+۴) chgfield2-fix: درصد در صفحهٔ درآمد و ستون‌های ادمین هم «۱۰٪» است (PercentEverywhereTests).
 """
 from decimal import Decimal
 
@@ -271,3 +272,62 @@ class PresentationTests(FMTestCase):
         import importlib
         mod = importlib.import_module('field_marketing.migrations.0001_initial')
         self.assertRegex(mod.Migration.__doc__ or '', '[؀-ۿ]')
+
+
+class PercentEverywhereTests(FMTestCase):
+    """chgfield2-fix: درصدِ ۱۰٫۰۰/۳۰٫۰۰ در صفحهٔ درآمدِ بازاریاب و ستون‌های ادمین «۱۰٪» است، نه «۱E+۱٪» (پیش‌تر `.normalize` مستقیم)."""
+
+    def setUp(self):
+        """بازاریابِ ۱۰٪ با یک ردیفِ کمیسیونِ واقعی (rate=10.00)، بازاریابِ ۳۰٪، و مدیرِ ادمین."""
+        super().setUp()
+        from django.contrib.auth import get_user_model
+        from field_marketing import earnings
+        self.m = self.make_marketer('fm_pe10', commission_percent=Decimal('10.00'), see_payments=True)
+        self.m30 = self.make_marketer('fm_pe30', commission_percent=Decimal('30.00'))
+        u = self.make_user('09900000951')
+        attribution.claim(self.m, u.phone_number, user=u, source='link', created_by='system', new_signup=True)
+        earnings.record_commission(self.make_purchase(u, amount=1000000))
+        self.entry = EarningEntry.objects.get(marketer=self.m, kind='commission')
+        self.assertEqual(self.entry.rate, Decimal('10.00'))
+        self.admin = get_user_model().objects.create_superuser(phone_number='09900000952', password='Admin-pass-2026')
+
+    @staticmethod
+    def _no_sci(test, html):
+        """هیچ نمادِ علمی (لاتین یا فارسی) در html نباشد."""
+        for bad in ('E+', 'e+', '۱E', '۳E'):
+            test.assertNotIn(bad, html)
+
+    def test_filter_percent(self):
+        """فیلترِ قالبِ percent همان fmt.percent است."""
+        from field_marketing.templatetags import fm_tags
+        self.assertEqual(fm_tags.percent(Decimal('10.00')), '۱۰')
+        self.assertEqual(fm_tags.percent(Decimal('30.00')), '۳۰')
+        self.assertEqual(fm_tags.percent(Decimal('12.50')), '۱۲٫۵')
+
+    def test_earnings_page(self):
+        """/marketer/earnings/: «درصدِ سودِ شما: ۱۰٪» و درصدِ ردیف «۱۰٪»."""
+        c = Client()
+        self.login_marketer(self.m, c)
+        html = c.get('/marketer/earnings/').content.decode()
+        self._no_sci(self, html)
+        self.assertIn('درصدِ سودِ شما: ۱۰٪', html)
+        self.assertIn('<td>۱۰٪</td>', html)
+
+    def test_admin_marketer_list_commission_col(self):
+        """فهرستِ بازاریابان در ادمین: «۱۰٪» و «۳۰٪»."""
+        c = Client()
+        c.force_login(self.admin)
+        html = c.get('/admin/field_marketing/fieldmarketer/').content.decode()
+        self._no_sci(self, html)
+        self.assertRegex(html, r'field-commission_col">۱۰٪<')
+        self.assertRegex(html, r'field-commission_col">۳۰٪<')
+
+    def test_admin_earning_list_rate_col(self):
+        """دفترِ درآمد در ادمین: ستونِ درصد «۱۰٪» (نه 10.00)."""
+        c = Client()
+        c.force_login(self.admin)
+        r = c.get('/admin/field_marketing/earningentry/')
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self._no_sci(self, html)
+        self.assertRegex(html, r'field-rate_col">۱۰٪<')
