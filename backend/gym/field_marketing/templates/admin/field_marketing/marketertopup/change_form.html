@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+{% comment %}chgfield3 — صفحهٔ درخواستِ شارژِ بازاریاب: برای درخواستِ منتظر دو دکمهٔ تصمیم «✔ تأیید و شارژ» و «✖ رد»؛ یادداشت و توکن/مبلغِ اصلاحی همراهش ذخیره می‌شود.{% endcomment %}
+{% block submit_buttons_bottom %}
+{{ block.super }}
+{% if original and original.status == 'pending' %}
+<div class="submit-row" style="justify-content:flex-start;gap:8px">
+  <input type="submit" class="default" name="_fm_topup_approve" value="✔ تأیید و شارژِ حساب">
+  <input type="submit" name="_fm_topup_reject" value="✖ رد">
+  <span class="help">اول واریز را بررسی کنید. تأیید یک «خریدِ توکن» ِ کارت‌به‌کارت برای حسابِ چغرِ بازاریاب ثبت و توکن را شارژ می‌کند (در دفتر حساب و گزارش‌ها). «یادداشتِ مالک» را بازاریاب می‌بیند؛ پیامکی فرستاده نمی‌شود.</span>
+</div>
+{% endif %}
+{% endblock %}

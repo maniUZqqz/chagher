@@ -81,6 +81,8 @@
   <a href="{% url 'field_marketing:plans' %}" {% if page == 'plans' %}class="on"{% endif %}>برنامهٔ مارکتینگ</a>
   <a href="{% url 'field_marketing:earnings' %}" {% if page == 'earnings' %}class="on"{% endif %}>درآمد</a>
   <a href="{% url 'field_marketing:reports' %}" {% if page == 'reports' %}class="on"{% endif %}>گزارش‌ها</a>
+  <a href="{% url 'field_marketing:wallet' %}" {% if page == 'wallet' %}class="on"{% endif %}>توکن و شارژ</a>
+  <a href="{% url 'field_marketing:codes' %}" {% if page == 'codes' %}class="on"{% endif %}>کدهای تخفیف</a>
   <a href="{% url 'field_marketing:password' %}" {% if page == 'password' %}class="on"{% endif %}>رمز</a>
   <form method="post" action="{% url 'field_marketing:logout' %}">{% csrf_token %}<button type="submit">خروج</button></form>
 </nav>

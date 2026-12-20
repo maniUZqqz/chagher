@@ -1129,6 +1129,11 @@ class DiscountCode(models.Model):
         help_text='درصدی از مبلغ خرید که به سازنده کد تعلق می‌گیرد'
     )
     used_count = models.IntegerField(default=0, verbose_name='تعداد استفاده')
+    # chgfield3: سقفِ کلِ دفعاتِ استفاده (خالی = بی‌سقف)؛ بازاریابانِ میدانی برای کدهای خودشان زیرِ سقفِ مالک پرش می‌کنند
+    max_uses = models.PositiveIntegerField(
+        null=True, blank=True, verbose_name='سقفِ دفعاتِ استفاده',
+        help_text='خالی = بی‌سقف. وقتی «تعداد استفاده» به این عدد برسد کد دیگر پذیرفته نمی‌شود.'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1147,6 +1152,10 @@ class DiscountCode(models.Model):
         """بررسی اینکه آیا کاربر می‌تواند از این کد استفاده کند"""
         if not self.is_active:
             return False, 'کد تخفیف غیرفعال است'
+
+        # chgfield3: سقفِ کلِ دفعاتِ استفاده (اگر گذاشته شده)
+        if self.max_uses is not None and self.used_count >= self.max_uses:
+            return False, 'ظرفیتِ استفاده از این کد تخفیف تمام شده است'
 
         if self.single_use_per_user:
             # بررسی اینکه آیا این کاربر قبلاً از این کد استفاده کرده

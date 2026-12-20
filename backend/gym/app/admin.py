@@ -761,7 +761,7 @@ class DiscountCodeAdmin(admin.ModelAdmin):
 
     fieldsets = (
         ('اطلاعات کد', {
-            'fields': ('code', 'discount_percent', 'is_active', 'single_use_per_user')
+            'fields': ('code', 'discount_percent', 'is_active', 'single_use_per_user', 'max_uses')
         }),
         ('کمیسیون', {
             'fields': ('creator', 'commission_percent')

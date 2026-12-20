@@ -1,6 +1,6 @@
 {% extends 'field_marketing/base.html' %}
 {% load fm_tags %}
-{% comment %}درآمدِ بازاریاب: جمع به تفکیکِ وضعیت، صورت‌حسابِ هفتگی/ماهانه (نمودار + جدول)، درآمد از هر مشتری، ریزِ ردیف‌ها و پرداخت‌های مالک.{% endcomment %}
+{% comment %}درآمدِ بازاریاب: جمع به تفکیکِ وضعیت، صورت‌حسابِ هفتگی/ماهانه (نمودار + جدول)، درآمد از هر مشتری، ریزِ ردیف‌ها، شارژها و کدهای تخفیف (chgfield3) و پرداخت‌های مالک.{% endcomment %}
 {% block title %}درآمد{% endblock %}
 {% block content %}
 <h1>درآمدِ من</h1>
@@ -31,6 +31,26 @@
   <div class="tbl"><table><tr><th>زمان</th><th>مشتری</th><th>نوع</th>{% if m.see_payments %}<th>مبلغِ پایه</th>{% endif %}<th>درصد</th><th>درآمد</th><th>وضعیت</th><th>توضیح</th></tr>
   {% for e in entries %}<tr><td>{{ e.earned_at|jdt }}</td><td>{{ e.customer.full_name|default:'—' }}</td><td>{{ e.get_kind_display }}</td>{% if m.see_payments %}<td>{{ e.base_amount|money }}</td>{% endif %}<td>{{ e.rate|percent }}٪</td><td>{{ e.amount|money }}</td><td>{{ e.get_status_display }}</td><td>{{ e.note }}</td></tr>
   {% empty %}<tr><td colspan="8" class="muted">هنوز درآمدی ثبت نشده.</td></tr>{% endfor %}</table></div>
+</div>
+{# chgfield3: شارژهای حساب و استفاده از کدهای تخفیفِ من #}
+<div class="card">
+  <h3>شارژهای حسابِ من <a class="btn sm" href="{% url 'field_marketing:wallet' %}">توکن و شارژ</a></h3>
+  <div class="kpis">
+    <div class="kpi"><b>{{ topups.approved_count|fa }}</b><span>شارژِ تأییدشده</span></div>
+    <div class="kpi"><b>{{ topups.approved_tokens|fa }}</b><span>توکنِ شارژشده</span></div>
+    <div class="kpi"><b>{{ topups.approved_amount|money }}</b><span>مبلغِ شارژها (تومان)</span></div>
+    <div class="kpi"><b>{{ topups.pending_count|fa }}</b><span>منتظرِ تأییدِ مالک</span></div>
+  </div>
+  <p class="muted">شارژ هزینهٔ خریدِ توکن برای حسابِ خودتان است و درآمد یا کمیسیون حساب نمی‌شود.</p>
+</div>
+<div class="card">
+  <h3>استفاده از کدهای تخفیفِ من <a class="btn sm" href="{% url 'field_marketing:codes' %}">کدهای تخفیف</a></h3>
+  <div class="kpis">
+    <div class="kpi"><b>{{ cs.codes|fa }}</b><span>کدها ({{ cs.active|fa }} فعال)</span></div>
+    <div class="kpi"><b>{{ cs.uses|fa }}</b><span>بار استفاده</span></div>
+    {% if m.see_payments %}<div class="kpi"><b>{{ cs.sales|money }}</b><span>خرید با کدهای من (تومان)</span></div>{% endif %}
+    <div class="kpi"><b>{{ cs.discounts|money }}</b><span>تخفیفِ داده‌شده (تومان)</span></div>
+  </div>
 </div>
 <div class="card">
   <h3>پرداخت‌های مالک به شما</h3>

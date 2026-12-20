@@ -1,0 +1,23 @@
+{% extends 'field_marketing/base.html' %}
+{% comment %}chgfield3 — فرمِ ساخت/ویرایشِ کدِ تخفیفِ خودِ بازاریاب (سقف‌های مالک در راهنمای هر فیلد؛ کدِ استفاده‌شده متنش قفل است).{% endcomment %}
+{% block title %}{% if new %}کدِ تخفیفِ تازه{% else %}ویرایشِ کدِ تخفیف{% endif %}{% endblock %}
+{% block content %}
+<h1>{% if new %}کدِ تخفیفِ تازه{% else %}ویرایشِ کدِ «<span class="ltr">{{ mc.discount.code }}</span>»{% endif %}</h1>
+<div class="card">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for f in form %}
+      {% if f.name == 'is_active' %}
+        <label style="display:flex;gap:8px;align-items:center">{{ f }} {{ f.label }}</label>{{ f.errors }}
+      {% else %}
+        <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>
+        {{ f }}{% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+      {% endif %}
+    {% endfor %}
+    <p class="muted">کد روی خریدِ توکن در چغر اعمال می‌شود؛ هر خریدار فقط یک بار. هر تغییر در دفترِ تغییرات (برای مالک) ثبت می‌شود.</p>
+    <p class="row" style="align-items:center"><button class="btn primary" type="submit">ذخیره</button>
+      <a class="btn" href="{% url 'field_marketing:codes' %}">انصراف</a></p>
+  </form>
+</div>
+{% endblock %}

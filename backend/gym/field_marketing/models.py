@@ -6,6 +6,8 @@
   * هر کاربرِ چغر حداکثر یک بازاریابِ «پذیرفته» دارد (قیدِ یکتاییِ شرطی)؛ ادعای دوم به صفِ تعارض می‌رود و مالک تصمیم می‌گیرد.
   * لینکِ کمپینِ nm_insight با «نامک» نگه داشته می‌شود نه ForeignKey، تا اپ بدونِ nm_insight (کلیدِ CHAGHER_INSIGHT=0) هم کار کند.
   * مبلغ‌ها به تومان و عددِ صحیح‌اند؛ نرخ و دستمزد هنگامِ ساختِ هر ردیفِ درآمد کپی می‌شود تا تغییرِ بعدیِ نرخ تاریخچه را عوض نکند.
+  * chgfield3: «درخواستِ شارژ» (MarketerTopUp) و «کدِ تخفیفِ بازاریاب» (MarketerDiscountCode) پولِ موازی نمی‌سازند: شارژ با تأییدِ مالک
+    یک TokenPurchase ِ معمولی برای حسابِ چغرِ بازاریاب (FieldMarketer.chagher_user) می‌شود و کد همان app.DiscountCode است.
 """
 import secrets
 from decimal import Decimal
@@ -75,6 +77,21 @@ class FieldMarketer(models.Model):
     see_replay = models.BooleanField('ضبطِ نشستِ مشتری‌هایش را ببیند', default=False)
     see_payments = models.BooleanField('مبلغِ خریدهای مشتری‌هایش را ببیند', default=True)
     see_phone = models.BooleanField('شمارهٔ کاملِ مشتری را ببیند', default=True)
+
+    # chgfield3: حسابِ چغرِ خودِ بازاریاب (کیفِ توکن و سازندهٔ کدهای تخفیف) و کلیدهای «شارژ» و «کدِ تخفیف» در ماتریسِ دسترسی
+    chagher_user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                        related_name='field_marketer_account', verbose_name='حسابِ چغرِ خودِ بازاریاب',
+                                        help_text='شارژِ تأییدشده به کیفِ توکنِ همین حساب می‌رود و کدهای تخفیفِ بازاریاب به نامِ همین حساب '
+                                                  'ساخته می‌شوند. بازاریاب با همین شماره در چغر ثبت‌نام می‌کند و شما این‌جا وصلش می‌کنید.')
+    can_request_topup = models.BooleanField('می‌تواند درخواستِ شارژِ حساب بدهد', default=True,
+                                            help_text='هیچ شارژی بی‌تأییدِ شما در «درخواست‌های شارژ» به حساب نمی‌رود.')
+    can_create_discount_codes = models.BooleanField('می‌تواند کدِ تخفیف بسازد', default=True)
+    max_discount_percent = models.PositiveSmallIntegerField('سقفِ درصدِ تخفیفِ هر کد', default=10,
+                                                            validators=[MinValueValidator(1), MaxValueValidator(100)])
+    max_code_uses = models.PositiveIntegerField('سقفِ دفعاتِ استفاده از هر کد', null=True, blank=True, default=50,
+                                                help_text='خالی = بی‌سقف. بازاریاب نمی‌تواند برای کدش عددی بیشتر بگذارد.')
+    max_active_codes = models.PositiveSmallIntegerField('سقفِ تعدادِ کدهای فعالِ هم‌زمان', null=True, blank=True, default=10,
+                                                        help_text='خالی = بی‌سقف.')
 
     owner_notes = models.TextField('یادداشتِ مالک (بازاریاب نمی‌بیند)', blank=True)
     created_at = models.DateTimeField('ساخته‌شده', default=timezone.now)
@@ -199,9 +216,12 @@ class FieldChangeLog(models.Model):
     """دفترِ تغییرات: چه کسی، کِی، روی کدام مشتری/برنامه، کدام فیلد را از چه مقداری به چه مقداری برد (با آی‌پی و دستگاه)."""
     ACTOR_CHOICES = [('marketer', 'بازاریاب'), ('owner', 'مالک'), ('system', 'سامانه')]
     ACTION_CHOICES = [('create', 'ساخت'), ('update', 'ویرایش'), ('denied', 'ویرایشِ ردشده (بی‌اجازه)'), ('note', 'یادداشت'),
-                      ('claim', 'ادعای مشتری'), ('decide', 'تصمیمِ مالک'), ('status', 'تغییرِ وضعیت'), ('link', 'وصل به حسابِ چغر')]
+                      ('claim', 'ادعای مشتری'), ('decide', 'تصمیمِ مالک'), ('status', 'تغییرِ وضعیت'), ('link', 'وصل به حسابِ چغر'),
+                      # chgfield3: درخواستِ شارژ و کدهای تخفیف
+                      ('request', 'درخواست'), ('approve', 'تأیید'), ('reject', 'رد'), ('cancel', 'لغو'), ('delete', 'حذف'),
+                      ('disable', 'غیرفعال به‌جای حذف')]
     OBJECT_CHOICES = [('customer', 'مشتری'), ('plan', 'برنامهٔ مارکتینگ'), ('marketer', 'بازاریاب'), ('conflict', 'تعارض'),
-                      ('earning', 'درآمد')]
+                      ('earning', 'درآمد'), ('topup', 'درخواستِ شارژ'), ('discount', 'کدِ تخفیف')]
 
     created_at = models.DateTimeField('زمان', default=timezone.now, db_index=True)
     marketer = models.ForeignKey(FieldMarketer, on_delete=models.CASCADE, null=True, blank=True, related_name='change_logs',
@@ -392,6 +412,76 @@ class MarketerLoginAudit(models.Model):
     def __str__(self):
         """«نامِ کاربری · نتیجه»."""
         return '%s · %s' % (self.username, self.reason or ('موفق' if self.success else 'ناموفق'))
+
+
+class MarketerTopUp(models.Model):
+    """chgfield3 — درخواستِ شارژِ حسابِ بازاریاب (خریدِ توکن برای حسابِ چغرِ خودش) که فقط با تأییدِ مالک شارژ می‌شود.
+
+    پولِ تازه‌ای ساخته نمی‌شود: با تأییدِ مالک یک «خریدِ توکن» ِ کارت‌به‌کارتِ معمولیِ چغر (app.TokenPurchase) برای حسابِ وصل‌شدهٔ بازاریاب
+    ساخته و از همان مسیرِ _complete_purchase تکمیل می‌شود؛ پس کیفِ توکن، «دفتر حساب» (LedgerEntry)، حسابداری و گزارش‌ها یکی می‌مانند.
+    قیمت هنگامِ درخواست از تعرفهٔ فعال (همان که مسیرِ خرید برمی‌دارد) کپی می‌شود تا تغییرِ بعدیِ تعرفه درخواستِ قبلی را عوض نکند.
+    """
+    ST_PENDING, ST_APPROVED, ST_REJECTED, ST_CANCELLED = 'pending', 'approved', 'rejected', 'cancelled'
+    STATUS_CHOICES = [(ST_PENDING, 'در انتظارِ تأییدِ مالک'), (ST_APPROVED, 'تأیید و شارژ شد'), (ST_REJECTED, 'رد شد'),
+                      (ST_CANCELLED, 'لغو به دستِ بازاریاب')]
+
+    marketer = models.ForeignKey(FieldMarketer, on_delete=models.PROTECT, related_name='topups', verbose_name='بازاریاب')
+    token_amount = models.PositiveIntegerField('توکنِ درخواستی', validators=[MinValueValidator(50)])
+    package_name = models.CharField('تعرفهٔ زمانِ درخواست', max_length=100, blank=True)
+    price_per_50 = models.BigIntegerField('قیمتِ هر ۵۰ توکن هنگامِ درخواست (تومان)', default=0)
+    amount = models.BigIntegerField('مبلغِ قابلِ پرداخت (تومان)', default=0)
+    paid_reference = models.CharField('شمارهٔ پیگیریِ واریز', max_length=100, blank=True)
+    marketer_note = models.TextField('توضیحِ بازاریاب', blank=True)
+    status = models.CharField('وضعیت', max_length=9, choices=STATUS_CHOICES, default=ST_PENDING, db_index=True)
+    owner_note = models.TextField('یادداشتِ مالک (بازاریاب می‌بیند)', blank=True)
+    approved_tokens = models.PositiveIntegerField('توکنِ شارژشده', null=True, blank=True)
+    received_amount = models.BigIntegerField('مبلغِ دریافت‌شده (تومان)', null=True, blank=True)
+    purchase = models.OneToOneField('app.TokenPurchase', on_delete=models.SET_NULL, null=True, blank=True, related_name='field_topup',
+                                    verbose_name='خریدِ توکنِ ثبت‌شده در چغر')
+    created_at = models.DateTimeField('زمانِ درخواست', default=timezone.now, db_index=True)
+    updated_at = models.DateTimeField('آخرین تغییر', auto_now=True)
+    decided_at = models.DateTimeField('زمانِ تصمیم', null=True, blank=True)
+    decided_by = models.CharField('تصمیم‌گیرنده', max_length=120, blank=True)
+
+    class Meta:
+        """تازه‌ترین بالا."""
+        verbose_name = 'درخواستِ شارژ'
+        verbose_name_plural = '۱۰. درخواست‌های شارژِ حساب'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        """«درخواستِ شارژ #شماره · توکن · بازاریاب»."""
+        return 'شارژ #%s · %s توکن · %s' % (self.pk or '-', self.token_amount, self.marketer.full_name if self.marketer_id else '-')
+
+    @property
+    def is_pending(self):
+        """هنوز منتظرِ تصمیمِ مالک است؟"""
+        return self.status == self.ST_PENDING
+
+
+class MarketerDiscountCode(models.Model):
+    """chgfield3 — کدِ تخفیفی که یک بازاریاب ساخته: نشانگرِ مالکیت روی همان کدِ تخفیفِ معمولیِ چغر (app.DiscountCode).
+
+    خودِ کد، درصد، فعال‌بودن، سقفِ استفاده (max_uses) و شمارِ استفاده در app.DiscountCode است و مسیرِ خرید همان را می‌سنجد؛
+    این جدول فقط می‌گوید کدام بازاریاب آن را ساخته تا او فقط کدهای خودش را ببیند/ویرایش/حذف کند.
+    کدی که مشتری استفاده کرده هرگز پاک نمی‌شود؛ «حذف» آن را غیرفعال می‌کند (deactivated_at پر می‌شود).
+    """
+    marketer = models.ForeignKey(FieldMarketer, on_delete=models.PROTECT, related_name='discount_codes', verbose_name='بازاریاب')
+    discount = models.OneToOneField('app.DiscountCode', on_delete=models.CASCADE, related_name='field_marketer_code',
+                                    verbose_name='کدِ تخفیف')
+    note = models.CharField('یادداشتِ بازاریاب', max_length=200, blank=True)
+    created_at = models.DateTimeField('ساخته‌شده', default=timezone.now)
+    deactivated_at = models.DateTimeField('غیرفعال‌شده به‌جای حذف', null=True, blank=True)
+
+    class Meta:
+        """تازه‌ترین بالا."""
+        verbose_name = 'کدِ تخفیفِ بازاریاب'
+        verbose_name_plural = '۱۱. کدهای تخفیفِ بازاریابان'
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        """«کد · بازاریاب»."""
+        return '%s · %s' % (self.discount.code if self.discount_id else '-', self.marketer.full_name if self.marketer_id else '-')
 
 
 class MarketerReport(FieldMarketer):

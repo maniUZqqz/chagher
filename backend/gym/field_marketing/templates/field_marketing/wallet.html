@@ -1,0 +1,72 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgfield3 — «توکن و شارژ»: قیمتِ زندهٔ توکن (تعرفه‌ها و هزینهٔ توکنیِ هر کار از تنظیماتِ مالک)، موجودیِ حسابِ چغرِ بازاریاب، کارتِ واریز،
+فرمِ درخواستِ شارژ (فقط با اجازهٔ مالک؛ شارژ تنها پس از تأییدِ مالک) و فهرستِ درخواست‌های خودش با امکانِ لغوِ درخواستِ منتظر.{% endcomment %}
+{% block title %}توکن و شارژ{% endblock %}
+{% block content %}
+<h1>توکن و شارژِ حساب</h1>
+
+<div class="card">
+  <h3>قیمتِ توکن</h3>
+  {% if sheet.per_token is not None %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ sheet.per_50|money }}</b><span>تومان برای هر ۵۰ توکن</span></div>
+    <div class="kpi"><b>{{ sheet.per_token|money }}</b><span>تومان برای هر توکن</span></div>
+    {% if balance is not None %}<div class="kpi"><b>{{ balance|fa }}</b><span>موجودیِ توکنِ حسابِ چغرِ شما</span></div>{% endif %}
+  </div>
+  {% else %}
+  <p class="warn">مالک هنوز تعرفهٔ فعالِ توکن تعریف نکرده است.</p>
+  {% endif %}
+  {% if sheet.packages %}
+  <div class="tbl"><table><tr><th>بسته</th><th>توکن</th><th>هر ۵۰ توکن (تومان)</th><th>قیمتِ بسته (تومان)</th></tr>
+  {% for p in sheet.packages %}<tr><td>{{ p.name }}{% if p.default %} <span class="chip ok">تعرفهٔ خرید</span>{% endif %}</td><td>{{ p.tokens|fa }}</td><td>{{ p.per_50|money }}</td><td>{{ p.price|money }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+  <h3 style="margin-top:14px">هر کار چند توکن است؟</h3>
+  <div class="tbl"><table><tr><th>کار</th><th>توکن</th><th>معادلِ تومان</th></tr>
+  {% for c in sheet.costs %}<tr><td>{{ c.label }}</td><td>{% if c.tokens %}{{ c.tokens|fa }}{% else %}<span class="ok">رایگان</span>{% endif %}</td><td>{% if c.toman is not None and c.tokens %}{{ c.toman|money }}{% else %}—{% endif %}</td></tr>{% endfor %}
+  </table></div>
+  <p class="muted">این عددها زنده از تنظیماتِ مالک خوانده می‌شوند{% if sheet.ai_free %}؛ {{ sheet.ai_free|fa }} برنامهٔ اولِ هوش مصنوعیِ هر مربی رایگان است{% endif %}. قاعده‌های قیمتِ ویژه ممکن است برای بعضی حساب‌ها عددِ دیگری بدهند.</p>
+</div>
+
+<div class="card" id="request">
+  <h3>درخواستِ شارژِ حساب</h3>
+  {% if why %}
+    <p class="warn">{{ why }}</p>
+  {% else %}
+    <p class="muted">توکن به حسابِ چغرِ شما ({{ m.chagher_user.phone_number }}) اضافه می‌شود — فقط پس از اینکه مالک واریز را بررسی و درخواست را تأیید کند.</p>
+    {% if card %}<p>کارتِ واریز: <b class="ltr">{{ card.formatted_card_number }}</b> به نامِ {{ card.card_holder }}{% if card.bank_name %} ({{ card.bank_name }}){% endif %}</p>
+      {% if card.instructions %}<p class="muted">{{ card.instructions }}</p>{% endif %}{% endif %}
+    <form method="get" class="row" action="#request" style="margin-bottom:6px">
+      <div><label for="pv">پیش‌نمایشِ مبلغ: چند توکن؟</label><input id="pv" type="text" inputmode="numeric" dir="ltr" name="tokens" value="{{ preview.tokens|default:'' }}"></div>
+      <div style="flex:0 0 auto"><button class="btn" type="submit">حساب کن</button></div>
+    </form>
+    {% if preview %}<p class="ok">{{ preview.tokens|fa }} توکن = <b>{{ preview.amount|money }}</b> تومان</p>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for f in form %}
+        <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>
+        {{ f }}{% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
+      {% endfor %}
+      <p class="muted">مبلغ را سامانه از تعرفهٔ فعال حساب می‌کند. حداکثر {{ max_open|fa }} درخواستِ منتظرِ هم‌زمان. پیامکی فرستاده نمی‌شود؛ نتیجه همین‌جا دیده می‌شود.</p>
+      <p><button class="btn primary" type="submit">فرستادن برای تأییدِ مالک</button></p>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>درخواست‌های من</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>توکن</th><th>مبلغ (تومان)</th><th>پیگیری</th><th>وضعیت</th><th>یادداشتِ مالک</th><th></th></tr>
+  {% for t in topups %}<tr>
+    <td>{{ t.created_at|jdt }}</td>
+    <td>{{ t.token_amount|fa }}{% if t.approved_tokens and t.approved_tokens != t.token_amount %} <span class="muted">(شارژ: {{ t.approved_tokens|fa }})</span>{% endif %}</td>
+    <td>{{ t.amount|money }}{% if t.received_amount is not None and t.received_amount != t.amount %} <span class="muted">(دریافتی: {{ t.received_amount|money }})</span>{% endif %}</td>
+    <td class="ltr">{{ t.paid_reference|default:'—' }}</td>
+    <td><span class="chip {% if t.status == 'approved' %}ok{% elif t.status == 'pending' %}warn{% else %}bad{% endif %}">{{ t.get_status_display }}</span>{% if t.decided_at %}<br><small class="muted">{{ t.decided_at|jdt }}</small>{% endif %}</td>
+    <td>{{ t.owner_note|default:'—' }}</td>
+    <td>{% if t.status == 'pending' %}<form method="post" action="{% url 'field_marketing:topup_cancel' t.pk %}">{% csrf_token %}<button class="btn sm" type="submit">لغو</button></form>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="7" class="muted">هنوز درخواستی نداده‌اید.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

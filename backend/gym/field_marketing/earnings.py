@@ -119,6 +119,8 @@ def record_commission(purchase, when=None):
     if row is None or not row.marketer.is_active:
         return None
     m = row.marketer
+    if m.chagher_user_id and m.chagher_user_id == purchase.user_id:
+        return None             # chgfield3: خرید/شارژِ حسابِ خودِ بازاریاب هرگز برای خودش کمیسیون نمی‌سازد (حتی اگر خودش را مشتری ثبت کرده باشد)
     when = when or timezone.now()
     if row.commission_from and when < row.commission_from:
         return None

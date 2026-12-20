@@ -27,4 +27,11 @@ urlpatterns = [
     path('marketer/plans/<int:pk>/edit/', views.plan_edit, name='plan_edit'),
     path('marketer/earnings/', views.earnings_view, name='earnings'),
     path('marketer/reports/', views.reports_view, name='reports'),
+    # chgfield3: قیمتِ توکن و درخواستِ شارژ؛ کدهای تخفیفِ خودِ بازاریاب
+    path('marketer/wallet/', views.wallet_view, name='wallet'),
+    path('marketer/wallet/<int:pk>/cancel/', views.topup_cancel, name='topup_cancel'),
+    path('marketer/codes/', views.codes_view, name='codes'),
+    path('marketer/codes/new/', views.code_new, name='code_new'),
+    path('marketer/codes/<int:pk>/edit/', views.code_edit, name='code_edit'),
+    path('marketer/codes/<int:pk>/delete/', views.code_delete, name='code_delete'),
 ]

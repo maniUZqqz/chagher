@@ -3,20 +3,22 @@
 ایزوله‌سازی: هر ویوی پنل با marketer_required فقط بازاریابِ واردشده را می‌شناسد و هر رکورد را با «marketer=خودش» می‌گیرد؛
 رکوردِ بازاریابِ دیگر ⇒ ۴۰۴ (نه ۴۰۳، تا حتی وجودش معلوم نشود). دادهٔ تحلیلی فقط برای پروندهٔ پذیرفتهٔ وصل‌شده و فقط اگر مالک اجازه داده.
 هیچ ویویی پیامک/ایمیل نمی‌فرستد؛ «پیامِ معرفی» فقط متنی است که بازاریاب کپی می‌کند.
+chgfield3: «توکن و شارژ» (قیمتِ توکن + درخواستِ شارژ با تأییدِ مالک) و «کدهای تخفیفِ من» (ساخت/ویرایش/حذف یا غیرفعال‌سازی) با همان ایزوله‌سازی.
 """
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import analytics, attribution, auth, charts, earnings, exports, fmt, reports, services
-from .forms import CustomerCreateForm, CustomerEditForm, LoginForm, NoteForm, PasswordChangeForm, PlanForm
-from .models import EarningEntry, FieldCustomer, MarketingPlan
+from . import analytics, attribution, auth, charts, codes, earnings, exports, fmt, reports, services, wallet
+from .forms import (CustomerCreateForm, CustomerEditForm, DiscountCodeForm, LoginForm, NoteForm, PasswordChangeForm, PlanForm,
+                    TopUpForm)
+from .models import EarningEntry, FieldCustomer, MarketerDiscountCode, MarketerTopUp, MarketingPlan
 from .permissions import CUSTOMER_FIELDS, FIELD_LABELS, editable_for, mask_phone
 
 _UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content')
@@ -457,7 +459,7 @@ def plan_edit(request, pk):
 # ---------------------------------------------------------------- درآمد و گزارش
 @auth.marketer_required
 def earnings_view(request):
-    """درآمد: جمعِ کل به تفکیکِ وضعیت، ریزِ ردیف‌ها (هر مشتری)، صورت‌حسابِ هفتگی/ماهانه و پرداخت‌های مالک."""
+    """درآمد: جمعِ کل به تفکیکِ وضعیت، ریزِ ردیف‌ها (هر مشتری)، صورت‌حسابِ هفتگی/ماهانه، پرداخت‌های مالک و (chgfield3) شارژهای حساب و استفاده از کدهای تخفیفِ من."""
     m = request.fm_marketer
     kind = 'month' if request.GET.get('by') == 'month' else 'week'
     ser = reports.series([m], kind, 12 if kind == 'week' else 6)
@@ -473,12 +475,13 @@ def earnings_view(request):
     return render(request, 'field_marketing/earnings.html', _ctx(
         request, 'earnings', t=earnings.totals(EarningEntry.objects.filter(marketer=m)), entries=entries, series=ser, by=kind,
         per_customer=sorted(per_customer.values(), key=lambda d: -d['total']), payouts=m.payouts.all()[:50],
+        topups=wallet.summary(m), cs=codes.summary(m),                       # chgfield3: شارژها و استفاده از کدهای من
         chart=charts.bar_chart(ser, 'earned', 'درآمد به تفکیکِ %s (تومان)' % ('ماه' if kind == 'month' else 'هفته'), money=True)))
 
 
 @auth.marketer_required
 def reports_view(request):
-    """گزارش‌ها: کلی، هفتگی، ماهانه و جدولِ مشتری‌ها با نمودار؛ خروجیِ اکسل و PDF فقط از دادهٔ خودِ بازاریاب."""
+    """گزارش‌ها: کلی، هفتگی، ماهانه و جدولِ مشتری‌ها با نمودار؛ خروجیِ اکسل و PDF فقط از دادهٔ خودِ بازاریاب (chgfield3: + شارژها و کدهای تخفیف)."""
     m = request.fm_marketer
     total = reports.summary(m, marketer_view=True)
     weekly = reports.series([m], 'week', 12)
@@ -489,9 +492,10 @@ def reports_view(request):
                     .values_list('user_id', flat=True))
     uni = _unified_block(m, my_users, request.GET, ('summary', 'customers', 'weekly', 'options'))
     basic = analytics.basic_activity(m, my_users) if (m.see_analytics and uni is None and analytics.available()) else None
+    topups, cs = wallet.summary(m), codes.summary(m)              # chgfield3
     export = request.GET.get('export')
     if export == 'xlsx':
-        return exports.download(exports.xlsx(_report_sheets(total, weekly, monthly, rows, m.see_payments)),
+        return exports.download(exports.xlsx(_report_sheets(total, weekly, monthly, rows, m.see_payments) + _wallet_sheets(topups, cs, m.see_payments)),
                                 'marketer-report-%s.xlsx' % m.code, exports.XLSX_TYPE)
     if export == 'pdf':
         pdf = exports.pdf_from_template('field_marketing/pdf_report.html', {
@@ -503,11 +507,22 @@ def reports_view(request):
             return redirect('field_marketing:reports')
         return exports.download(pdf, 'marketer-report-%s.pdf' % m.code, 'application/pdf')
     return render(request, 'field_marketing/reports.html', _ctx(
-        request, 'reports', total=total, weekly=weekly, monthly=monthly, rows=rows, uni=uni, basic=basic,
+        request, 'reports', total=total, weekly=weekly, monthly=monthly, rows=rows, uni=uni, basic=basic, topups=topups, cs=cs,
         chart_w=charts.bar_chart(weekly, 'new', 'مشتریِ تازه در هر هفته'),
         chart_s=charts.bar_chart(weekly, 'signups', 'ثبت‌نام در چغر در هر هفته'),
         chart_r=charts.bar_chart(weekly, 'revenue', 'فروش از مشتری‌ها در هر هفته (تومان)', money=True) if m.see_payments else None,
         chart_m=charts.bar_chart(monthly, 'earned', 'درآمد در هر ماه (تومان)', money=True)))
+
+
+def _wallet_sheets(topups, cs, see_payments):
+    """chgfield3 — برگه‌های اکسلِ «شارژهای حساب» و «کدهای تخفیفِ من» برای خروجیِ گزارشِ بازاریاب."""
+    t_rows = [[fmt.jdate(t.created_at, True), t.token_amount, t.amount, t.get_status_display(), t.approved_tokens or '',
+               t.received_amount if t.received_amount is not None else '', t.paid_reference, t.owner_note] for t in topups['rows']]
+    c_head = ['کد', 'درصد', 'استفاده', 'سقف', 'وضعیت'] + (['خرید (تومان)'] if see_payments else []) + ['تخفیف (تومان)']
+    c_rows = [[r['code'], r['percent'], r['used'], r['max_uses'] if r['max_uses'] is not None else 'بی‌سقف', 'فعال' if r['active'] else 'غیرفعال']
+              + ([r['sales']] if see_payments else []) + [r['discounts']] for r in cs['rows']]
+    return [('شارژهای حساب', ['زمان', 'توکن', 'مبلغ', 'وضعیت', 'توکنِ شارژشده', 'دریافتی', 'پیگیری', 'یادداشتِ مالک'], t_rows),
+            ('کدهای تخفیف', c_head, c_rows)]
 
 
 def _report_sheets(total, weekly, monthly, rows, see_payments):
@@ -528,3 +543,163 @@ def _report_sheets(total, weekly, monthly, rows, see_payments):
                 (['فروش'] if see_payments else []) + ['درآمدِ من']
     return [('خلاصه', ['شاخص', 'مقدار'], summary_rows), ('هفتگی', head, [line(b) for b in weekly]),
             ('ماهانه', head, [line(b) for b in monthly]), ('مشتری‌ها', cust_head, cust)]
+
+
+# ---------------------------------------------------------------- chgfield3: توکن و شارژِ حساب
+def _topup(request, pk):
+    """درخواستِ شارژِ pk فقط اگر مالِ همین بازاریاب است؛ وگرنه ۴۰۴."""
+    return get_object_or_404(MarketerTopUp, pk=pk, marketer=request.fm_marketer)
+
+
+@never_cache
+@auth.marketer_required
+def wallet_view(request):
+    """«توکن و شارژ»: قیمتِ زندهٔ توکن (تعرفه‌ها و هزینهٔ هر کار از تنظیماتِ مالک)، موجودیِ حسابِ چغرِ خودِ بازاریاب، کارتِ واریز،
+    فرمِ درخواستِ شارژ (اگر اجازه دارد) و فهرستِ درخواست‌های خودش. هیچ شارژی بی‌تأییدِ مالک انجام نمی‌شود و پیامکی فرستاده نمی‌شود."""
+    m = request.fm_marketer
+    why = wallet.blocker(m)
+    form = TopUpForm(request.POST or None)
+    if request.method == 'POST':
+        if why:
+            messages.error(request, why)
+            return redirect('field_marketing:wallet')
+        if form.is_valid():
+            try:
+                t = wallet.request_topup(m, form.cleaned_data['token_amount'], form.cleaned_data['paid_reference'],
+                                         form.cleaned_data['note'], request=request)
+            except PermissionDenied as e:
+                messages.error(request, str(e) or 'اجازهٔ این کار را ندارید.')
+            except ValidationError as e:
+                form.add_error('token_amount', e)
+            else:
+                messages.success(request, 'درخواستِ شارژِ %s توکن ثبت شد و منتظرِ تأییدِ مالک است. پس از تأیید، توکن به حسابِ چغرِ شما می‌رود.'
+                                 % fmt.fa(t.token_amount))
+                return redirect('field_marketing:wallet')
+    preview = None
+    tokens = request.GET.get('tokens')
+    if tokens:
+        try:
+            amount, _pkg = wallet.price_for(wallet.validate_tokens(tokens))
+            preview = {'tokens': int(tokens), 'amount': amount}
+        except (ValidationError, ValueError):
+            preview = None
+    return render(request, 'field_marketing/wallet.html', _ctx(
+        request, 'wallet', sheet=wallet.price_sheet(), balance=wallet.balance(m), card=wallet.card_account(), why=why, form=form,
+        topups=MarketerTopUp.objects.filter(marketer=m)[:100], preview=preview, max_open=wallet.MAX_OPEN_REQUESTS))
+
+
+@require_POST
+@auth.marketer_required
+def topup_cancel(request, pk):
+    """لغوِ درخواستِ شارژِ منتظرِ خودِ بازاریاب (فقط POST)؛ درخواستِ دیگران ⇒ ۴۰۴."""
+    t = _topup(request, pk)
+    try:
+        wallet.cancel(request.fm_marketer, t, request=request)
+        messages.success(request, 'درخواست لغو شد.')
+    except PermissionDenied as e:
+        messages.error(request, str(e) or 'این درخواست دیگر لغوشدنی نیست.')
+    return redirect('field_marketing:wallet')
+
+
+# ---------------------------------------------------------------- chgfield3: کدهای تخفیفِ من
+def _mcode(request, pk):
+    """کدِ تخفیفِ pk فقط اگر مالِ همین بازاریاب است؛ وگرنه ۴۰۴."""
+    return get_object_or_404(MarketerDiscountCode.objects.select_related('discount'), pk=pk, marketer=request.fm_marketer)
+
+
+def _form_errors(form, err):
+    """ValidationError ِ سرویس (dict یا متن) را روی فیلدهای فرم می‌نشاند."""
+    if hasattr(err, 'error_dict'):
+        for field, msgs in err.message_dict.items():
+            form.add_error(field if field in form.fields else None, msgs)
+    else:
+        form.add_error(None, err)
+
+
+@never_cache
+@auth.marketer_required
+def codes_view(request):
+    """«کدهای تخفیفِ من»: فقط کدهایی که خودِ بازاریاب ساخته با استفاده، باقی‌مانده و جمعِ خرید/تخفیف، ریزِ استفاده‌ها و سقف‌های مالک."""
+    m = request.fm_marketer
+    summary = codes.summary(m)
+    return render(request, 'field_marketing/codes.html', _ctx(
+        request, 'codes', s=summary, usages=codes.usage_rows(m, see_phone=m.see_phone), why=codes.blocker(m),
+        active_now=summary['active']))
+
+
+@auth.marketer_required
+def code_new(request):
+    """ساختِ کدِ تخفیفِ تازه (اگر مالک اجازه داده و حسابِ چغر وصل است) در حدِ سقف‌های ماتریسِ دسترسی."""
+    m = request.fm_marketer
+    why = codes.blocker(m)
+    if why:
+        messages.error(request, why)
+        return redirect('field_marketing:codes')
+    form = DiscountCodeForm(m, request.POST or None, initial={'is_active': True, 'max_uses': m.max_code_uses,
+                                                             'discount_percent': m.max_discount_percent})
+    if request.method == 'POST' and form.is_valid():
+        d = form.cleaned_data
+        try:
+            mc = codes.create(m, d['code'], d['discount_percent'], d.get('max_uses'), d.get('note'), request=request)
+        except PermissionDenied as e:
+            messages.error(request, str(e) or 'اجازهٔ این کار را ندارید.')
+            return redirect('field_marketing:codes')
+        except ValidationError as e:
+            _form_errors(form, e)
+        else:
+            if not d.get('is_active', True):
+                codes.update(m, mc, {'is_active': False}, request=request)
+            messages.success(request, 'کدِ %s ساخته شد.' % mc.discount.code)
+            return redirect('field_marketing:codes')
+    return render(request, 'field_marketing/code_form.html', _ctx(request, 'codes', form=form, new=True))
+
+
+@auth.marketer_required
+def code_edit(request, pk):
+    """ویرایشِ کدِ خودِ بازاریاب (درصد، سقف، فعال‌بودن؛ متنِ کد فقط اگر استفاده نشده). کدِ دیگران ⇒ ۴۰۴."""
+    m = request.fm_marketer
+    mc = _mcode(request, pk)
+    d = mc.discount
+    used = codes.is_used(d)
+    if not (m.is_active and m.can_create_discount_codes):
+        messages.error(request, 'مالک اجازهٔ ویرایشِ کدِ تخفیف را برای شما باز نکرده است.')
+        return redirect('field_marketing:codes')
+    form = DiscountCodeForm(m, request.POST or None, used=used, initial={
+        'code': d.code, 'discount_percent': d.discount_percent, 'max_uses': d.max_uses, 'is_active': d.is_active, 'note': mc.note})
+    if request.method == 'POST' and form.is_valid():
+        data = dict(form.cleaned_data)
+        if used:
+            data.pop('code', None)
+        try:
+            changed = codes.update(m, mc, data, request=request)
+        except PermissionDenied as e:
+            messages.error(request, str(e) or 'اجازهٔ این کار را ندارید.')
+            return redirect('field_marketing:codes')
+        except ValidationError as e:
+            _form_errors(form, e)
+        else:
+            note = (data.get('note') or '').strip()[:200]
+            if note != mc.note:
+                from . import changelog
+                changelog.record(actor_kind='marketer', actor_label=m.full_name, marketer=m, object_type='discount', object_id=mc.pk,
+                                 action='update', field='note', field_label='یادداشتِ کد', old=mc.note, new=note, request=request)
+                mc.note = note
+                mc.save(update_fields=['note'])
+                changed.append('یادداشت')
+            messages.success(request, ('%s مورد عوض شد.' % fmt.fa(len(changed))) if changed else 'چیزی عوض نشد.')
+            return redirect('field_marketing:codes')
+    return render(request, 'field_marketing/code_form.html', _ctx(request, 'codes', form=form, new=False, mc=mc, used=used))
+
+
+@require_POST
+@auth.marketer_required
+def code_delete(request, pk):
+    """حذفِ کدِ خودِ بازاریاب (فقط POST): استفاده‌نشده ⇒ پاک؛ استفاده‌شده ⇒ غیرفعال با توضیحِ فارسی. کدِ دیگران ⇒ ۴۰۴."""
+    mc = _mcode(request, pk)
+    try:
+        result = codes.delete(request.fm_marketer, mc, request=request)
+    except PermissionDenied as e:
+        messages.error(request, str(e) or 'اجازهٔ این کار را ندارید.')
+    else:
+        (messages.success if result == 'deleted' else messages.warning)(request, codes.DELETE_MESSAGES[result])
+    return redirect('field_marketing:codes')

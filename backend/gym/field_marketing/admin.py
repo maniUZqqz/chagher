@@ -1,7 +1,9 @@
 """بخشِ مالک در ادمینِ چغر («🧭 بازاریابانِ میدانی»): بازاریابان، مشتری‌ها، صفِ تعارض، برنامه‌ها، دفترِ تغییرات، درآمد و پرداخت، ورودها و گزارش‌ها.
 
 ساخت و تنظیمِ بازاریاب: رمز، کمیسیون، دستمزد، سقف، ماتریسِ دسترسی، لینک و QR؛ برنامه‌ها با تأیید/رد/اصلاح‌خواهی.
-همهٔ ویرایش‌های مالک هم با مقدارِ قبلی/تازه در دفترِ تغییرات ثبت می‌شوند. هیچ اکشنی پول جابه‌جا نمی‌کند یا پیامی می‌فرستد.
+همهٔ ویرایش‌های مالک هم با مقدارِ قبلی/تازه در دفترِ تغییرات ثبت می‌شوند. هیچ اکشنی پیامی نمی‌فرستد.
+chgfield3: «درخواست‌های شارژ» (تأیید ⇒ خریدِ توکنِ معمولیِ چغر برای حسابِ چغرِ بازاریاب؛ رد با یادداشت) و «کدهای تخفیفِ بازاریابان»؛
+کلیدهای «شارژ» و «کدِ تخفیف» و سقف‌هایشان در ماتریسِ دسترسیِ بازاریاب.
 """
 import datetime as _dt
 from datetime import timedelta
@@ -17,14 +19,16 @@ from django.utils.html import format_html, format_html_join
 
 from accounting.forms import JalaliDateField
 
-from . import attribution, changelog, charts, earnings, exports, fmt, reports, services
+from . import attribution, changelog, charts, codes, earnings, exports, fmt, reports, services, wallet
 from .models import (AttributionConflict, EarningEntry, FieldChangeLog, FieldCustomer, FieldCustomerNote, FieldMarketer,
-                     MarketerLoginAudit, MarketerReport, MarketingPlan, Payout)
+                     MarketerDiscountCode, MarketerLoginAudit, MarketerReport, MarketerTopUp, MarketingPlan, Payout)
 from .permissions import CUSTOMER_FIELDS, FIELD_KEYS, VISIBILITY_FLAGS
 
 MARKETER_LOGGED = ['full_name', 'phone', 'username', 'is_active', 'must_change_password', 'code', 'landing_path', 'commission_percent',
                    'customer_fee', 'fee_trigger', 'commission_months', 'monthly_fee_cap', 'monthly_commission_cap', 'editable_fields',
-                   'can_add_customers', 'can_add_notes'] + [f for f, _, _ in VISIBILITY_FLAGS]
+                   'can_add_customers', 'can_add_notes'] + [f for f, _, _ in VISIBILITY_FLAGS] + \
+                  ['chagher_user', 'can_request_topup', 'can_create_discount_codes', 'max_discount_percent', 'max_code_uses',
+                   'max_active_codes']            # chgfield3
 CUSTOMER_LOGGED = ['marketer', 'user', 'full_name', 'phone', 'role', 'gym_name', 'city', 'status', 'tags', 'next_follow_up', 'source',
                    'claim_state', 'fee_eligible', 'commission_from']
 PLAN_LOGGED = ['title', 'status', 'period_start', 'period_end', 'goals', 'target_areas', 'segments', 'channels', 'materials', 'kpi_notes',
@@ -105,6 +109,17 @@ class FieldMarketerForm(forms.ModelForm):
         model = FieldMarketer
         fields = '__all__'
 
+    def __init__(self, *args, **kwargs):
+        """chgfield3: «سقفِ درصدِ تخفیف» در فرم اختیاری است (خالی ⇒ پیش‌فرضِ مدل) تا فرم‌های قدیمی/بی‌این‌فیلد هم ذخیره شوند."""
+        super().__init__(*args, **kwargs)
+        if 'max_discount_percent' in self.fields:
+            self.fields['max_discount_percent'].required = False
+
+    def clean_max_discount_percent(self):
+        """خالی ⇒ پیش‌فرضِ مدل (۱۰)؛ وگرنه همان عدد (۱ تا ۱۰۰ را اعتبارسنجِ مدل می‌سنجد)."""
+        v = self.cleaned_data.get('max_discount_percent')
+        return FieldMarketer._meta.get_field('max_discount_percent').default if v in (None, '') else v
+
     def clean_new_password(self):
         """رمز در ساختِ بازاریاب اجباری است."""
         pw = self.cleaned_data.get('new_password') or ''
@@ -131,8 +146,10 @@ class FieldMarketerAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'username', 'is_active', 'commission_col', 'fee_col', 'customers_col', 'unpaid_col', 'login_col', 'links_col')
     list_filter = ('is_active', 'fee_trigger')
     search_fields = ('full_name', 'username', 'phone', 'code')
-    readonly_fields = ('link_panel', 'stats_panel', 'campaign_slug', 'last_login_at_j', 'password_changed_at_j', 'created_at_j')
-    actions = ['activate', 'deactivate', 'sync_now']
+    readonly_fields = ('link_panel', 'stats_panel', 'campaign_slug', 'last_login_at_j', 'password_changed_at_j', 'created_at_j',
+                       'wallet_panel')
+    actions = ['activate', 'deactivate', 'sync_now', 'link_chagher_user']
+    autocomplete_fields = ('chagher_user',)
     last_login_at_j = jalali_display('last_login_at', 'آخرین ورود')
     password_changed_at_j = jalali_display('password_changed_at', 'آخرین تغییرِ رمز')
     created_at_j = jalali_display('created_at', 'ساخته‌شده')
@@ -144,6 +161,11 @@ class FieldMarketerAdmin(admin.ModelAdmin):
         ('لینک، QR و پیامِ معرفی', {'fields': ('link_panel', 'code', 'landing_path', 'message_template', 'campaign_slug')}),
         ('دسترسی‌ها: چه چیزی را عوض کند', {'fields': ('can_add_customers', 'can_add_notes', 'editable_fields')}),
         ('دسترسی‌ها: چه چیزی را ببیند', {'fields': tuple(f for f, _, _ in VISIBILITY_FLAGS)}),
+        # chgfield3: حسابِ چغرِ بازاریاب و کلیدهای شارژ/کدِ تخفیف
+        ('حسابِ چغر، شارژ و کدِ تخفیف', {'fields': ('chagher_user', 'wallet_panel', 'can_request_topup', 'can_create_discount_codes',
+                                                    'max_discount_percent', 'max_code_uses', 'max_active_codes'),
+                                         'description': 'شارژ فقط با تأییدِ شما در «درخواست‌های شارژ» انجام می‌شود و به کیفِ توکنِ همین حسابِ چغر '
+                                                        'می‌رود. کدهای تخفیفِ بازاریاب به نامِ همین حساب ساخته می‌شوند (کمیسیونِ سازنده: صفر).'}),
         ('کارنامه', {'fields': ('stats_panel', 'owner_notes', 'created_at_j')}),
     )
 
@@ -261,6 +283,34 @@ class FieldMarketerAdmin(admin.ModelAdmin):
                                  action='update', field='is_active', field_label='فعال', old='بله', new='خیر', request=request)
             attribution.ensure_campaign(m)
         messages.success(request, 'غیرفعال شد.')
+
+    @admin.display(description='موجودی، شارژها و کدها')
+    def wallet_panel(self, obj):
+        """chgfield3 — موجودیِ توکنِ حسابِ وصل‌شده، شمارِ درخواست‌های شارژ (منتظر/تأییدشده) و کدهای تخفیفِ بازاریاب با لینک؛
+        اگر حسابی وصل نیست و حسابِ هم‌شماره در چغر هست، همان را برای اکشنِ «وصل کن» پیشنهاد می‌دهد."""
+        if not obj or not obj.pk:
+            return '-'
+        if obj.chagher_user_id is None:
+            from django.contrib.auth import get_user_model
+            same = get_user_model().objects.filter(phone_number=obj.phone).first() if obj.phone else None
+            hint = ('حسابِ هم‌شماره در چغر: %s — از اکشنِ «حسابِ چغرِ هم‌شماره را وصل کن» یا همین فیلد وصلش کنید.' % same) if same else \
+                   'حسابِ هم‌شماره‌ای در چغر نیست؛ بازاریاب با شمارهٔ خودش در چغر ثبت‌نام کند.'
+            return format_html('<span style="color:#9a6200">حسابِ چغر وصل نیست؛ شارژ و کدِ تخفیف بسته است.</span><br><small>{}</small>', hint)
+        s = wallet.summary(obj)
+        c = codes.summary(obj)
+        return format_html(
+            'موجودیِ توکن: <b>{}</b> · شارژِ تأییدشده: {} ({} توکن، {} تومان) · '
+            '<a href="{}">درخواست‌ها ({} منتظر)</a> · <a href="{}">کدهای تخفیف ({}، {} فعال، {} استفاده)</a>',
+            fmt.fa(wallet.balance(obj)), fmt.fa(s['approved_count']), fmt.fa(s['approved_tokens']), fmt.money(s['approved_amount']),
+            _list_url('marketertopup', marketer__id__exact=obj.pk), fmt.fa(s['pending_count']),
+            _list_url('marketerdiscountcode', marketer__id__exact=obj.pk), fmt.fa(c['codes']), fmt.fa(c['active']), fmt.fa(c['uses']))
+
+    @admin.action(description='حسابِ چغرِ هم‌شماره را وصل کن (برای شارژ و کدِ تخفیف)')
+    def link_chagher_user(self, request, qs):
+        """chgfield3 — برای هر بازاریابِ انتخاب‌شده حسابِ چغرِ هم‌شماره را (اگر هست) وصل می‌کند؛ کاربری ساخته نمی‌شود."""
+        for m in qs:
+            _u, msg = wallet.link_by_phone(m, _who(request), request=request)
+            messages.info(request, '%s: %s' % (m.full_name, msg))
 
     @admin.action(description='همین حالا هم‌گام کن (انتسابِ دیرهنگام از «کنترل بازدید» + کمیسیون‌های جاافتاده)')
     def sync_now(self, request, qs):
@@ -960,3 +1010,227 @@ class MarketerReportAdmin(admin.ModelAdmin):
             else:
                 return exports.download(pdf, 'field-marketers-report.pdf', 'application/pdf')
         return TemplateResponse(request, 'admin/field_marketing/report.html', ctx)
+
+
+# ====================================================================== chgfield3: درخواست‌های شارژ
+class TopUpDecisionForm(forms.ModelForm):
+    """فرمِ صفحهٔ درخواستِ شارژ: مالک فقط یادداشت و (در صورتِ نیاز) توکن/مبلغِ واقعیِ دریافت‌شده را پیش از تأیید می‌نویسد."""
+
+    class Meta:
+        """فقط فیلدهای تصمیمِ مالک؛ بقیه فقط‌خواندنی‌اند."""
+        model = MarketerTopUp
+        fields = ('owner_note', 'approved_tokens', 'received_amount')
+        help_texts = {'approved_tokens': 'خالی = همان توکنِ درخواستی. حداقل ۵۰ و مضربِ ۵۰.',
+                      'received_amount': 'خالی = همان مبلغِ قابلِ پرداخت. اگر مبلغِ دیگری واریز شده همین‌جا بنویسید.'}
+
+
+@admin.register(MarketerTopUp)
+class MarketerTopUpAdmin(admin.ModelAdmin):
+    """صفِ «درخواست‌های شارژ» ِ بازاریابان: تأیید (⇒ خریدِ توکنِ کارت‌به‌کارتِ معمولیِ چغر برای حسابِ چغرِ بازاریاب، با کیفِ توکن و دفتر حساب)
+    یا رد با یادداشت. درخواست را فقط بازاریاب می‌سازد؛ حذف ممنوع است تا تاریخچه بماند. هر تصمیم در دفترِ تغییرات می‌آید."""
+    form = TopUpDecisionForm
+    change_form_template = 'admin/field_marketing/marketertopup/change_form.html'
+    list_display = ('id', 'created_col', 'marketer', 'tokens_col', 'amount_col', 'paid_reference', 'status', 'account_col', 'decided_col')
+    list_filter = ('status', 'marketer')
+    search_fields = ('marketer__full_name', 'marketer__username', 'paid_reference', 'marketer_note', 'owner_note')
+    list_select_related = ('marketer', 'marketer__chagher_user', 'purchase')
+    actions = ['approve_action', 'reject_action']
+    readonly_fields = ('marketer', 'token_amount', 'package_name', 'price_per_50', 'amount', 'paid_reference', 'marketer_note', 'status',
+                       'account_view', 'purchase_link', 'created_at_j', 'decided_at_j', 'decided_by')
+    created_at_j = jalali_display('created_at', 'زمانِ درخواست')
+    decided_at_j = jalali_display('decided_at', 'زمانِ تصمیم')
+    fieldsets = (
+        ('درخواست', {'fields': ('marketer', 'account_view', 'token_amount', 'package_name', 'price_per_50', 'amount', 'paid_reference',
+                                'marketer_note', 'created_at_j')}),
+        ('تصمیمِ مالک', {'fields': ('status', 'owner_note', 'approved_tokens', 'received_amount', 'decided_at_j', 'decided_by',
+                                    'purchase_link')}),
+    )
+
+    def has_add_permission(self, request):
+        """درخواست را فقط بازاریاب از پنلش می‌سازد."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """درخواست پاک نمی‌شود (تاریخچهٔ مالی)."""
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        """پس از تصمیم، فیلدهای تصمیم هم فقط‌خواندنی‌اند."""
+        ro = list(self.readonly_fields)
+        if obj is not None and obj.status != MarketerTopUp.ST_PENDING:
+            ro += ['owner_note', 'approved_tokens', 'received_amount']
+        return ro
+
+    @admin.display(description='زمان', ordering='created_at')
+    def created_col(self, obj):
+        """زمانِ درخواست (جلالی)."""
+        return _jd(obj.created_at)
+
+    @admin.display(description='توکن', ordering='token_amount')
+    def tokens_col(self, obj):
+        """توکنِ درخواستی (و شارژشده اگر فرق دارد)."""
+        if obj.approved_tokens and obj.approved_tokens != obj.token_amount:
+            return '%s (شارژ: %s)' % (fmt.fa(obj.token_amount), fmt.fa(obj.approved_tokens))
+        return fmt.fa(obj.token_amount)
+
+    @admin.display(description='مبلغ (تومان)', ordering='amount')
+    def amount_col(self, obj):
+        """مبلغِ قابلِ پرداخت (و دریافتی اگر فرق دارد)."""
+        if obj.received_amount is not None and obj.received_amount != obj.amount:
+            return '%s (دریافتی: %s)' % (fmt.money(obj.amount), fmt.money(obj.received_amount))
+        return fmt.money(obj.amount)
+
+    @admin.display(description='حسابِ چغر')
+    def account_col(self, obj):
+        """حسابِ چغرِ بازاریاب یا هشدارِ «وصل نیست»."""
+        u = obj.marketer.chagher_user
+        return u.phone_number if u else format_html('<span style="color:#c62828">{}</span>', 'وصل نیست')
+
+    @admin.display(description='تصمیم')
+    def decided_col(self, obj):
+        """زمان و تصمیم‌گیرنده."""
+        return '%s %s' % (_jd(obj.decided_at), obj.decided_by) if obj.decided_at else '—'
+
+    @admin.display(description='حسابِ چغرِ بازاریاب (مقصدِ شارژ)')
+    def account_view(self, obj):
+        """حسابی که توکن به آن می‌رود با موجودیِ فعلی؛ اگر وصل نیست راهنمای وصل‌کردن."""
+        if obj is None:
+            return '-'
+        m = obj.marketer
+        if m.chagher_user_id is None:
+            return format_html('<span style="color:#c62828">وصل نیست.</span> <a href="{}">در صفحهٔ بازاریاب «حسابِ چغرِ خودِ بازاریاب» را وصل کنید</a>.',
+                               reverse('admin:field_marketing_fieldmarketer_change', args=[m.pk]))
+        return format_html('{} · موجودیِ فعلی: {} توکن', m.chagher_user, fmt.fa(wallet.balance(m)))
+
+    @admin.display(description='خریدِ توکنِ ثبت‌شده')
+    def purchase_link(self, obj):
+        """لینک به «خریدِ توکن» ِ ساخته‌شده هنگامِ تأیید (همان صفحهٔ خریدهای چغر)."""
+        if obj is None or not obj.purchase_id:
+            return '—'
+        return format_html('<a href="{}">خریدِ #{}</a> ({})', reverse('admin:app_tokenpurchase_change', args=[obj.purchase_id]),
+                           obj.purchase_id, obj.purchase.get_status_display())
+
+    def save_model(self, request, obj, form, change):
+        """ذخیرهٔ یادداشت/توکن/مبلغِ اصلاحیِ مالک (فقط برای درخواستِ منتظر) با ثبتِ قبلی/تازه در دفترِ تغییرات."""
+        fields = ['owner_note', 'approved_tokens', 'received_amount']
+        before = changelog.snapshot(MarketerTopUp.objects.get(pk=obj.pk), fields) if change else None
+        super().save_model(request, obj, form, change)
+        if change:
+            changelog.record_diff(obj, before, fields, actor_kind='owner', actor_label=_who(request), request=request, object_type='topup',
+                                  marketer=obj.marketer)
+
+    def response_change(self, request, obj):
+        """دکمه‌های «✔ تأیید و شارژ» و «✖ رد» ِ صفحهٔ درخواست (یادداشت و اصلاحِ توکن/مبلغ پیش از آن ذخیره شده‌اند)."""
+        if '_fm_topup_approve' in request.POST or '_fm_topup_reject' in request.POST:
+            obj.refresh_from_db()
+            try:
+                if '_fm_topup_approve' in request.POST:
+                    wallet.approve(obj, by_user=request.user, by_label=_who(request), note=obj.owner_note, tokens=obj.approved_tokens,
+                                   amount=obj.received_amount, request=request)
+                    messages.success(request, 'تأیید شد و حسابِ چغرِ بازاریاب شارژ شد.')
+                else:
+                    wallet.reject(obj, by_label=_who(request), note=obj.owner_note, request=request)
+                    messages.success(request, 'درخواست رد شد؛ بازاریاب یادداشتِ شما را در پنلش می‌بیند.')
+            except ValueError as e:
+                messages.error(request, str(e))
+            return HttpResponseRedirect(reverse('admin:field_marketing_marketertopup_change', args=[obj.pk]))
+        return super().response_change(request, obj)
+
+    @admin.action(description='✔ تأیید و شارژِ حساب (با مبلغ و توکنِ درخواستی)')
+    def approve_action(self, request, qs):
+        """تأییدِ دسته‌ایِ درخواست‌های منتظر با همان توکن/مبلغِ درخواستی؛ خطای هر ردیف جدا گزارش می‌شود."""
+        ok = 0
+        for t in qs:
+            try:
+                wallet.approve(t, by_user=request.user, by_label=_who(request), note=t.owner_note, tokens=t.approved_tokens,
+                               amount=t.received_amount, request=request)
+                ok += 1
+            except ValueError as e:
+                messages.error(request, 'درخواستِ #%s: %s' % (t.pk, e))
+        if ok:
+            messages.success(request, '%s درخواست تأیید و شارژ شد.' % fmt.fa(ok))
+
+    @admin.action(description='✖ رد (بی‌شارژ)')
+    def reject_action(self, request, qs):
+        """ردِ دسته‌ایِ درخواست‌های منتظر (یادداشتِ هر ردیف همان «یادداشتِ مالک» ِ ذخیره‌شده است)."""
+        ok = 0
+        for t in qs:
+            try:
+                wallet.reject(t, by_label=_who(request), note=t.owner_note, request=request)
+                ok += 1
+            except ValueError as e:
+                messages.error(request, 'درخواستِ #%s: %s' % (t.pk, e))
+        if ok:
+            messages.success(request, '%s درخواست رد شد.' % fmt.fa(ok))
+
+
+# ====================================================================== chgfield3: کدهای تخفیفِ بازاریابان
+@admin.register(MarketerDiscountCode)
+class MarketerDiscountCodeAdmin(admin.ModelAdmin):
+    """کدهای تخفیفی که بازاریابان ساخته‌اند (فقط دیدن و غیرفعال/حذف)؛ خودِ کد در «کدهای تخفیف» ِ چغر ویرایش می‌شود."""
+    list_display = ('code_col', 'marketer', 'percent_col', 'uses_col', 'active_col', 'created_col')
+    list_filter = ('marketer', 'discount__is_active')
+    search_fields = ('discount__code', 'marketer__full_name', 'marketer__username')
+    list_select_related = ('discount', 'marketer')
+    readonly_fields = ('marketer', 'discount_link', 'note', 'created_at_j', 'deactivated_at_j', 'usage_panel')
+    fields = readonly_fields
+    actions = ['disable_action']
+    created_at_j = jalali_display('created_at', 'ساخته‌شده')
+    deactivated_at_j = jalali_display('deactivated_at', 'غیرفعال‌شده به‌جای حذف')
+
+    def has_add_permission(self, request):
+        """کد را بازاریاب از پنلش می‌سازد (مالک کدِ خودش را در «کدهای تخفیف» ِ چغر می‌سازد)."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """حذفِ مستقیم بسته است؛ از اکشنِ «حذف یا غیرفعال» استفاده شود تا کدِ استفاده‌شده پاک نشود."""
+        return False
+
+    @admin.display(description='کد', ordering='discount__code')
+    def code_col(self, obj):
+        """متنِ کد."""
+        return obj.discount.code
+
+    @admin.display(description='تخفیف')
+    def percent_col(self, obj):
+        """درصدِ تخفیف."""
+        return '%s٪' % fmt.fa(obj.discount.discount_percent)
+
+    @admin.display(description='استفاده / سقف')
+    def uses_col(self, obj):
+        """شمارِ استفاده و سقف."""
+        d = obj.discount
+        return '%s / %s' % (fmt.fa(d.used_count), fmt.fa(d.max_uses) if d.max_uses is not None else 'بی‌سقف')
+
+    @admin.display(description='فعال', boolean=True)
+    def active_col(self, obj):
+        """فعال‌بودنِ کد."""
+        return obj.discount.is_active
+
+    @admin.display(description='ساخته‌شده', ordering='created_at')
+    def created_col(self, obj):
+        """زمانِ ساخت (جلالی)."""
+        return _jd(obj.created_at, False)
+
+    @admin.display(description='کدِ تخفیفِ چغر')
+    def discount_link(self, obj):
+        """لینک به همان کد در «کدهای تخفیف» ِ چغر."""
+        return format_html('<a href="{}">{}</a>', reverse('admin:app_discountcode_change', args=[obj.discount_id]), obj.discount)
+
+    @admin.display(description='استفاده‌ها')
+    def usage_panel(self, obj):
+        """۵۰ استفادهٔ آخر (خریدار، مبلغ، تخفیف)."""
+        rows = [(_jd(u.used_at), u.user.phone_number, fmt.money(u.purchase_amount), fmt.money(u.discount_amount))
+                for u in obj.discount.usages.select_related('user')[:50]]
+        if not rows:
+            return 'هنوز استفاده نشده.'
+        body = format_html_join('', '<tr><td>{}</td><td dir="ltr">{}</td><td>{}</td><td>{}</td></tr>', rows)
+        return format_html('<table><tr><th>زمان</th><th>خریدار</th><th>خرید</th><th>تخفیف</th></tr>{}</table>', body)
+
+    @admin.action(description='حذف (اگر استفاده نشده) یا غیرفعال (اگر استفاده شده)')
+    def disable_action(self, request, qs):
+        """همان قاعدهٔ پنلِ بازاریاب: کدِ استفاده‌شده فقط غیرفعال می‌شود؛ هر کار در دفترِ تغییرات با نامِ مالک."""
+        res = {'deleted': 0, 'deactivated': 0}
+        for mc in list(qs.select_related('marketer')):
+            res[codes.delete(mc.marketer, mc, request=request, actor_kind='owner', actor_label=_who(request))] += 1
+        messages.success(request, 'پاک‌شده: %s · غیرفعال به‌جای حذف: %s' % (fmt.fa(res['deleted']), fmt.fa(res['deactivated'])))

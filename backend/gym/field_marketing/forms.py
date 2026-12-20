@@ -1,4 +1,4 @@
-"""فرم‌های پنلِ بازاریاب: ورود، تغییرِ رمز، ثبتِ مشتری، ویرایشِ فقط فیلدهای مجاز، یادداشت و پیشنهادِ برنامهٔ مارکتینگ.
+"""فرم‌های پنلِ بازاریاب: ورود، تغییرِ رمز، ثبتِ مشتری، ویرایشِ فقط فیلدهای مجاز، یادداشت، پیشنهادِ برنامهٔ مارکتینگ و (chgfield3) درخواستِ شارژ و کدِ تخفیف.
 
 تاریخ‌ها جلالی وارد می‌شوند (فیلدِ JalaliDateField ِ اپِ حسابداری) و شماره به 09xxxxxxxxx یکسان می‌شود.
 فرمِ ویرایش فقط فیلدهایی را می‌سازد که مالک اجازه داده؛ فیلدِ دیگر در POST اصلاً خوانده نمی‌شود.
@@ -130,3 +130,48 @@ class PlanForm(forms.ModelForm):
             elif (e - s).days > 366:
                 self.add_error('period_end', 'بازهٔ برنامه حداکثر یک سال است.')
         return d
+
+
+# ---------------------------------------------------------------- chgfield3: شارژِ حساب و کدهای تخفیف
+_NUM = {'inputmode': 'numeric', 'dir': 'ltr', 'autocomplete': 'off'}
+
+
+class TopUpForm(forms.Form):
+    """درخواستِ شارژِ حساب: تعدادِ توکن (≥۵۰ و مضربِ ۵۰؛ رقمِ فارسی هم پذیرفته)، شمارهٔ پیگیریِ واریز و توضیح؛ قیمت را سرور از تعرفهٔ فعال حساب می‌کند."""
+    token_amount = forms.IntegerField(label='چند توکن؟', min_value=50, max_value=100000, widget=forms.TextInput(attrs=_NUM),
+                                      help_text='حداقل ۵۰ و مضربی از ۵۰ (مثلِ خریدِ توکن در چغر).')
+    paid_reference = forms.CharField(label='شمارهٔ پیگیریِ واریز (اگر واریز کرده‌اید)', max_length=100, required=False,
+                                     widget=forms.TextInput(attrs={'dir': 'ltr', 'autocomplete': 'off'}))
+    note = forms.CharField(label='توضیح برای مالک', max_length=2000, required=False, widget=forms.Textarea(attrs={'rows': 2}))
+
+    def clean_token_amount(self):
+        """مضربِ ۵۰ بودن را می‌سنجد."""
+        v = self.cleaned_data['token_amount']
+        if v % 50:
+            raise forms.ValidationError('تعدادِ توکن باید مضربی از ۵۰ باشد.')
+        return v
+
+
+class DiscountCodeForm(forms.Form):
+    """ساخت/ویرایشِ کدِ تخفیفِ بازاریاب: متنِ کد، درصد، سقفِ دفعاتِ استفاده، فعال‌بودن و یادداشت؛ سقف‌های مالک را سرور (codes.check_limits) می‌سنجد."""
+    code = forms.CharField(label='متنِ کد', max_length=30, widget=forms.TextInput(attrs={'dir': 'ltr', 'autocomplete': 'off',
+                                                                                       'style': 'text-transform:uppercase'}),
+                           help_text='حروفِ لاتین، عدد، خط تیره و زیرخط؛ ۴ تا ۳۰ نویسه. بزرگ‌حرف ذخیره می‌شود.')
+    discount_percent = forms.IntegerField(label='درصدِ تخفیف', min_value=1, max_value=100, widget=forms.TextInput(attrs=_NUM))
+    max_uses = forms.IntegerField(label='سقفِ دفعاتِ استفاده', min_value=1, required=False, widget=forms.TextInput(attrs=_NUM))
+    is_active = forms.BooleanField(label='فعال', required=False, initial=True)
+    note = forms.CharField(label='یادداشت (فقط برای خودتان و مالک)', max_length=200, required=False)
+
+    def __init__(self, marketer, *args, used=False, **kwargs):
+        """سقف‌های مالک در راهنمای فیلدها نوشته می‌شود؛ کدِ استفاده‌شده متنش قفل است."""
+        super().__init__(*args, **kwargs)
+        from .fmt import fa
+        self.fields['discount_percent'].help_text = 'حداکثر %s٪ (سقفی که مالک گذاشته).' % fa(marketer.max_discount_percent)
+        if marketer.max_code_uses is not None:
+            self.fields['max_uses'].required = True
+            self.fields['max_uses'].help_text = 'حداکثر %s بار؛ هر خریدار فقط یک بار.' % fa(marketer.max_code_uses)
+        else:
+            self.fields['max_uses'].help_text = 'خالی = بی‌سقف؛ هر خریدار فقط یک بار.'
+        if used:
+            self.fields['code'].disabled = True
+            self.fields['code'].help_text = 'این کد استفاده شده؛ متنش دیگر عوض نمی‌شود.'

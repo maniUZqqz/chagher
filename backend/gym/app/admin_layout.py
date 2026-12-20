@@ -48,7 +48,9 @@ GROUPS = [
     # اپِ field_marketing (۱۴۰۵/۰۹/۲۲): بازاریابانِ میدانی، مشتری‌ها، تعارض، برنامه، گزارش، دفترِ تغییرات، درآمد و پرداخت
     ('🧭 بازاریابانِ میدانی',
      ['fieldmarketer', 'fieldcustomer', 'attributionconflict', 'marketingplan', 'marketerreport',
-      'fieldchangelog', 'earningentry', 'payout', 'marketerloginaudit']),
+      'fieldchangelog', 'earningentry', 'payout', 'marketerloginaudit',
+      # chgfield3: صفِ «درخواست‌های شارژ» (تأییدِ مالک) و کدهای تخفیفی که بازاریابان ساخته‌اند
+      'marketertopup', 'marketerdiscountcode']),
 
     ('⚙️ تنظیمات سامانه',
      ['platformsettings', 'apiconfig', 'smsconfig', 'smsoutbox']),
@@ -76,6 +78,9 @@ PENDING = {
                       lambda M: M.objects.filter(status='proposed').count()),
     'earningentry': ('منتظرِ تأیید',
                      lambda M: M.objects.filter(status='pending').count()),
+    # chgfield3: درخواستِ شارژِ بازاریاب که هنوز تأیید/رد نشده
+    'marketertopup': ('درخواستِ شارژِ منتظر',
+                      lambda M: M.objects.filter(status='pending').count()),
 }
 
 

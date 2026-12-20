@@ -1,0 +1,41 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgfield3 — «کدهای تخفیفِ من»: فقط کدهایی که خودِ بازاریاب ساخته (درصد، سقف/استفاده/باقی‌مانده، جمعِ خرید و تخفیف)، دکمه‌های ویرایش و حذف
+(کدِ استفاده‌شده به‌جای حذف غیرفعال می‌شود)، سقف‌هایی که مالک گذاشته و ریزِ استفاده‌ها.{% endcomment %}
+{% block title %}کدهای تخفیفِ من{% endblock %}
+{% block content %}
+<h1>کدهای تخفیفِ من</h1>
+<div class="card">
+  <div class="kpis">
+    <div class="kpi"><b>{{ s.codes|fa }}</b><span>کدها ({{ s.active|fa }} فعال)</span></div>
+    <div class="kpi"><b>{{ s.uses|fa }}</b><span>بار استفاده</span></div>
+    {% if m.see_payments %}<div class="kpi"><b>{{ s.sales|money }}</b><span>خرید با کدهای من (تومان)</span></div>{% endif %}
+    <div class="kpi"><b>{{ s.discounts|money }}</b><span>تخفیفِ داده‌شده (تومان)</span></div>
+  </div>
+  <p class="muted">سقف‌های مالک برای شما: درصدِ تخفیف تا {{ m.max_discount_percent|fa }}٪ · استفادهٔ هر کد {% if m.max_code_uses is not None %}تا {{ m.max_code_uses|fa }} بار{% else %}بی‌سقف{% endif %} · کدِ فعالِ هم‌زمان {% if m.max_active_codes is not None %}تا {{ m.max_active_codes|fa }}{% else %}بی‌سقف{% endif %}. هر خریدار هر کد را یک بار استفاده می‌کند.</p>
+  {% if why %}<p class="warn">{{ why }}</p>{% else %}<p><a class="btn primary" href="{% url 'field_marketing:code_new' %}">+ کدِ تازه</a></p>{% endif %}
+</div>
+<div class="card">
+  <div class="tbl"><table><tr><th>کد</th><th>تخفیف</th><th>استفاده / سقف</th><th>باقی‌مانده</th>{% if m.see_payments %}<th>خرید (تومان)</th>{% endif %}<th>وضعیت</th><th>ساخته‌شده</th><th></th></tr>
+  {% for r in s.rows %}<tr>
+    <td><b class="ltr">{{ r.code }}</b>{% if r.note %}<br><small class="muted">{{ r.note }}</small>{% endif %}</td>
+    <td>{{ r.percent|fa }}٪</td>
+    <td>{{ r.used|fa }} / {% if r.max_uses is not None %}{{ r.max_uses|fa }}{% else %}بی‌سقف{% endif %}</td>
+    <td>{% if r.left is not None %}{{ r.left|fa }}{% else %}—{% endif %}</td>
+    {% if m.see_payments %}<td>{{ r.sales|money }}</td>{% endif %}
+    <td>{% if r.active %}<span class="chip ok">فعال</span>{% else %}<span class="chip bad">غیرفعال</span>{% if r.deactivated_at %}<br><small class="muted">به‌جای حذف · {{ r.deactivated_at|jd }}</small>{% endif %}{% endif %}</td>
+    <td>{{ r.created_at|jd }}</td>
+    <td style="white-space:nowrap">{% if not why %}<a class="btn sm" href="{% url 'field_marketing:code_edit' r.pk %}">ویرایش</a>{% endif %}
+      {% if r.used_ever %}{% if r.active %}<form method="post" action="{% url 'field_marketing:code_delete' r.pk %}" style="display:inline" onsubmit="return confirm('این کد استفاده شده و پاک نمی‌شود؛ غیرفعال شود؟')">{% csrf_token %}<button class="btn sm" type="submit">غیرفعال کن</button></form>{% endif %}
+      {% else %}<form method="post" action="{% url 'field_marketing:code_delete' r.pk %}" style="display:inline" onsubmit="return confirm('کد پاک شود؟')">{% csrf_token %}<button class="btn sm" type="submit">حذف</button></form>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="8" class="muted">هنوز کدی نساخته‌اید.</td></tr>{% endfor %}
+  </table></div>
+  <p class="muted">کدی که مشتری استفاده کرده برای حفظِ تاریخچهٔ خریدها پاک نمی‌شود؛ «غیرفعال کن» جلوی استفادهٔ بعدی را می‌گیرد.</p>
+</div>
+<div class="card">
+  <h3>استفاده‌ها</h3>
+  <div class="tbl"><table><tr><th>زمان</th><th>کد</th><th>خریدار</th>{% if m.see_payments %}<th>مبلغِ خرید</th>{% endif %}<th>تخفیف</th></tr>
+  {% for u in usages %}<tr><td>{{ u.when|jdt }}</td><td class="ltr">{{ u.code }}</td><td class="ltr">{{ u.buyer }}</td>{% if m.see_payments %}<td>{{ u.amount|money }}</td>{% endif %}<td>{{ u.discount|money }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="muted">هنوز کسی از کدهای شما استفاده نکرده.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}
