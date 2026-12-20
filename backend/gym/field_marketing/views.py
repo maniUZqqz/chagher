@@ -20,6 +20,8 @@ from .models import EarningEntry, FieldCustomer, MarketingPlan
 from .permissions import CUSTOMER_FIELDS, FIELD_LABELS, editable_for, mask_phone
 
 _UTM_KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content')
+#: chgfield2: پیامِ یکسانِ «مشتری ثبت شد» برای هر نتیجه (پذیرفته یا رفته به صفِ تعارض) — بی‌اشاره به اینکه شماره مالِ کیست
+NEUTRAL_ADDED = 'مشتری ثبت شد. اگر این شماره نیاز به بررسی داشته باشد، مالک بررسی می‌کند و نتیجه در همین پرونده دیده می‌شود.'
 
 
 def _ctx(request, page, **extra):
@@ -99,8 +101,8 @@ def dashboard(request):
     """داشبورد: همین هفته، کلِ دوره، درآمدِ در انتظار/پرداخت‌شده، برنامه‌های فعال با پیشرفت، پیگیری‌های نزدیک و نمودارِ هفتگی."""
     m = request.fm_marketer
     attribution.maybe_sweep()
-    week = reports.this_week(m)
-    total = reports.summary(m)
+    week = reports.this_week(m, marketer_view=True)          # chgfield2: «در انتظارِ مالک» برای بازاریاب جدا شمرده نمی‌شود
+    total = reports.summary(m, marketer_view=True)
     plans = [{'plan': p, 'progress': reports.plan_progress(p)} for p in reports.active_plans(m)]
     ser = reports.series([m], 'week', 8)
     return render(request, 'field_marketing/dashboard.html', _ctx(
@@ -164,7 +166,7 @@ def customers(request):
     """فهرستِ فقط مشتری‌های خودِ بازاریاب با جست‌وجو (نام/شماره/باشگاه/شهر) و فیلترِ وضعیت و انتساب."""
     m = request.fm_marketer
     attribution.maybe_sweep()
-    rows = reports.customer_rows(m, see_phone=m.see_phone, see_payments=m.see_payments)
+    rows = reports.customer_rows(m, see_phone=m.see_phone, see_payments=m.see_payments, marketer_view=True)
     q = (request.GET.get('q') or '').strip()
     st = request.GET.get('status') or ''
     claim = request.GET.get('claim') or ''
@@ -178,12 +180,15 @@ def customers(request):
         rows = [r for r in rows if r['claim_state'] == claim]
     return render(request, 'field_marketing/customers.html', _ctx(
         request, 'customers', rows=rows, q=q, st=st, claim=claim, statuses=FieldCustomer.STATUS_CHOICES,
-        claims=FieldCustomer.CLAIM_CHOICES))
+        claims=reports.MARKETER_CLAIM_CHOICES))
 
 
 @auth.marketer_required
 def customer_new(request):
-    """ثبتِ مشتریِ تازه (اگر مالک اجازه داده)؛ شمارهٔ تکراری/مالِ دیگری ⇒ پیامِ مناسب و صفِ تعارض."""
+    """ثبتِ مشتریِ تازه (اگر مالک اجازه داده). شمارهٔ تکراریِ خودِ بازاریاب ⇒ همان پرونده باز می‌شود.
+
+    chgfield2: پیام برای پروندهٔ پذیرفته و پرونده‌ای که به صفِ تعارض رفت یکی است (خنثی)، تا ثبتِ یک شماره نشان ندهد که مالِ یک کاربرِ
+    موجودِ چغر یا مشتریِ بازاریابِ دیگری است؛ جزئیات فقط در «صفِ تعارض» ِ ادمینِ مالک."""
     m = request.fm_marketer
     if not m.can_add_customers:
         raise PermissionDenied
@@ -192,10 +197,8 @@ def customer_new(request):
         row, result = services.create_customer(m, form.cleaned_data, request=request)
         if result == 'exists':
             messages.warning(request, 'این شماره را قبلاً ثبت کرده‌اید؛ همان پرونده باز شد.')
-        elif result == 'conflict':
-            messages.warning(request, 'پرونده ثبت شد ولی این شماره نیاز به بررسیِ مالک دارد؛ تا تصمیمِ مالک «در انتظار» می‌ماند.')
         else:
-            messages.success(request, 'مشتری ثبت شد.')
+            messages.success(request, NEUTRAL_ADDED)
         return redirect('field_marketing:customer', pk=row.pk)
     return render(request, 'field_marketing/customer_form.html', _ctx(request, 'customers', form=form, new=True))
 
@@ -215,12 +218,14 @@ def customer_detail(request, pk):
     data = analytics.customer_analytics(row, f, see_payments=m.see_payments, see_heatmap=m.see_heatmap,
                                         see_replay=m.see_replay) if m.see_analytics else None
     uni = _unified_block(m, [row.user_id], request.GET, ('summary', 'sessions', 'options')) if (data and row.user_id) else None
-    rep = reports.customer_report(row, see_payments=m.see_payments)
+    rep = reports.customer_report(row, see_payments=m.see_payments, marketer_view=True)
     export = request.GET.get('export')
     if export in ('xlsx', 'pdf'):
         return _export_customer(request, m, row, rep, data, export)
+    claim_state, claim_label = reports.marketer_claim(row)      # chgfield2: «در انتظار» ⇒ «ثبت‌شده» برای بازاریاب
     return render(request, 'field_marketing/customer_detail.html', _ctx(
-        request, 'customers', c=row, phone=row.phone if m.see_phone else mask_phone(row.phone), rep=rep, a=data, f=f, uni=uni,
+        request, 'customers', c=row, claim_state=claim_state, claim_label=claim_label,
+        phone=row.phone if m.see_phone else mask_phone(row.phone), rep=rep, a=data, f=f, uni=uni,
         qs=analytics.query_string(f), note_form=NoteForm(), editable=editable_for(m), sections=analytics.SECTIONS, days=analytics.DAYS,
         devices=analytics.DEVICES, platforms=analytics.PLATFORMS, insight=analytics.available()))
 
@@ -268,7 +273,7 @@ def _export_customer(request, m, row, rep, data, kind):
     """خروجیِ گزارشِ کاملِ یک مشتری (اکسلِ چندبرگه یا PDF)."""
     phone = row.phone if m.see_phone else mask_phone(row.phone)
     info = [('نام', row.full_name), ('شماره', phone), ('نقش', row.get_role_display()), ('باشگاه', row.gym_name), ('شهر', row.city),
-            ('وضعیت', row.get_status_display()), ('انتساب', row.get_claim_state_display()), ('راهِ جذب', row.get_source_display()),
+            ('وضعیت', row.get_status_display()), ('انتساب', reports.marketer_claim(row)[1]), ('راهِ جذب', row.get_source_display()),
             ('ثبت', fmt.jdate(row.created_at, True)), ('وصل به حسابِ چغر', fmt.jdate(row.attributed_at, True))]
     if kind == 'xlsx':
         sheets = [('پرونده', ['مورد', 'مقدار'], info),
@@ -475,10 +480,10 @@ def earnings_view(request):
 def reports_view(request):
     """گزارش‌ها: کلی، هفتگی، ماهانه و جدولِ مشتری‌ها با نمودار؛ خروجیِ اکسل و PDF فقط از دادهٔ خودِ بازاریاب."""
     m = request.fm_marketer
-    total = reports.summary(m)
+    total = reports.summary(m, marketer_view=True)
     weekly = reports.series([m], 'week', 12)
     monthly = reports.series([m], 'month', 6)
-    rows = reports.customer_rows(m, see_phone=m.see_phone, see_payments=m.see_payments)
+    rows = reports.customer_rows(m, see_phone=m.see_phone, see_payments=m.see_payments, marketer_view=True)
     # «📈 کنترل بازدید» برای همهٔ مشتری‌های پذیرفتهٔ خودم (فیلترِ یکپارچه اگر nm_insight ≥ ۱٫۲؛ وگرنه جدولِ سادهٔ بازدیدِ هر مشتری)
     my_users = list(FieldCustomer.objects.filter(marketer=m, claim_state=FieldCustomer.CLAIM_ACCEPTED, user__isnull=False)
                     .values_list('user_id', flat=True))

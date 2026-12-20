@@ -12,6 +12,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    """مایگریشنِ اولیهٔ اپِ field_marketing (فقط ساختِ جدول‌ها و قیدها؛ بازگشت به صفر فقط همین جدول‌ها را برمی‌دارد). docstring در chgfield2 افزوده شد؛ عملیات دست نخورده‌اند."""
 
     initial = True
 

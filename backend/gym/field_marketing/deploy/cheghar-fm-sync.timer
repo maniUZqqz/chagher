@@ -1,0 +1,13 @@
+# چغر — هر ۱۵ دقیقه یک بار fm_sync (chgfield2؛ پیش‌تر فقط با باز شدنِ صفحه‌های پنل/ادمین اجرا می‌شد).
+[Unit]
+Description=Chagher field marketers fm_sync every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+RandomizedDelaySec=60
+Persistent=true
+Unit=cheghar-fm-sync.service
+
+[Install]
+WantedBy=timers.target

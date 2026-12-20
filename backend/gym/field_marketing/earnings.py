@@ -17,7 +17,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from . import changelog
+from . import changelog, fmt          # fmt: رقمِ فارسی و ۱۲٬۳۴۵ در توضیح‌ها و دفترِ تغییرات (chgfield2)
 from .models import EarningEntry, FieldCustomer, Payout
 
 log = logging.getLogger('field_marketing')
@@ -51,7 +51,7 @@ def _fee_with_cap(marketer, when):
         used = _live(EarningEntry.objects.filter(marketer=marketer, kind=EarningEntry.KIND_FEE, earned_at__gte=start,
                                                  earned_at__lt=end, amount__gt=0)).count()
         if used >= marketer.monthly_fee_cap:
-            amount, note = 0, 'سقفِ ماهانهٔ دستمزدِ جذب (%d مشتری) پر شده بود' % marketer.monthly_fee_cap
+            amount, note = 0, 'سقفِ ماهانهٔ دستمزدِ جذب (%s مشتری) پر شده بود' % fmt.fa(marketer.monthly_fee_cap)   # chgfield2: رقمِ فارسی
     return amount, note
 
 
@@ -69,8 +69,8 @@ def _commission_with_cap(marketer, base, when):
                                                  earned_at__lt=end)).aggregate(s=Sum('amount'))['s'] or 0
         room = max(0, int(marketer.monthly_commission_cap) - int(used))
         if amount > room:
-            note = 'سقفِ ماهانهٔ کمیسیون (%s تومان): از %s به %s کم شد' % ('{:,}'.format(marketer.monthly_commission_cap),
-                                                                       '{:,}'.format(amount), '{:,}'.format(room))
+            note = 'سقفِ ماهانهٔ کمیسیون (%s تومان): از %s به %s کم شد' % (fmt.money(marketer.monthly_commission_cap),   # chgfield2: ۱٬۰۰۰
+                                                                       fmt.money(amount), fmt.money(room))
             amount = room
     return amount, note
 
@@ -97,7 +97,7 @@ def add_fee(row, when=None):
     except IntegrityError:
         return None
     changelog.record(actor_kind='system', customer=row, object_type='earning', object_id=e.pk, action='create', field='amount',
-                     field_label='دستمزدِ جذبِ مشتری', new='%s تومان' % '{:,}'.format(amount))
+                     field_label='دستمزدِ جذبِ مشتری', new='%s تومان' % fmt.money(amount))          # chgfield2: «۵۰٬۰۰۰ تومان»
     return e
 
 
@@ -206,11 +206,11 @@ def make_payouts(entries, by_label='', method='', reference=''):
         for mid, items in by_m.items():
             total = sum(int(e.amount) for e in items)
             p = Payout.objects.create(marketer=items[0].marketer, amount=total, method=method, reference=reference,
-                                      created_by=by_label[:120], note='%d ردیفِ درآمد' % len(items))
+                                      created_by=by_label[:120], note='%s ردیفِ درآمد' % fmt.fa(len(items)))
             EarningEntry.objects.filter(pk__in=[e.pk for e in items]).update(status='paid', payout=p)
             changelog.record(actor_kind='owner', actor_label=by_label, marketer=items[0].marketer, object_type='earning', object_id=p.pk,
                              action='status', field='status', field_label='پرداخت به بازاریاب', old='تأییدشده',
-                             new='پرداخت‌شده: %s تومان' % '{:,}'.format(total))
+                             new='پرداخت‌شده: %s تومان' % fmt.money(total))
             out.append(p)
     return out
 

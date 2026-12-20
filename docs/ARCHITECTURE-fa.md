@@ -205,6 +205,7 @@ SMSConfig, SMSOutbox, PasswordResetOTP                      HomePage, BlogPost, 
 | «کنترل بازدید»: انتقالِ صف به دیتابیس (`cheghar-insight-flush.timer`) | systemd، کاربرِ `www` | هر ۳۰ ثانیه |
 | «کنترل بازدید»: هشدارِ تلگرام + یادآوریِ سفارش (`cheghar-insight-minutely.timer`) | systemd | هر دقیقه (هر دو پیش‌فرض خاموش) |
 | «کنترل بازدید»: تحلیلِ رفتار + پاکسازی (`cheghar-insight-nightly.timer`) | systemd | هر شب ۰۳:۰۵ |
+| بازاریابانِ میدانی: `fm_sync` (انتسابِ دیرهنگام + درآمدِ جاافتاده؛ `cheghar-fm-sync.timer`، chgfield2) | systemd | هر ۱۵ دقیقه |
 | «کنترل بازدید»: پاک‌سازیِ دستیِ «بازدیدکنندهٔ شبح» (یک بار؛ `chagher_insight/deploy/ghost_cleanup.sh`، آزمایشی تا `--apply`؛ اول پشتیبانِ sqlite3-backup در `/root/backups/chg_lofix-<تاریخ>/`) | دستی، root ← کاربرِ `www` | یک بار (۱٫۱٫۵) |
 | «کنترل بازدید»: پایگاهِ GeoIP — فایلِ **مشترک** `/var/lib/nm-insight-geoip/dbip-city-lite.mmdb` (NM + چغر + InstAI؛ چغر فقط می‌خواند)؛ تنها به‌روزرسانی‌کننده `nm-insight-geoip.timer` ِ سرور است | systemd | ماهی یک بار |
 
@@ -365,7 +366,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 بخشِ «📈 کنترل بازدید و بازخورد مارکتینگ» در ادمین (گروهِ بعد از «سایت و محتوا»؛ `app/admin_layout.py`): بازدید و رفتارِ کاربرانِ وب و اپ، لینک و QR کمپین، قیف، اتریبیوشن، A/B، امتیازِ سرنخ، نقشهٔ حرارتی/ضبطِ نشستِ صفحه‌های وب، هشدار، تشخیصِ ربات، GeoIP. راهنمای کاملِ فارسی: [`INSIGHT-fa.md`](INSIGHT-fa.md).
 
-- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۲٫۱). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
+- **بسته**: `nm_insight` (خصوصی، از `/opt/nm-insight/dist`؛ در گیت نیست؛ نسخهٔ سنجیده‌شده ۱٫۲٫۳). **اتصالِ چغر**: `backend/gym/chagher_insight/`.
 - **مسیرِ داده**: `ChagherInsightMiddleware` (بعد از ویو؛ بدونِ دیتابیس) ⇒ لیستِ ردیس `chg:insight:q` (db 6) ⇒ تایمرِ systemd هر ۳۰ ثانیه `nm_insight_flush` ⇒ جدول‌های `nm_insight_*` در همان SQLite ⇒ گزارش‌های ادمین.
 - **فقط وقتی فعال است** که بسته در venv باشد و `CHAGHER_INSIGHT=0` نباشد؛ وگرنه `settings_server.py` چیزی اضافه نمی‌کند، `urls.py` آدرسی نمی‌گذارد و تگِ قالب رشتهٔ خالی می‌دهد (چغر دقیقاً مثلِ قبل).
 - **اپِ فلاتر**: بدونِ تغییرِ اپ، هر تماسِ API ثبت و کاربر از توکن شناخته می‌شود؛ شناسهٔ دستگاه از روی توکن مشتق می‌شود (`identity.py`). نقشهٔ حرارتی، اسکرول و بازپخش فقط برای صفحه‌های وب است. کدِ پیشنهادیِ اپ: `INSIGHT-fa.md` بخشِ ۶.
@@ -387,7 +388,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 
 - **مدل‌ها:** `FieldMarketer` (کاربرِ چغر نیست؛ رمزِ هش‌شده و نشستِ جدا در `auth.py`)، `FieldCustomer` (پروندهٔ بازاریاب؛ قیدِ «هر کاربرِ چغر حداکثر یک بازاریابِ پذیرفته»)، `FieldCustomerNote`، `FieldChangeLog` (قبلی/تازه، آی‌پی، دستگاه)، `AttributionConflict`، `MarketingPlan`، `EarningEntry` (یکتایی: یک کمیسیون برای هر خرید، یک دستمزد برای هر پرونده)، `Payout`، `MarketerLoginAudit`.
 - **جریانِ ارجاع:** `/go/fm-<کد>/` (لینکِ کمپینِ nm_insight که خودکار برای هر بازاریاب ساخته می‌شود) ⇒ `/m/<کد>/` (کوکیِ `chg_fm`، ۶۰ روز، اولین لمس) ⇒ صفحهٔ مقصد ⇒ ثبت‌نام ⇒ گیرندهٔ `request_started` + `post_save` ِ کاربر (پس از commit) پرونده را می‌سازد؛ همچنین تطبیقِ شمارهٔ سرنخ، `user_logged_in` و `sweep` از `Visitor.first_campaign` (حداکثر هر ۵ دقیقه هنگامِ باز شدنِ صفحه‌ها، یا `manage.py fm_sync`).
-- **تعارض:** شمارهٔ بازاریابِ دیگر یا کاربرِ قدیمیِ چغر ⇒ پروندهٔ «در انتظار» + ردیفِ صفِ تعارض؛ مالک «به مدعی بده» یا «رد کن» (`attribution.award/reject`)؛ تا تصمیم، دادهٔ تحلیلی و درآمدی به مدعی نمی‌رسد.
+- **تعارض:** شمارهٔ بازاریابِ دیگر یا کاربرِ قدیمیِ چغر ⇒ پروندهٔ «در انتظار» + ردیفِ صفِ تعارض؛ مالک «به مدعی بده» یا «رد کن» (`attribution.award/reject`)؛ تا تصمیم، دادهٔ تحلیلی و درآمدی به مدعی نمی‌رسد. از chgfield2 «تغییرِ شماره» هم همین مسیر را دارد (`attribution.review_phone_change`، `send_to_review`)، و پنلِ بازاریاب «در انتظار» را خنثی («ثبت‌شده») نشان می‌دهد (`reports.marketer_claim`).
 - **درآمد:** گیرندهٔ `post_save(TokenPurchase)` پس از commit (`earnings.on_purchase_saved`)؛ گردشِ «در انتظار ⇒ تأییدشده ⇒ پرداخت‌شده» با اکشن‌های ادمین؛ سامانه پول جابه‌جا نمی‌کند.
 - **ایزوله‌سازی:** هر ویوی پنل رکورد را با `marketer=خودش` می‌گیرد (غیرِ آن ۴۰۴)؛ دادهٔ تحلیلی فقط با شناسهٔ کاربرِ همان پروندهٔ پذیرفته (`analytics.py`)؛ ردیاب روی `/marketer/` و `/m/` خاموش است (`EXCLUDE_PREFIXES`).
 - **فیلترِ یکپارچهٔ «کنترل بازدید» (nm_insight ≥ ۱٫۲):** صفحهٔ هر مشتری، نقشهٔ حرارتی و بلوکِ «فقط مشتری‌های من» در گزارش‌ها از `chagher_insight/scoped.py` (دیوارِ بسته روی شمارهٔ کاربرانِ مشتری‌های پذیرفتهٔ همان بازاریاب) با همان پارامترهای نوار (`days`، `cmp`، `f_dev`، `f_wb`، `f_page`، `f_sec`، `f_camp`، `f_ch`، `f_city`، `f_br`، `f_nr`، `f_temp`، `f_ck`) ساخته می‌شوند؛ `f_user`/`f_vis`/`f_ses` از نشانیِ بازاریاب پذیرفته نمی‌شود. با نسخهٔ قدیمی‌ترِ بسته، لایهٔ پایه (days/device/platform/path/campaign) کار می‌کند.

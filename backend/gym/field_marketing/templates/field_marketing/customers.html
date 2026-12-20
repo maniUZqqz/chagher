@@ -25,7 +25,7 @@
       <td class="ltr">{{ r.phone }}</td>
       <td>{{ r.role }}{% if r.gym %}<br><span class="muted">{{ r.gym }}</span>{% endif %}{% if r.city %}<br><span class="muted">{{ r.city }}</span>{% endif %}</td>
       <td>{{ r.status }}</td>
-      <td><span class="chip {% if r.claim_state == 'accepted' %}ok{% elif r.claim_state == 'pending' %}warn{% else %}bad{% endif %}">{{ r.claim }}</span></td>
+      <td><span class="chip {% if r.claim_state == 'accepted' %}ok{% else %}bad{% endif %}">{{ r.claim }}</span></td>{# chgfield2: ثبت‌شده/رد شد (reports.marketer_claim) #}
       <td>{{ r.signed }}</td>
       <td>{{ r.purchases|fa }}</td>
       {% if m.see_payments %}<td>{{ r.revenue|money }}</td>{% endif %}

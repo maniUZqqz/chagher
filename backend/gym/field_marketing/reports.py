@@ -54,6 +54,18 @@ def buckets(kind='week', count=12, today=None):
     return out
 
 
+#: chgfield2 — وضعیتِ انتساب در پنلِ بازاریاب: «پذیرفته» و «در انتظارِ مالک» هر دو «ثبت‌شده» دیده می‌شوند، تا از ثبتِ یک شماره
+#: نشود فهمید که مالِ یک کاربرِ موجودِ چغر یا مشتریِ بازاریابِ دیگری است (جزئیاتِ تعارض فقط در ادمینِ مالک). «رد» همان «رد شد» است.
+MARKETER_CLAIM_CHOICES = [('accepted', 'ثبت‌شده'), ('rejected', 'رد شد')]
+
+
+def marketer_claim(row):
+    """(کلید، برچسب) ِ وضعیتِ انتسابِ پرونده برای پنل و خروجی‌های بازاریاب: رد ⇒ ('rejected', 'رد شد')؛ پذیرفته یا در انتظار ⇒ ('accepted', 'ثبت‌شده')."""
+    if row.claim_state == FieldCustomer.CLAIM_REJECTED:
+        return 'rejected', 'رد شد'
+    return 'accepted', 'ثبت‌شده'
+
+
 def _customers(marketers):
     """پرونده‌های غیرِرد ِ این بازاریاب‌ها (queryset)."""
     return FieldCustomer.objects.filter(marketer__in=marketers).exclude(claim_state=FieldCustomer.CLAIM_REJECTED)
@@ -126,8 +138,11 @@ def series(marketers, kind='week', count=12):
     return out
 
 
-def summary(marketer, start=None, end=None):
-    """خلاصهٔ یک بازاریاب (کلِ دوره یا بازهٔ start..end) ⇒ dict با شمارِ مشتری‌ها، تبدیل‌ها، فروش و درآمد به تفکیکِ وضعیت."""
+def summary(marketer, start=None, end=None, marketer_view=False):
+    """خلاصهٔ یک بازاریاب (کلِ دوره یا بازهٔ start..end) ⇒ dict با شمارِ مشتری‌ها، تبدیل‌ها، فروش و درآمد به تفکیکِ وضعیت.
+
+    marketer_view=True (پنل و خروجیِ خودِ بازاریاب، chgfield2): پرونده‌های «در انتظارِ مالک» مثلِ سرنخِ ثبت‌شدهٔ بی‌حساب شمرده می‌شوند
+    (pending = ۰، در accepted و leads می‌آیند) تا وجودِ تعارض لو نرود؛ مالک (ادمین) همیشه شمارِ واقعی را می‌بیند."""
     rows = list(_customers([marketer]))
     pays = _paid_purchases(rows)
 
@@ -148,22 +163,29 @@ def summary(marketer, start=None, end=None):
         ent = ent.filter(earned_at__lt=end)
     t = totals(ent)
     by_kind = {r['kind']: int(r['s'] or 0) for r in ent.exclude(status='void').values('kind').annotate(s=Sum('amount'))}
+    pending_n = len([r for r in rows if r.claim_state == FieldCustomer.CLAIM_PENDING])
+    leads_n = len([r for r in accepted if not r.user_id])
+    accepted_n = len(accepted)
+    if marketer_view:                       # chgfield2: «در انتظار» برای بازاریاب همان سرنخِ ثبت‌شده است
+        accepted_n, leads_n, pending_n = accepted_n + pending_n, leads_n + pending_n, 0
     return {
         'customers': len([r for r in rows if inside(r.created_at)]) if (start or end) else len(rows),
-        'accepted': len(accepted), 'pending': len([r for r in rows if r.claim_state == FieldCustomer.CLAIM_PENDING]),
-        'leads': len([r for r in accepted if not r.user_id]),
+        'accepted': accepted_n, 'pending': pending_n,
+        'leads': leads_n,
         'signups': len([r for r in signed if inside(r.attributed_at)]) if (start or end) else len(signed),
         'paying': len(paying_ids),
         'revenue': sum(a for _, _, a, t2 in pays if inside(t2)),
-        'conversion': fmt.pct(len(signed), len(accepted)), 'pay_conversion': fmt.pct(len(paying_ids), len(signed)),
+        'conversion': fmt.pct(len(signed), accepted_n), 'pay_conversion': fmt.pct(len(paying_ids), len(signed)),
         'fees': by_kind.get('fee', 0), 'commission': by_kind.get('commission', 0), 'adjust': by_kind.get('adjust', 0),
         'earned': t['earned'], 'pending_amount': t['pending'], 'approved_amount': t['approved'], 'paid_amount': t['paid'],
         'unpaid_amount': t['unpaid'],
     }
 
 
-def customer_rows(marketer, see_phone=True, see_payments=True):
-    """جدولِ مشتری‌های یک بازاریاب (همهٔ پرونده‌هایش، با وضعیت، ثبت‌نام، خرید، فروش و درآمد از هر کدام)."""
+def customer_rows(marketer, see_phone=True, see_payments=True, marketer_view=False):
+    """جدولِ مشتری‌های یک بازاریاب (همهٔ پرونده‌هایش، با وضعیت، ثبت‌نام، خرید، فروش و درآمد از هر کدام).
+
+    marketer_view=True (chgfield2): ستونِ «انتساب» با marketer_claim (در انتظار ⇒ «ثبت‌شده»)؛ مالک برچسبِ واقعی را می‌بیند."""
     from .permissions import mask_phone
     rows = list(FieldCustomer.objects.filter(marketer=marketer).order_by('-created_at'))
     pays = _paid_purchases(rows)
@@ -175,17 +197,21 @@ def customer_rows(marketer, see_phone=True, see_payments=True):
               .values('customer_id').annotate(s=Sum('amount'))}
     out = []
     for r in rows:
+        claim_state, claim_label = marketer_claim(r) if marketer_view else (r.claim_state, r.get_claim_state_display())
         out.append({'id': r.pk, 'name': r.full_name or 'بی‌نام', 'phone': r.phone if see_phone else mask_phone(r.phone),
                     'role': r.get_role_display(), 'city': r.city, 'gym': r.gym_name, 'status': r.get_status_display(),
-                    'claim': r.get_claim_state_display(), 'claim_state': r.claim_state, 'source': r.get_source_display(),
+                    'claim': claim_label, 'claim_state': claim_state, 'source': r.get_source_display(),
                     'created': fmt.jdate(r.created_at), 'signed': fmt.jdate(r.attributed_at) if r.user_id and r.is_accepted else '—',
                     'purchases': cnt[r.pk], 'revenue': rev[r.pk] if see_payments else None, 'earned': earned.get(r.pk, 0),
                     'follow_up': fmt.jdate(r.next_follow_up) if r.next_follow_up else ''})
     return out
 
 
-def customer_report(row, see_payments=True):
-    """گزارشِ کاملِ یک پرونده: خریدها (اگر اجازه دارد)، درآمدهای بازاریاب از او، یادداشت‌ها و تاریخچهٔ تغییرات."""
+def customer_report(row, see_payments=True, marketer_view=False):
+    """گزارشِ کاملِ یک پرونده: خریدها (اگر اجازه دارد)، درآمدهای بازاریاب از او، یادداشت‌ها و تاریخچهٔ تغییرات.
+
+    درصدِ کمیسیون با fmt.percent (رقمِ فارسی، ممیزِ «٫»، بی‌نمادِ علمی؛ ۱۰٫۰۰ ⇒ «۱۰»، ۱۲٫۵۰ ⇒ «۱۲٫۵»؛ chgfield2).
+    marketer_view=True: ردیف‌های «ارسال به صفِ تعارض» (action=claim) در تاریخچه نمی‌آیند (فقط مالک می‌بیند)؛ و رقم‌ها فارسی می‌شوند."""
     from app.models import TokenPurchase
     purchases = []
     if row.is_accepted and row.user_id:
@@ -194,13 +220,16 @@ def customer_report(row, see_payments=True):
                               'amount': fmt.money(p.final_price) if see_payments else '',
                               'counted': bool(p.status == 'paid' and (not row.commission_from or paid_time(p) >= row.commission_from))})
     earnings = [{'when': fmt.jdate(e.earned_at, True), 'kind': e.get_kind_display(), 'base': fmt.money(e.base_amount) if see_payments else '',
-                 'rate': fmt.fa(e.rate.normalize() if e.rate else 0), 'amount': fmt.money(e.amount), 'status': e.get_status_display(),
-                 'note': e.note}
+                 'rate': fmt.percent(e.rate), 'amount': fmt.money(e.amount), 'status': e.get_status_display(),
+                 'note': fmt.fa(e.note)}
                 for e in row.earnings.all().order_by('-earned_at')]
     notes = [{'when': fmt.jdate(n.created_at, True), 'who': n.get_author_kind_display(), 'text': n.text} for n in row.notes.all()]
+    entries = row.change_logs.all()
+    if marketer_view:
+        entries = entries.exclude(action='claim')
     logs = [{'when': fmt.jdate(c.created_at, True), 'who': '%s %s' % (c.get_actor_kind_display(), c.actor_label or ''),
-             'action': c.get_action_display(), 'field': c.field_label, 'old': c.old_value, 'new': c.new_value}
-            for c in row.change_logs.all()[:200]]
+             'action': c.get_action_display(), 'field': c.field_label, 'old': fmt.log_value(c.old_value), 'new': fmt.log_value(c.new_value)}
+            for c in entries[:200]]
     return {'purchases': purchases, 'earnings': earnings, 'notes': notes, 'logs': logs}
 
 
@@ -237,10 +266,10 @@ def active_plans(marketer):
     return list(MarketingPlan.objects.filter(marketer=marketer, status='active', period_start__lte=today, period_end__gte=today))
 
 
-def this_week(marketer):
-    """خلاصهٔ همین هفته (از شنبه) برای داشبورد."""
+def this_week(marketer, marketer_view=False):
+    """خلاصهٔ همین هفته (از شنبه) برای داشبورد؛ marketer_view مثلِ summary (پنلِ بازاریاب ⇒ True)."""
     ws = _aware(week_start(timezone.localdate()))
-    return summary(marketer, ws, None)
+    return summary(marketer, ws, None, marketer_view=marketer_view)
 
 
 def counts_by_status(marketer):

@@ -40,7 +40,9 @@ def create_customer(marketer, data, request=None):
 
 
 def apply_edit(marketer, customer, cleaned, posted_keys=(), request=None):
-    """ویرایشِ بازاریاب: فقط کلیدهای مجاز ذخیره و هر تغییر ثبت می‌شود؛ کلیدِ ناروای فرستاده‌شده «ردشده» ثبت می‌شود. خروجی: فهرستِ تغییرها."""
+    """ویرایشِ بازاریاب: فقط کلیدهای مجاز ذخیره و هر تغییر ثبت می‌شود؛ کلیدِ ناروای فرستاده‌شده «ردشده» ثبت می‌شود. خروجی: فهرستِ تغییرها.
+
+    chgfield2: اگر شماره عوض شد، attribution.review_phone_change بررسی می‌کند و شمارهٔ کاربرِ موجود/مشتریِ دیگران به صفِ تعارض می‌رود."""
     _own(marketer, customer)
     if customer.claim_state == FieldCustomer.CLAIM_REJECTED:
         raise PermissionDenied('rejected claim')
@@ -59,8 +61,12 @@ def apply_edit(marketer, customer, cleaned, posted_keys=(), request=None):
             v = cleaned[k]
             setattr(customer, k, v if v is not None else (None if k == 'next_follow_up' else ''))
         customer.save()
-        return changelog.record_diff(customer, before, keys, actor_kind='marketer', actor_label=marketer.full_name, request=request,
-                                     customer=customer)
+        changed = changelog.record_diff(customer, before, keys, actor_kind='marketer', actor_label=marketer.full_name, request=request,
+                                        customer=customer)
+        if 'phone' in changed:
+            # chgfield2: شمارهٔ تازه مالِ کاربرِ موجودِ چغر یا مشتریِ بازاریابِ دیگر است ⇒ صفِ تعارض، هرگز وصلِ خودکار
+            attribution.review_phone_change(customer, actor_label=marketer.full_name, request=request)
+        return changed
 
 
 def add_note(marketer, customer, text, request=None):

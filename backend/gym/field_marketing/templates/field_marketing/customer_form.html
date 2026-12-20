@@ -11,7 +11,7 @@
       <label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>
       {{ f }}{% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}
     {% endfor %}
-    {% if new %}<p class="muted">اگر این شماره قبلاً در چغر حساب دارد یا بازاریابِ دیگری ثبتش کرده، پرونده «در انتظارِ بررسیِ مالک» می‌ماند.</p>{% endif %}
+    {% if new %}{# chgfield2: راهنمای خنثی؛ نمی‌گوید کدام شماره بررسی می‌خواهد (جزئیات فقط در صفِ تعارضِ مالک) #}<p class="muted">بعضی شماره‌ها پیش از وصل‌شدن به حسابِ چغر بررسیِ مالک لازم دارند؛ در پنل همهٔ پرونده‌ها «ثبت‌شده» دیده می‌شوند و نتیجه در خودِ پرونده می‌آید.</p>{% endif %}
     {% if locked %}<p class="muted">این موارد را فقط مالک می‌تواند عوض کند: {{ locked|join:'، ' }}.</p>{% endif %}
     <p class="muted">هر تغییر با مقدارِ قبلی و تازه برای مالک ثبت می‌شود.</p>
     <p class="row" style="align-items:center"><button class="primary" type="submit">ذخیره</button>

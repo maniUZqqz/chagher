@@ -62,6 +62,9 @@
   .filters > div { flex:1 1 130px; }
   .fm-bar:hover path { fill:#163F75; }
   @media (max-width:640px) { .fm-main { padding:10px; } .card { padding:12px; } th, td { padding:6px 4px; font-size:13px; } }
+  /* chgfield2: روی گوشی (۳۹۰ پیکسل) زبانه‌های منو در چند ردیف می‌شکنند تا همه دیده شوند (پیش‌تر زبانه‌های آخر پشتِ اسکرولِ افقی پنهان بودند) */
+  @media (max-width:640px) { .fm-nav { flex-wrap:wrap; overflow-x:visible; white-space:normal; gap:5px; padding:8px 10px; }
+    .fm-nav a, .fm-nav button { padding:5px 11px; font-size:13px; } }
 </style>
 {% block head %}{% endblock %}
 </head>

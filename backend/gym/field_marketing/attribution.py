@@ -10,6 +10,9 @@
   4. مالک: در ادمین دستی یا با تصمیم در صفِ تعارض.
 تعارض: اگر بازاریابِ دیگری همین شماره/کاربر را دارد، یا کاربر از قبل در چغر بوده (ثبتِ دستیِ کاربرِ قدیمی)، پروندهٔ تازه «در انتظار»
 می‌ماند و یک ردیف در صفِ تعارض ساخته می‌شود؛ تا تصمیمِ مالک هیچ دادهٔ تحلیلی یا درآمدی به مدعی نمی‌رسد.
+chgfield2: همین قاعده برای «تغییرِ شماره» هم هست — اگر بازاریاب شمارهٔ پرونده‌اش را به شمارهٔ یک کاربرِ موجودِ چغر یا مشتریِ بازاریابِ دیگری
+عوض کند (review_phone_change) یا سرنخِ خودش را با شمارهٔ کاربرِ قدیمی دوباره ثبت کند، هرگز خودکار وصل نمی‌شود و به صفِ تعارض می‌رود.
+پنلِ بازاریاب این را با پیامِ خنثی و برچسبِ «ثبت‌شده» نشان می‌دهد تا مالِ چه کسی بودنِ یک شماره لو نرود (جزئیات فقط برای مالک).
 هیچ پیامک/ایمیل/تلگرامی فرستاده نمی‌شود.
 """
 import contextvars
@@ -207,7 +210,14 @@ def claim(marketer, phone, *, user=None, source='manual', created_by='marketer',
         if own is not None:
             if (user is not None and own.user_id is None and own.is_accepted
                     and not FieldCustomer.objects.filter(user=user, claim_state=FieldCustomer.CLAIM_ACCEPTED).exists()):
-                link(own, user, new_signup=new_signup, request=request)
+                if new_signup:
+                    link(own, user, new_signup=True, request=request)
+                else:
+                    # chgfield2: پیش‌تر این‌جا هم بی‌درنگ link می‌شد؛ بازاریابی که اجازهٔ ویرایشِ شماره داشت، شمارهٔ سرنخِ خودش را به شمارهٔ
+                    # یک کاربرِ قدیمیِ چغر عوض می‌کرد و با «مشتریِ تازه» همان شماره، کاربر را بی‌بررسیِ مالک (و با دستمزدِ جذب) می‌گرفت.
+                    # حالا همان قاعدهٔ پروندهٔ تازه: کاربرِ موجود ⇒ صفِ تعارض (existing_user) تا تصمیمِ مالک.
+                    send_to_review(own, user, kind='existing_user', actor_kind=_actor(created_by), actor_label=actor_label,
+                                   request=request)
             return own, 'exists'
         rivals = FieldCustomer.objects.filter(claim_state__in=_ACTIVE_CLAIMS).exclude(marketer=marketer)
         rivals = rivals.filter(Q(phone=phone) | Q(user=user)) if user is not None else rivals.filter(phone=phone)
@@ -224,6 +234,9 @@ def claim(marketer, phone, *, user=None, source='manual', created_by='marketer',
             row.user = user
             row.fee_eligible = new_signup
             row.save()
+            # chgfield2: همان ردیفِ «ساختِ پرونده» که پروندهٔ پذیرفته هم دارد (بازاریاب از تاریخچه نفهمد شماره مالِ کیست؛ مالک ردیفِ «claim» را هم می‌بیند)
+            changelog.record(actor_kind=_actor(created_by), actor_label=actor_label, customer=row, action='create', field='',
+                             field_label='ساختِ پرونده', new=row.get_source_display(), request=request)
             conflict = AttributionConflict.objects.create(claimant=row, holder=holder, user=user, phone=phone, kind=kind,
                                                           grant_fee=new_signup)
             changelog.record(actor_kind=_actor(created_by), actor_label=actor_label, customer=row, action='claim', field='claim_state',
@@ -240,6 +253,70 @@ def claim(marketer, phone, *, user=None, source='manual', created_by='marketer',
             changelog.record(actor_kind=_actor(created_by), actor_label=actor_label, customer=row, action='create', field='',
                              field_label='ساختِ پرونده', new=row.get_source_display(), request=request)
         return row, 'accepted'
+
+
+def send_to_review(row, user, *, kind, holder=None, actor_kind='system', actor_label='', request=None, reason=''):
+    """پروندهٔ row ِ همین بازاریاب را به صفِ تعارض می‌فرستد (chgfield2): وضعیتِ انتساب ⇒ «در انتظار»، کاربرِ مورد ادعا روی پرونده
+    (فقط برای مالک)، بی‌دستمزدِ جذب تا مالک خلافش را بخواهد (grant_fee=False)، و یک ردیفِ AttributionConflict ِ باز.
+
+    ورودی: row (FieldCustomer)، user (کاربرِ چغر یا None برای «دو بازاریاب»)، kind (existing_user/two_marketers/already_attributed)،
+    holder (پروندهٔ رقیب اگر هست)، انجام‌دهنده و request برای دفترِ تغییرات، reason (توضیحِ کوتاهِ علت، مثلاً «تغییرِ شماره»).
+    خروجی: AttributionConflict. اثرِ جانبی: ذخیرهٔ پرونده و ردیفِ دفترِ تغییرات (action=claim؛ در پنلِ بازاریاب نشان داده نمی‌شود)."""
+    old = row.get_claim_state_display()
+    row.claim_state = FieldCustomer.CLAIM_PENDING
+    row.user = user
+    row.fee_eligible = False
+    row.save(update_fields=['claim_state', 'user', 'fee_eligible', 'updated_at'])
+    conflict = AttributionConflict.objects.create(claimant=row, holder=holder, user=user, phone=row.phone, kind=kind, grant_fee=False,
+                                                  owner_note=reason[:500])
+    changelog.record(actor_kind=actor_kind, actor_label=actor_label, customer=row, action='claim', field='claim_state', old=old,
+                     new='در انتظارِ تصمیمِ مالک (%s)%s' % (conflict.get_kind_display(), (' · ' + reason) if reason else ''),
+                     request=request)
+    return conflict
+
+
+def _reopen_as_lead(row, *, actor_label='', request=None):
+    """پروندهٔ «در انتظار» ای که بازاریاب شماره‌اش را عوض کرد (chgfield2): تعارض‌های بازش (دربارهٔ شمارهٔ قبلی) «بسته» و خودِ پرونده
+    سرنخِ پذیرفتهٔ بی‌حساب می‌شود (user=None، دستمزدِ جذب = پیش‌فرضِ مدل). ورودی: row. اثرِ جانبی: ذخیره + ردیفِ action=claim ِ دفتر."""
+    AttributionConflict.objects.filter(claimant=row, status='open').update(
+        status='closed', decided_at=timezone.now(), decided_by='تغییرِ شماره به دستِ بازاریاب')
+    old = row.get_claim_state_display()
+    row.claim_state = FieldCustomer.CLAIM_ACCEPTED
+    row.user = None
+    row.fee_eligible = FieldCustomer._meta.get_field('fee_eligible').default
+    row.save(update_fields=['claim_state', 'user', 'fee_eligible', 'updated_at'])
+    changelog.record(actor_kind='marketer', actor_label=actor_label, customer=row, action='claim', field='claim_state', old=old,
+                     new='تعارضِ قبلی بسته شد (شماره عوض شد)؛ بررسیِ دوباره با شمارهٔ تازه', request=request)
+
+
+def review_phone_change(row, *, actor_label='', request=None):
+    """پس از تغییرِ شمارهٔ یک پرونده به دستِ بازاریاب (chgfield2): اگر شمارهٔ تازه مالِ یک کاربرِ موجودِ چغر است یا بازاریابِ دیگری
+    پرونده‌ای فعال با همان شماره/کاربر دارد، پرونده هرگز خودکار وصل نمی‌شود و به همان صفِ تعارض (AttributionConflict) می‌رود.
+
+    پروندهٔ «پذیرفته» ِ بی‌حساب بررسی می‌شود (پروندهٔ وصل‌شده با کاربرش شناخته می‌شود و شماره‌اش انتساب را عوض نمی‌کند).
+    پروندهٔ «در انتظار»: تعارض‌های بازش دربارهٔ شمارهٔ قبلی بودند و کهنه شده‌اند ⇒ «بسته» می‌شوند (تصمیم‌گیرنده: «تغییرِ شماره به دستِ
+    بازاریاب»)، پرونده به سرنخِ بی‌حسابِ پذیرفته برمی‌گردد و همان بررسی برای شمارهٔ تازه انجام می‌شود (شمارهٔ آزاد ⇒ سرنخِ عادی؛
+    کاربرِ موجود/مشتریِ دیگران ⇒ تعارضِ تازه). همهٔ این ردیف‌ها action=claim دارند و در پنلِ بازاریاب دیده نمی‌شوند (خنثی).
+    خروجی: AttributionConflict ِ ساخته‌شده یا None. هیچ پیامی به کسی فرستاده نمی‌شود."""
+    if not row.phone or row.claim_state == FieldCustomer.CLAIM_REJECTED:
+        return None
+    if row.claim_state == FieldCustomer.CLAIM_PENDING:
+        _reopen_as_lead(row, actor_label=actor_label, request=request)
+    if row.user_id is not None or not row.is_accepted:
+        return None
+    User = get_user_model()
+    user = User.objects.filter(phone_number=row.phone).first()
+    rivals = FieldCustomer.objects.filter(claim_state__in=_ACTIVE_CLAIMS).exclude(marketer=row.marketer)
+    rivals = list(rivals.filter(Q(phone=row.phone) | Q(user=user)) if user is not None else rivals.filter(phone=row.phone))
+    if user is None and not rivals:
+        return None
+    holder = next((r for r in rivals if r.is_accepted), None)
+    if rivals:
+        kind = 'already_attributed' if (holder is not None and holder.user_id) else 'two_marketers'
+    else:
+        kind = 'existing_user'
+    return send_to_review(row, user, kind=kind, holder=holder, actor_kind='marketer', actor_label=actor_label, request=request,
+                          reason='شمارهٔ پرونده را بازاریاب عوض کرد')
 
 
 def _void_unpaid(row, reason):

@@ -18,6 +18,7 @@
 | `signals.py`، `apps.py` | گیرنده‌های ثبت‌نام، ورود، خرید و شروع/پایانِ درخواست |
 | `fmt.py`، `templatetags/fm_tags.py` | رقمِ فارسی، مبلغ، تاریخِ جلالی |
 | `management/commands/fm_sync.py` | هم‌گام‌سازیِ دستی/زمان‌بندی‌شده (انتسابِ دیرهنگام + درآمدِ جاافتاده) |
+| `deploy/` | تایمرِ systemd ِ `fm_sync` (هر ۱۵ دقیقه) و `install_timer.sh` (chgfield2) |
 | `tests/` | آزمون‌ها (مدل، ورود، انتساب، تعارض، درآمد، پنل و ایزوله‌سازی، دفترِ تغییرات، ادمین، برنامه، گزارش) |
 
 خارج از این پوشه: یک خط در `gym/settings.py` (`INSTALLED_APPS`)، `'/marketer/', '/m/'` در `EXCLUDE_PREFIXES` ِ `gym/settings_server.py`، `include('field_marketing.urls')` در `gym/urls.py` و گروهِ «🧭 بازاریابانِ میدانی» در `app/admin_layout.py`.
@@ -34,3 +35,16 @@ sudo -u www venv/bin/python manage.py test field_marketing
 ```bash
 sudo -u www venv/bin/python manage.py fm_sync            # یا --dry-run
 ```
+
+از chgfield2 یک تایمرِ systemd هر ۱۵ دقیقه همین دستور را اجرا می‌کند (پیش‌تر فقط با باز شدنِ صفحه‌ها):
+`deploy/cheghar-fm-sync.service`، `deploy/cheghar-fm-sync.timer` و نصب با `bash deploy/install_timer.sh` (حذف: `--remove`).
+
+## قاعده‌های chgfield2 (اصلاحِ یافته‌های بازبین)
+
+- **تغییرِ شماره هرگز خودکار وصل نمی‌کند:** اگر بازاریاب (با اجازهٔ ویرایشِ شماره) شمارهٔ پرونده را به شمارهٔ یک کاربرِ موجودِ چغر یا مشتریِ
+  بازاریابِ دیگر عوض کند، `attribution.review_phone_change` پرونده را «در انتظار» و یک `AttributionConflict` ِ باز می‌سازد (بی‌دستمزدِ جذب)؛
+  همان در `claim` وقتی سرنخِ خودش با شمارهٔ کاربرِ قدیمی دوباره ثبت شود. تغییرِ شمارهٔ پروندهٔ «در انتظار»: تعارضِ کهنه «بسته» و بررسی با شمارهٔ تازه.
+- **پیامِ خنثی:** ثبتِ مشتری همیشه «مشتری ثبت شد…» است و در پنل، فهرست، داشبورد، گزارش و خروجی‌ها «در انتظار» همان «ثبت‌شده» دیده می‌شود
+  (`reports.marketer_claim`، `marketer_view=True`)؛ ردیف‌های `action=claim` ِ دفتر فقط برای مالک است.
+- **نمایش:** درصد با `fmt.percent` (۱۰ نه 1E+1)، مقدارهای دفترِ تغییرات با `fmt.log_value` (۵۰٬۰۰۰ تومان)، منوی پنل روی گوشی چندردیفه.
+- آزمون‌ها: `tests/test_chgfield2.py`، `tests/test_deploy_timer.py`.

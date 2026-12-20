@@ -58,6 +58,7 @@ EXTRA = [
     ('backend/gym/static/', 'خروجیِ collectstatic + ایستای ادمین/DRF (ساخته‌شده؛ دستی ویرایش نشود).'),
     ('backend/gym/media/، private_media/، logs/، db.sqlite3', 'داده‌های زنده (رسانه، رسیدها، لاگ، دیتابیس) — در گیت نیستند و بکاپ می‌شوند.'),
     ('backend/gym/**/migrations/*.py', 'تاریخچهٔ تغییرِ ساختارِ دیتابیس (خودکار با makemigrations؛ دستی ویرایش نشود).'),
+    ('backend/gym/field_marketing/deploy/*', 'تایمرِ systemd ِ fm_sync ِ بازاریابانِ میدانی (هر ۱۵ دقیقه) و install_timer.sh برای نصب/حذفِ آن؛ فقط روی سرور نصب می‌شود.'),
     ('backend/gym/field_marketing/README-fa.md', 'راهنمای کوتاهِ اپِ بازاریابانِ میدانی: فایل‌ها، تغییرهای بیرون از پوشه، اجرای آزمون و fm_sync.'),
     ('backend/gym/field_marketing/templates/field_marketing/*', 'قالب‌های پنلِ بازاریاب (ورود، رمز، داشبورد، لینک و QR، کارتِ چاپی، مشتری‌ها، نقشهٔ حرارتی، ضبط، برنامه، درآمد، گزارش) و قالب‌های PDF.'),
     ('backend/gym/field_marketing/templates/admin/field_marketing/*', 'قالب‌های ادمینِ بازاریابان: صفحهٔ گزارش و دکمه‌های تصمیمِ تعارض و برنامه.'),

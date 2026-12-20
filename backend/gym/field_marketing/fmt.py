@@ -1,9 +1,37 @@
-"""قالب‌بندیِ نمایشیِ پنل و گزارش‌های بازاریاب: رقمِ فارسی، مبلغ با جداکننده، تاریخِ جلالی و مدت؛ بی‌وابستگی به nm_insight."""
+"""قالب‌بندیِ نمایشیِ پنل و گزارش‌های بازاریاب: رقمِ فارسی، مبلغ با جداکننده، درصدِ اعشاری، تاریخِ جلالی و مدت؛ بی‌وابستگی به nm_insight."""
+import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from django.utils import timezone
 
 _FA = str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹')
+_PHONE = re.compile(r'^\+?\d{10,13}$')
+_THOUSANDS = re.compile(r'(?<=\d),(?=\d{3}(?:\D|$))')
+
+
+def percent(value):
+    """درصد (Decimal/عدد/متن) به رقمِ فارسی با ممیزِ «٫» و بی‌صفرِ اضافه و بی‌نمادِ علمی (chgfield2؛ پیش‌تر ۱۰٫۰۰ «1E+1» می‌شد).
+
+    نمونه: Decimal('10.00') ⇒ «۱۰»، Decimal('12.50') ⇒ «۱۲٫۵»، None ⇒ «۰». مقدارِ نامعتبر همان متن با رقمِ فارسی."""
+    if value in (None, ''):
+        return fa(0)
+    try:
+        s = format(Decimal(str(value)).normalize(), 'f')
+    except (InvalidOperation, ValueError):
+        return fa(value)
+    if '.' in s:
+        s = s.rstrip('0').rstrip('.')
+    return fa(s or '0').replace('.', '٫')
+
+
+def log_value(value):
+    """مقدارِ قبلی/تازهٔ دفترِ تغییرات برای نمایش (chgfield2): رقم‌ها فارسی و جداکنندهٔ هزارگانِ «,» ⇒ «٬» (۵۰٬۰۰۰ تومان)؛
+    شمارهٔ موبایل/تلفن همان‌طور که در بقیهٔ پنل (چپ‌به‌راست، رقمِ لاتین) دیده می‌شود دست نمی‌خورد. ورودی/خروجی: متن."""
+    s = '' if value is None else str(value)
+    if _PHONE.match(s.strip()):
+        return s
+    return fa(_THOUSANDS.sub('٬', s))
 
 
 def fa(value):

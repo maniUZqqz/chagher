@@ -139,13 +139,17 @@ class IsolationTests(FMTestCase):
         self.assertNotIn(self.ua.phone_number.encode(), blob)
 
     def test_claiming_other_marketers_customer_reveals_nothing(self):
-        """ثبتِ شمارهٔ مشتریِ بازاریابِ دیگر ⇒ پروندهٔ «در انتظار» بی‌نامِ او، بی‌دادهٔ تحلیلی."""
-        r = self.client.post('/marketer/customers/new/', {'full_name': 'ادعا', 'phone': self.ua.phone_number, 'role': 'coach', 'status': 'lead'})
+        """ثبتِ شمارهٔ مشتریِ بازاریابِ دیگر ⇒ پروندهٔ «در انتظار» بی‌نامِ او، بی‌دادهٔ تحلیلی.
+
+        chgfield2: بازاریاب هم نمی‌فهمد که شماره مالِ کسِ دیگری است — پیام و برچسبِ «ثبت‌شده» مثلِ هر سرنخِ تازه (پیش‌تر «منتظرِ تصمیمِ مالک»)."""
+        r = self.client.post('/marketer/customers/new/', {'full_name': 'ادعا', 'phone': self.ua.phone_number, 'role': 'coach', 'status': 'lead'},
+                             follow=True)
         row = FieldCustomer.objects.get(marketer=self.b, phone=self.ua.phone_number)
         self.assertEqual(row.claim_state, 'pending')
-        page = self.client.get(r['Location'])
-        self.assertNotContains(page, 'محرمانه')
-        self.assertContains(page, 'منتظرِ تصمیمِ مالک')
+        self.assertNotContains(r, 'محرمانه')
+        self.assertNotContains(r, 'منتظرِ تصمیمِ مالک')
+        self.assertNotContains(r, 'در انتظار')
+        self.assertContains(r, 'ثبت‌شده')
 
     def test_anonymous_gets_login_everywhere(self):
         """بی‌ورود: همهٔ صفحه‌های پنل به ورود می‌روند."""

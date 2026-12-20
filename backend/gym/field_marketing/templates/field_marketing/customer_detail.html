@@ -11,7 +11,8 @@
     <tr><th>باشگاه</th><td>{{ c.gym_name|default:'—' }}</td><th>شهر</th><td>{{ c.city|default:'—' }}</td></tr>
     <tr><th>وضعیت</th><td>{{ c.get_status_display }}</td><th>پیگیریِ بعدی</th><td>{{ c.next_follow_up|jd }}</td></tr>
     <tr><th>برچسب‌ها</th><td>{{ c.tags|default:'—' }}</td><th>راهِ جذب</th><td>{{ c.get_source_display }}</td></tr>
-    <tr><th>انتساب</th><td><span class="chip {% if c.claim_state == 'accepted' %}ok{% elif c.claim_state == 'pending' %}warn{% else %}bad{% endif %}">{{ c.get_claim_state_display }}</span></td>
+    {% comment %}chgfield2: claim_state/claim_label از reports.marketer_claim — «در انتظارِ مالک» برای بازاریاب «ثبت‌شده» است (بی‌نشانی از اینکه شماره مالِ کیست).{% endcomment %}
+    <tr><th>انتساب</th><td><span class="chip {% if claim_state == 'accepted' %}ok{% else %}bad{% endif %}">{{ claim_label }}</span></td>
         <th>حسابِ چغر</th><td>{% if c.user_id and c.is_accepted %}ثبت‌نام کرده · {{ c.attributed_at|jd }}{% else %}هنوز نه{% endif %}</td></tr>
   </table></div>
   <p class="row" style="align-items:center">
@@ -19,7 +20,6 @@
     <a class="btn" href="?{{ qs }}&export=pdf">گزارشِ PDF</a>
     <a class="btn" href="?{{ qs }}&export=xlsx">اکسل</a>
   </p>
-  {% if c.claim_state == 'pending' %}<p class="warn">این پرونده منتظرِ تصمیمِ مالک است؛ تا آن موقع دادهٔ رفتاری و درآمد نشان داده نمی‌شود.</p>{% endif %}
   {% if c.claim_state == 'rejected' %}<p class="bad">مالک این ادعا را رد کرده است.</p>{% endif %}
 </div>
 
@@ -104,6 +104,7 @@
 <div class="card">
   <h3>تاریخچهٔ تغییرات</h3>
   <div class="tbl"><table><tr><th>زمان</th><th>چه کسی</th><th>کار</th><th>فیلد</th><th>قبلی</th><th>تازه</th></tr>
+  {% comment %}مقدارها با fmt.log_value (رقمِ فارسی، ۵۰٬۰۰۰؛ شماره‌ها دست‌نخورده) و بی ردیف‌های «ارسال به صفِ تعارض» (chgfield2).{% endcomment %}
   {% for l in rep.logs %}<tr><td>{{ l.when }}</td><td>{{ l.who }}</td><td>{{ l.action }}</td><td>{{ l.field }}</td><td>{{ l.old }}</td><td>{{ l.new }}</td></tr>
   {% empty %}<tr><td colspan="6" class="muted">—</td></tr>{% endfor %}</table></div>
 </div>

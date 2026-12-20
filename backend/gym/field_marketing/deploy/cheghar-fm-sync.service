@@ -1,0 +1,17 @@
+# چغر — بازاریابانِ میدانی: هم‌گام‌سازیِ دوره‌ای (chgfield2). همان `manage.py fm_sync`: انتسابِ دیرهنگام از دادهٔ «کنترل بازدید»،
+# دستمزد/کمیسیون‌های جاافتاده و لینکِ کمپینِ بازاریاب‌هایی که ندارند. بی‌خطر برای اجرای مکرر؛ هیچ پیامک/ایمیلی نمی‌فرستد.
+[Unit]
+Description=Chagher field marketers: periodic fm_sync (late attribution + missed earnings)
+After=network.target redis-server.service
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecStart=/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py fm_sync --skip-checks
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=600
