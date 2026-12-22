@@ -1,0 +1,108 @@
+{% extends "admin/base_site.html" %}
+{% load fm_tags %}
+{% comment %}chgsmsdash — داشبوردِ پیامک در ادمین: حساب و سلامت، سه کارتِ ثابت، بخشِ فیلتردار (نمودارها، کدِ ورود، ارسال‌ها، بازاریابان). همه از دیتابیس؛ هیچ درخواستی به sms.ir نمی‌رود.{% endcomment %}
+{% block extrastyle %}{{ block.super }}{% include "sms/_style.html" with dark=1 %}{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">خانه</a> › داشبوردِ پیامک</div>{% endblock %}
+{% block content %}<div class="sd" id="content-main">
+<div class="sd-acts">
+  {% if can_add %}<a class="sd-btn main" href="{% url 'admin:app_smscampaign_add' %}">پیامکِ انبوهِ تازه</a>{% endif %}
+  {% if can_test %}<form method="post" action="{% url 'admin:app_smssettings_test' %}">{% csrf_token %}<input type="hidden" name="back" value="dashboard"><button class="sd-btn" type="submit">آزمایشِ اتصال و خواندنِ اعتبار</button></form>{% endif %}
+  <a class="sd-btn" href="{% url 'admin:app_smssettings_changelist' %}">تنظیمات</a>
+  <a class="sd-btn" href="{{ panel_url }}" target="_blank" rel="noopener noreferrer">شارژ در پنلِ sms.ir ↗</a>
+  <a class="sd-btn" href="{{ export }}">خروجیِ اکسل</a>
+</div>
+{% if acc.low %}<div class="sd-alert red" role="alert"><b>⚠ اعتبار کم است.</b> اعتبارِ حساب {{ acc.credit|num }} است و مرزِ هشدار {{ acc.threshold|num }}. وقتی تمام شود، {% if acc.otp_smsir %}هیچ کاربری کدِ ورود نمی‌گیرد{% else %}پیامکِ انبوه نمی‌رود{% endif %}. <a href="{{ panel_url }}" target="_blank" rel="noopener noreferrer">شارژِ حساب</a></div>{% endif %}
+{% if health.stuck %}<div class="sd-alert red" role="alert"><b>⚠ کارگرِ پیامک عقب است.</b> {{ health.stuck|fa }} کار بیش از ۱۰ دقیقه از نوبتش گذشته؛ شاید تایمرِ سرور خاموش است.</div>{% endif %}
+{% if health.phone_stalled %}<div class="sd-alert red" role="alert"><b>⚠ برنامهٔ پیامکِ گوشی کد نمی‌فرستد:</b> {{ health.phone_stalled|fa }} کدِ اخیر هرگز نرفت.</div>{% endif %}
+
+<div class="sd-grid">
+  <section class="sd-card"><h2>اعتبارِ حساب</h2>
+    <div class="hero {% if acc.low %}red{% endif %}">{{ acc.credit|num }} <small>واحد</small></div>
+    <p class="q">{% if acc.credit_at %}خوانده‌شده: {{ acc.credit_at|jdt }}؛ هزینهٔ ارسال‌های بعد از آن هم کم شده است.{% else %}هنوز خوانده نشده؛ «آزمایشِ اتصال» را بزنید.{% endif %}</p>
+    <dl class="sd-facts">
+      <dt>چند روز می‌ماند؟</dt><dd>{% if acc.days_left is not None %}{% if acc.days_left %}حدودِ <b>{{ acc.days_left|money }}</b> روز{% else %}<b class="red">کمتر از یک روز</b>{% endif %} <span class="q">(با مصرفِ روزی {{ acc.per_day|num }})</span>{% else %}با اولین ارسال‌ها حساب می‌شود{% endif %}</dd>
+      <dt>چند پیامک می‌شود؟</dt><dd>{% if acc.codes_left is not None %}حدودِ <b>{{ acc.codes_left|money }}</b> کدِ ورود{% endif %}{% if acc.codes_left is not None and acc.parts_left is not None %} یا {% endif %}{% if acc.parts_left is not None %}<b>{{ acc.parts_left|money }}</b> بخشِ انبوه{% endif %}{% if acc.codes_left is None and acc.parts_left is None %}هزینهٔ هر پیامک هنوز معلوم نیست{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="sd-card"><h2>روش و حساب</h2><dl class="sd-facts">
+    <dt>کدِ ورود</dt><dd>{% if acc.otp_smsir %}<b>sms.ir</b>{% else %}برنامهٔ گوشی (روشِ قبلی){% endif %}</dd>
+    <dt>انبوه</dt><dd>{% if acc.bulk_smsir %}<b>sms.ir</b>{% else %}سرویسِ قبلی{% endif %}</dd>
+    <dt>قالبِ کد</dt><dd>{% if acc.template %}<span class="{% if acc.template_ok %}good{% else %}amber{% endif %}">{% if acc.template_ok %}✔{% else %}⚠{% endif %} {{ acc.template }}</span>{% else %}وارد نشده{% endif %}</dd>
+    <dt>خطِ انبوه</dt><dd>{% if acc.line %}<span class="ltr">{{ acc.line|fa }}</span>{% else %}انتخاب نشده{% endif %}</dd>
+    <dt>آخرین ارتباطِ موفق</dt><dd>{{ acc.last_ok|jdt }}</dd>
+    <dt>آخرین خطا</dt><dd>{% if acc.error %}<span class="{% if acc.error_open %}red{% else %}q{% endif %}">{{ acc.error|fa }}</span> <span class="q">({{ acc.error_at|jdt }})</span>{% else %}<span class="good">ندارد</span>{% endif %}</dd>
+  </dl></section>
+  <section class="sd-card"><h2>صف و کارگر</h2><dl class="sd-facts">
+    <dt>وضعیت</dt><dd>{% if health.stuck %}<span class="red">⚠ {{ health.stuck|fa }} کارِ عقب‌افتاده</span>{% else %}<span class="good">✔ کارِ عقب‌افتاده‌ای نیست</span>{% endif %}</dd>
+    <dt>آخرین اجرا</dt><dd>{{ health.worker_at|jdt }} <span class="q">(فقط وقتی کاری هست اجرا می‌شود)</span></dd>
+    <dt>در صف یا در حالِ ارسال</dt><dd>{{ health.queued|fa }} پیامکِ انبوه</dd>
+    <dt>گیرندهٔ مانده</dt><dd>{{ health.pending|money }}</dd>
+    <dt>متوقف</dt><dd>{% if health.paused %}<a class="red" href="{% url 'admin:app_smscampaign_changelist' %}?status__exact=paused">{{ health.paused|fa }}</a>{% else %}۰{% endif %}</dd>
+    <dt>منتظرِ تأییدِ شما</dt><dd>{% if health.approval %}<a href="{% url 'admin:app_smscampaign_changelist' %}?status__exact=approval"><b>{{ health.approval|fa }}</b></a>{% else %}۰{% endif %}</dd>
+    <dt>گزارشِ تحویلِ در راه</dt><dd>{{ health.waiting|money }}</dd>
+    <dt>پیامکِ تبلیغاتی نمی‌خواهند</dt><dd><a href="{% url 'admin:app_smsoptout_changelist' %}">{{ out_list|money }} شماره</a> · <a href="{% url 'admin:app_customuser_changelist' %}?no_marketing_sms__exact=1">{{ out_users|money }} کاربر</a></dd>
+  </dl></section>
+</div>
+
+<h2 class="sec">امروز، ۷ روز و ۳۰ روز</h2>
+<div class="sd-grid">{% for v in views %}<section class="sd-card"><h3>{{ v.label }} <span class="q">{% if v.key == 'today' %}{{ v.to }}{% else %}{{ v.from }} تا {{ v.to }}{% endif %}</span></h3>
+  <table><thead><tr><th></th><th>کدِ ورود</th><th>انبوه</th><th>آزمایشی</th></tr></thead><tbody>
+  <tr><th scope="row"><b>کلِ فرستاده</b></th>{% for s in v.all %}<td{% if not s.total %} class="zero"{% endif %}>{% if s.total %}<a href="{{ s.href }}"><b>{{ s.total|money }}</b></a>{% else %}۰{% endif %}</td>{% endfor %}</tr>
+  {% for line in v.lines %}<tr><th scope="row"><i class="k b-{{ line.key }}"></i>{{ line.label }}</th>{% for x in line.cells %}<td{% if not x.n %} class="zero"{% endif %}>{% if x.n %}<a href="{{ x.href }}">{{ x.n|money }}</a>{% else %}۰{% endif %}</td>{% endfor %}</tr>{% endfor %}
+  <tr><th scope="row">نرخِ تحویل</th>{% for s in v.all %}<td>{% if s.rate is None %}—{% else %}{{ s.rate|percent }}٪{% endif %}</td>{% endfor %}</tr>
+  <tr><th scope="row">هزینه</th>{% for s in v.all %}<td>{{ s.cost|num:'—' }}</td>{% endfor %}</tr></tbody></table></section>{% endfor %}</div>
+<p class="q">نرخِ تحویل فقط از پیامک‌هایی است که نتیجهٔ قطعی دارند (رسید، نرسید، فهرستِ سیاه). «در انتظارِ گزارش» یعنی sms.ir پذیرفته و هنوز خبری از گوشی نیامده؛ تا ۴۸ ساعت پرسیده می‌شود. این سه کارت از فیلترِ پایین اثر نمی‌گیرند.</p>
+
+<h2 class="sec" id="filter">جزئیات با فیلتر</h2>
+<section class="sd-card full">
+  <div class="sd-acts" style="margin-bottom:10px">{% for k, label, href, on in f.periods %}<a class="sd-btn{% if on %} on{% endif %}" {% if on %}aria-current="true"{% endif %} href="{{ href }}#filter">{{ label }}</a>{% endfor %}</div>
+  <form method="get" action="#filter" class="sd-filter">
+    <div><label for="sd-from">از (شمسی)</label><input id="sd-from" name="from" value="{{ f.from }}" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۰۱" dir="ltr"></div>
+    <div><label for="sd-to">تا</label><input id="sd-to" name="to" value="{{ f.to }}" inputmode="numeric" placeholder="۱۴۰۵/۱۰/۳۰" dir="ltr"></div>
+    <div><label for="sd-type">نوع</label><select id="sd-type" name="type">{% for k, label in f.types %}<option value="{{ k }}"{% if k == f.type %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="sd-status">وضعیت</label><select id="sd-status" name="status">{% for k, label in f.statuses %}<option value="{{ k }}"{% if k == f.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="sd-m">بازاریاب</label><select id="sd-m" name="marketer">{% for k, label in f.marketers %}<option value="{{ k }}"{% if k == f.marketer %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div style="flex:0 0 auto"><button class="sd-btn main" type="submit">نمایش</button> <a class="sd-btn" href="?#filter">پاک‌کردن</a></div>
+  </form>
+</section>
+<div class="sd-grid tiles">
+  <div class="sd-tile"><b><a href="{{ t_href }}">{{ t.total|money }}</a></b><span>کلِ فرستاده</span></div>
+  {% for x in t_links %}<div class="sd-tile"><b>{% if x.href %}<a href="{{ x.href }}">{{ x.n|money }}</a>{% else %}{{ x.n|money }}{% endif %}</b><span><i class="k b-{{ x.key }}"></i>{{ x.label }}</span></div>{% endfor %}
+  <div class="sd-tile"><b>{% if t.rate is None %}—{% else %}{{ t.rate|percent }}٪{% endif %}</b><span>نرخِ تحویل</span></div>
+  <div class="sd-tile"><b><a href="{{ t_href }}">{{ t.cost|num:'—' }}</a></b><span>هزینه (واحدِ اعتبار)</span></div>
+</div>
+<section class="sd-card full"><h2>پیامک‌ها در هر {% if chart.cols|length < 14 and chart.cols.0.p.start != chart.cols.0.p.end %}ماه{% else %}روز{% endif %}</h2>{% include "sms/_chart.html" %}</section>
+<div class="sd-grid two">
+  <section class="sd-card"><h2>اعتبار در زمان</h2>{% include "sms/_credit.html" %}</section>
+  <section class="sd-card"><h2>سلامتِ کدِ ورود</h2>
+    {% if codes.t.total %}<div class="sd-grid tiles">
+      <div class="sd-tile"><b><a href="{{ codes_href }}">{{ codes.t.total|money }}</a></b><span>درخواست</span></div>
+      <div class="sd-tile"><b>{{ codes.accepted|money }}</b><span>sms.ir پذیرفت</span></div>
+      <div class="sd-tile"><b><a href="{{ codes_links.0.href }}">{{ codes.t.delivered|money }}</a></b><span>به گوشی رسید</span></div>
+      <div class="sd-tile"><b>{% if codes.avg is None %}—{% else %}{{ codes.avg|dur }}{% endif %}</b><span>میانگینِ زمانِ رسیدن</span></div></div>
+    {% include "sms/_split.html" with links=codes_links %}
+    <p class="q">{% for k in codes.kinds %}<a href="{{ k.href }}">{{ k.label }}: {{ k.total|money }}</a>{% if not forloop.last %} · {% endif %}{% endfor %}{% if codes.max is not None %} · کندترین: {{ codes.max|dur }}{% endif %}{% if codes.fallback %} · {{ codes.fallback|fa }} بار با گوشی جایگزین شد{% endif %}</p>
+    {% if codes.reasons %}<h3 style="margin-top:10px !important">چرا نرسید؟</h3><table><tbody>{% for r in codes.reasons %}<tr><th scope="row">{{ r.reason|default:'نامشخص'|fa }}</th><td><a href="{{ r.href }}">{{ r.n|money }}</a></td></tr>{% endfor %}</tbody></table>{% else %}<p class="good">✔ در این بازه هیچ کدی ناموفق نبوده است.</p>{% endif %}
+    {% else %}<p class="q">در این بازه هنوز کدی با sms.ir فرستاده نشده است. با اولین ثبت‌نام یا «فراموشیِ رمز»، آمار این‌جا می‌آید.</p>{% endif %}
+    {% if codes.phone.all %}<p class="q">با روشِ قبلی (گوشی) در همین بازه: <a href="{{ phone_links.all }}">{{ codes.phone.all|money }} کد</a>، <a href="{{ phone_links.sent }}">{{ codes.phone.sent|money }} فرستاده</a>، <a href="{{ phone_links.failed }}">{{ codes.phone.failed|money }} نرفته</a>.</p>{% endif %}
+  </section>
+</div>
+<section class="sd-card full"><h2>پیامک‌های انبوه <span class="q">({% if n_camps > camps|length %}{{ camps|length|fa }} تای تازه از {% endif %}{{ n_camps|fa }})</span></h2>
+  {% if camps %}<div class="sd-scroll"><table class="sd-cardrows"><thead><tr><th>عنوان</th><th>سازنده</th><th>ساخته‌شده</th><th>وضعیت</th><th>رفته / گیرنده</th><th>نتیجه</th><th>نرخِ تحویل</th><th>هزینه</th></tr></thead><tbody>
+  {% for c in camps %}<tr><td class="head"><a href="{% url 'admin:app_smscampaign_change' c.pk %}">{{ c.title }}</a></td><td data-t="سازنده"><span>{% if c.owner_link %}{{ c.owner_link.marketer.full_name }}{% else %}<span class="ltr">{{ c.maker }}</span>{% endif %}</span></td><td data-t="ساخته‌شده"><span>{{ c.created_at|jdt }}</span></td>
+    <td data-t="وضعیت"><span><span class="sd-chip {% if c.status == 'done' %}good{% elif c.status == 'paused' or c.status == 'rejected' %}red{% elif c.status == 'approval' %}amber{% endif %}">{{ c.get_status_display }}</span>{% if c.last_error %}<br><span class="q">{{ c.last_error|fa }}</span>{% endif %}</span></td>
+    <td data-t="رفته / گیرنده"><span><a href="{{ c.sent_url }}">{{ c.stat.total|money }}</a> / {{ c.aim|money }} <span class="q">({{ c.progress|fa }}٪)</span></span></td><td data-t="نتیجه"{% if not c.stat.total %} class="none"{% endif %}>{% if c.stat.total %}{% include "sms/_split.html" with links=c.links %}{% else %}—{% endif %}</td>
+    <td data-t="نرخِ تحویل"><span>{% if c.stat.rate is None %}—{% else %}{{ c.stat.rate|percent }}٪{% endif %}</span></td><td data-t="هزینه"><span>{{ c.stat.cost|num:'—' }}</span></td></tr>{% endfor %}</tbody></table></div>
+  <p class="q">عددهای هر ردیف مالِ کلِ همان ارسال است، نه فقط این بازه. <a href="{% url 'admin:app_smscampaign_changelist' %}">همهٔ پیامک‌های انبوه</a></p>
+  {% else %}<p class="q">در این بازه پیامکِ انبوهی نیست.{% if can_add %} <a href="{% url 'admin:app_smscampaign_add' %}">اولین پیامکِ انبوه را بسازید</a>.{% endif %}</p>{% endif %}
+</section>
+<section class="sd-card full"><h2>مصرفِ بازاریابان</h2>
+  {% if usage %}<div class="sd-scroll"><table class="sd-cardrows"><thead><tr><th>بازاریاب</th><th>فرستاده</th><th>نتیجه</th><th>نرخِ تحویل</th><th>هزینه</th><th>سقفِ امروز</th><th>سقفِ این ماه</th></tr></thead><tbody>
+  {% for u in usage %}<tr><td class="head"><a href="{% url 'admin:field_marketing_fieldmarketer_change' u.m.pk %}">{{ u.m.full_name }}</a>{% if not u.m.can_send_bulk_sms %} <span class="sd-chip">اجازه خاموش</span>{% endif %}</td>
+    <td data-t="فرستاده">{% if u.s.total %}<a href="{{ u.href }}">{{ u.s.total|money }}</a>{% else %}<span>۰</span>{% endif %}</td><td data-t="نتیجه"{% if not u.s.total %} class="none"{% endif %}>{% if u.s.total %}{% include "sms/_split.html" with links=u.links %}{% else %}—{% endif %}</td>
+    <td data-t="نرخِ تحویل"><span>{% if u.s.rate is None %}—{% else %}{{ u.s.rate|percent }}٪{% endif %}</span></td><td data-t="هزینه"><span>{{ u.s.cost|num:'—' }}</span></td>
+    <td data-t="سقفِ امروز"><span>{{ u.day|money }} از {{ u.m.sms_daily_cap|money }}</span></td><td data-t="سقفِ این ماه"><span>{{ u.month|money }} از {{ u.m.sms_monthly_cap|money }}</span></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="q">هیچ بازاریابی در این بازه پیامک نفرستاده و اجازهٔ پیامکِ انبوه هم برای کسی روشن نیست. در صفحهٔ <a href="{% url 'admin:field_marketing_fieldmarketer_changelist' %}">هر بازاریاب</a>، بخشِ «پیامکِ انبوه»، روشنش کنید.</p>{% endif %}
+</section>
+<p class="q">ساعتِ این صفحه: {{ now|jdt }}. عددها از دیتابیسِ چغرند؛ خودِ صفحه به sms.ir وصل نمی‌شود.</p>
+</div>{% endblock %}

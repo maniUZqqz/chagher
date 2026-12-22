@@ -115,7 +115,7 @@
 - `views_b2c.py` — ورزشکارِ شخصی (پروفایل، وضعیت، قابلیت‌ها).
 - `views_coach.py`, `coach_profiles.py`, `coach_templates.py` — ابزارهای مربی (ورزشکاران، صفِ تمدید، تمپلیت).
 - `views_panel.py` + `templates/app/panel/*` — پنلِ وب (همان قابلیت‌ها در مرورگرِ گوشی).
-- `payment_gateway.py` — درگاه‌ها؛ `sms_service.py`/`sms_hook.py`/`sms_gateway.py` — پیامک (روشِ قبلی)؛ `sms_provider.py`، `smsir.py`، `sms_bulk.py`، `models_sms.py`، `admin_sms.py` — انتخابِ روش، sms.ir و پیامکِ انبوه (بخشِ ۱۷).
+- `payment_gateway.py` — درگاه‌ها؛ `sms_service.py`/`sms_hook.py`/`sms_gateway.py` — پیامک (روشِ قبلی)؛ `sms_provider.py`، `smsir.py`، `sms_bulk.py`، `models_sms.py`، `admin_sms.py` — انتخابِ روش، sms.ir و پیامکِ انبوه؛ `sms_stats.py`، `admin_sms_dash.py` — داشبوردِ پیامک (بخشِ ۱۷).
 - `ai_bridge.py` — «پلِ شنونده» (کارگرِ محلی کارهای AI را از سرور می‌گیرد).
 - `pricing.py` — قاعده‌های قیمت؛ `branding.py` — مهرِ برندِ لوگو؛ `permissions.py`/`throttling.py` — دسترسی و محدودیتِ نرخ.
 - `admin.py`، `admin_layout.py` — ادمین و چیدمانِ گروه‌بندیِ منو.
@@ -415,4 +415,5 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 - **قاعده:** هیچ ارسالِ انبوهی در درخواستِ وب نیست؛ دستهٔ بی‌پاسخ «نامعلوم» می‌ماند و خودکار تکرار نمی‌شود؛ فهرستِ لغو و مالکیتِ مشتری پیش از هر دسته دوباره سنجیده می‌شود.
 - **پیش از رفتنِ کدِ ورود به sms.ir** فرمِ تنظیمات قالب را با `sms_provider.read_template` می‌خواند؛ تأییدنشده ⇒ انتخاب رد می‌شود. زمانِ گذشته (`sms_bulk.is_late`) در تأیید/ادامه تصمیمِ روشن می‌خواهد و
   هزینهٔ نامعلوم تیکِ جدا. `SMSSettings.phone_stalled` خوابیدنِ برنامهٔ گوشی را در صفحه و منوی ادمین نشان می‌دهد.
-
+- **داشبورد (chgsmsdash):** `/admin/sms/` (`admin_sms_dash.py`) و `/marketer/sms/` (`field_marketing/views_sms.py`) هر دو از `app/sms_stats.py` می‌خوانند؛ برشِ داده یک `Scope` است و عدد و ردیف‌هایش یک کوئری‌اند.
+  برشِ بازاریاب همیشه از نشست به خودش قفل می‌شود. کارگر وضعیتِ تحویلِ کد و انبوه را (فقط GET، تا ۴۸ ساعت) و `SMSCreditSnapshot` را می‌نویسد؛ صفحه‌ها هیچ درخواستِ شبکه‌ای ندارند.

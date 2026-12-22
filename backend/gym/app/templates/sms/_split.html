@@ -1,0 +1,3 @@
+{% load fm_tags %}{% comment %}chgsmsdash — نوارِ باریکِ سهمِ هر نتیجه با عددهای پیونددار زیرش (links: فهرستِ {key,label,n,href}).{% endcomment %}
+<div><div class="sd-split" aria-hidden="true">{% for x in links %}{% if x.n %}<i class="b-{{ x.key }}" style="flex-grow:{{ x.n|stringformat:'d' }}"></i>{% endif %}{% endfor %}</div>
+<span class="q">{% for x in links %}{% if x.n %}<a href="{{ x.href }}"><i class="k b-{{ x.key }}"></i>{{ x.label }} {{ x.n|money }}</a> {% endif %}{% endfor %}</span></div>

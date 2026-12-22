@@ -1,0 +1,11 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgsmsdash — مشتری‌های پذیرفتهٔ بازاریاب که پیامک می‌گیرند (show=in) یا نمی‌خواهند (show=out).{% endcomment %}
+{% block title %}مشتری‌های پیامک{% endblock %}
+{% block head %}{% include "sms/_style.html" %}{% endblock %}
+{% block content %}<div class="sd"><h1>{% if show == 'out' %}مشتری‌هایی که پیامک نمی‌خواهند{% else %}مشتری‌هایی که پیامک می‌گیرند{% endif %}</h1>
+<div class="sd-acts"><a class="sd-btn" href="{% url 'field_marketing:sms' %}">برگشت</a><a class="sd-btn{% if show != 'out' %} on{% endif %}" href="?show=in">می‌گیرند</a><a class="sd-btn{% if show == 'out' %} on{% endif %}" href="?show=out">نمی‌خواهند</a></div>
+<section class="sd-card full"><p class="q">{{ pager.paginator.count|money }} نفر</p>
+{% if pager.object_list %}<div class="sd-scroll"><table><thead><tr><th>نام</th><th>شماره</th></tr></thead><tbody>{% for c, phone in people %}<tr><td><a href="{% url 'field_marketing:customer' c.pk %}">{{ c.full_name|default:'بی‌نام' }}</a></td><td><span class="ltr">{{ phone }}</span></td></tr>{% endfor %}</tbody></table></div>
+{% if pager.paginator.num_pages > 1 %}<nav class="sd-pages" aria-label="صفحه‌ها">{% if pager.has_previous %}<a class="sd-btn" href="?show={{ show }}&amp;p={{ pager.previous_page_number }}">قبلی</a>{% endif %}<span>صفحهٔ {{ pager.number|fa }} از {{ pager.paginator.num_pages|fa }}</span>{% if pager.has_next %}<a class="sd-btn" href="?show={{ show }}&amp;p={{ pager.next_page_number }}">بعدی</a>{% endif %}</nav>{% endif %}
+{% else %}<p class="q">{% if show == 'out' %}هیچ‌کدام از مشتری‌هایتان پیامکِ تبلیغاتی را نبسته است.{% else %}هنوز مشتریِ پذیرفته‌ای با شماره ندارید؛ اول مشتری ثبت کنید.{% endif %}</p>{% endif %}</section></div>{% endblock %}

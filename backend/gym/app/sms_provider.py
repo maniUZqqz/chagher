@@ -8,6 +8,7 @@
 """
 import logging
 import threading
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -63,6 +64,18 @@ def _log(kind, phone, **values):
         logger.error('گزارشِ sms.ir ثبت نشد (%s)', type(exc).__name__)
 
 
+def _error_state(exc):
+    """حالتِ ردیفِ گزارش از روی خطا: نامعلوم، فهرستِ سیاه (۱۱۵) یا ناموفق."""
+    return SMSProviderLog.UNCERTAIN if exc.uncertain else SMSProviderLog.BLACKLIST if exc.status == 115 else SMSProviderLog.FAILED
+
+
+def _first_poll(message_id):
+    """فیلدهای ردیفِ پذیرفته‌شده: حالتِ «فرستاده شد» و اولین زمانِ پرسیدنِ تحویل (بی‌شناسه ⇒ پرسیده نمی‌شود)."""
+    from .sms_bulk import POLL_MINUTES
+    return {'state': SMSProviderLog.SENT,
+            'next_poll_at': timezone.now() + timedelta(minutes=POLL_MINUTES[0]) if message_id else None}
+
+
 def _send_smsir(phone, code, kind, ttl):
     """کد را با قالبِ verify می‌فرستد؛ شکست ⇒ ثبت برای مالک، بعد برنامهٔ گوشی (اگر گزینه‌اش روشن است) یا SMSSendError."""
     st = SMSSettings.get_solo()
@@ -75,9 +88,9 @@ def _send_smsir(phone, code, kind, ttl):
         st.note_error(exc.message)
         if st.fallback_to_phone:
             _enqueue_phone(phone, code, kind, ttl)
-            _log(kind, phone, ok=False, fallback=True, status_code=exc.status, error=exc.message)
+            _log(kind, phone, ok=False, fallback=True, status_code=exc.status, error=exc.message, state=_error_state(exc))
             return
-        _log(kind, phone, ok=False, status_code=exc.status, error=exc.message)
+        _log(kind, phone, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
         note_send_failed(phone, 'reset' if kind == 'password_reset' else 'register')
         message = _USER_MESSAGES.get(exc.status) or (UNCERTAIN if exc.uncertain else UNAVAILABLE)
         if exc.status not in _USER_MESSAGES:
@@ -85,7 +98,7 @@ def _send_smsir(phone, code, kind, ttl):
         raise SMSSendError(message) from None
     cache.delete(_DOWN_KEY)
     st.note_ok(res['cost'])
-    _log(kind, phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'])
+    _log(kind, phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
 
 
 def send_registration_code(phone, code, ttl):
@@ -199,10 +212,10 @@ def send_test(phone, kind):
             res = st.client().verify(phone, st.verify_template_id, {st.verify_param.strip(): '1234'})
     except SmsIrError as exc:
         st.note_error(exc.message)
-        _log('test', phone, ok=False, status_code=exc.status, error=exc.message)
+        _log('test', phone, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
         raise
     st.note_ok(res['cost'])
     if kind == 'bulk' and res['cost']:
         SMSSettings.objects.filter(pk=st.pk).update(learned_part_cost=(res['cost'] / parts(TEST_TEXT)[0]).quantize(Decimal('0.001')))
-    _log('test', phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'])
+    _log('test', phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
     return res

@@ -1,0 +1,13 @@
+{% load fm_tags %}{% comment %}chgsmsdash — نمودارِ «اعتبار در زمان» (credit از sms_stats.credit_chart)؛ فقط خواندن‌های واقعی. کمتر از دو نقطه ⇒ جملهٔ راهنما.{% endcomment %}
+{% if credit.line %}
+<div class="sd-chart sd-line" role="img" aria-label="اعتبارِ حساب از {{ credit.first|jdt }} تا {{ credit.end|jdt }}؛ آخرین مقدار {{ credit.last.1|num }}">
+  <div class="sd-plot">
+    <div class="g" style="top:0"><span>{{ credit.top|num }}</span></div>
+    {% if credit.low %}<div class="low" style="top:{{ credit.low }}%"><span>مرزِ هشدار</span></div>{% endif %}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="{{ credit.line }}"/></svg>
+    {% for d in credit.dots %}<span class="sd-dot" style="left:{{ d.x }}%;top:{{ d.y }}%" title="{{ d.at|jdt }}: {{ d.credit|num }}"></span>{% endfor %}
+  </div>
+  <div class="sd-ends"><span>{{ credit.first|jdt }}</span><span>{{ credit.end|jdt }}</span></div>
+</div>
+{% else %}<p class="q">تاریخچهٔ اعتبار از نصبِ همین داشبورد ثبت می‌شود و گذشته‌ای ساخته نشده است. {% if credit.n %}تا حالا یک بار خوانده شده؛ با خواندنِ بعدی خط کشیده می‌شود.{% else %}با اولین خواندنِ اعتبار (دستِ‌کم هر ۶ ساعت) نمودار شروع می‌شود.{% endif %}</p>{% endif %}
+{% if credit.rows %}<details><summary>جدولِ خواندن‌های اعتبار ({{ credit.n|fa }} بار)</summary><div class="sd-scroll"><table><thead><tr><th>زمان</th><th>اعتبار</th></tr></thead><tbody>{% for at, value in credit.rows %}<tr><td>{{ at|jdt }}</td><td>{{ value|num }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}

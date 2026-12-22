@@ -1,0 +1,10 @@
+{% extends "admin/base_site.html" %}
+{% load fm_tags %}
+{% comment %}chgsmsdash — ردیف‌های پشتِ یک عددِ داشبوردِ پیامک (شمارهٔ ماسک‌شده، بی‌کد).{% endcomment %}
+{% block extrastyle %}{{ block.super }}{% include "sms/_style.html" with dark=1 %}{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">خانه</a> › <a href="{% url 'admin:sms_dashboard' %}">داشبوردِ پیامک</a> › ردیف‌ها</div>{% endblock %}
+{% block content %}<div class="sd" id="content-main">
+<p><b>{{ what|fa }}</b></p>
+<div class="sd-acts"><a class="sd-btn" href="{% url 'admin:sms_dashboard' %}">برگشت به داشبورد</a>{% if export %}<a class="sd-btn" href="{{ export }}">اکسلِ همین برش</a>{% endif %}{% if camp %}<a class="sd-btn" href="{% url 'admin:app_smscampaign_change' camp.pk %}">صفحهٔ «{{ camp.title }}»</a>{% endif %}</div>
+{% include "sms/_rows.html" with admin=1 %}
+</div>{% endblock %}

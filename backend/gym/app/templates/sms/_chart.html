@@ -1,0 +1,17 @@
+{% load fm_tags %}{% comment %}chgsmsdash — نمودارِ میله‌ایِ پشته‌ای (chart از sms_stats.stacked_chart): هر میله پیوندِ ردیف‌های همان روز است، راهنمای شناور با اشاره/فوکوس و جدولِ همان داده.{% endcomment %}
+{% if not chart.any %}<p class="q">در این بازه پیامکی فرستاده نشده است. با اولین ارسال، نمودار این‌جا پر می‌شود.</p>{% else %}
+<ul class="sd-legend">{% for k, label in chart.buckets %}<li><i class="k b-{{ k }}"></i>{{ label }}</li>{% endfor %}</ul>
+<div class="sd-chart" role="group" aria-label="پیامک‌ها در هر روز به تفکیکِ نتیجه؛ جدولِ همین داده زیرِ نمودار است">
+  <div class="sd-plot">
+    <div class="g" style="top:0"><span>{{ chart.top|money }}</span></div>{% if chart.half %}<div class="g" style="top:50%"><span>{{ chart.half|money }}</span></div>{% endif %}
+    <div class="sd-cols{% if chart.cols|length > 45 %} many{% endif %}">
+    {% for c in chart.cols %}{% if c.p.total %}<a class="sd-col" href="{{ c.href }}" aria-label="{{ c.p.label }}: {{ c.p.total|fa }} پیامک{% for s in c.segs %}، {{ s.label }} {{ s.n|fa }}{% endfor %}">
+      <span class="sd-bar{% if c.thin %} thin{% endif %}" style="height:{{ c.h }}%">{% for s in c.segs %}<i class="b-{{ s.key }}" style="flex-grow:{{ s.grow|stringformat:'d' }}"></i>{% endfor %}</span>
+      <span class="sd-tip {{ c.side }}"><b>{{ c.p.label }}</b> · {{ c.p.total|money }} پیامک{% for s in c.segs %}<br><i class="k b-{{ s.key }}"></i>{{ s.label }}: {{ s.n|money }}{% endfor %}{% if c.p.cost is not None %}<br>هزینه: {{ c.p.cost|num }}{% endif %}</span>
+      {% if c.tick %}<span class="sd-tick">{{ c.p.short }}</span>{% endif %}</a>{% else %}<span class="sd-col">{% if c.tick %}<span class="sd-tick">{{ c.p.short }}</span>{% endif %}</span>{% endif %}{% endfor %}
+    </div>
+  </div>
+</div>
+<details><summary>جدولِ همین نمودار</summary><div class="sd-scroll"><table><thead><tr><th>روز</th><th>کل</th>{% for k, label in chart.buckets %}<th>{{ label }}</th>{% endfor %}<th>هزینه</th></tr></thead><tbody>
+  {% for c in chart.cols reversed %}{% if c.p.total %}<tr><th scope="row">{{ c.p.label }}</th><td><a href="{{ c.href }}">{{ c.p.total|money }}</a></td>{% for x in c.cells %}<td{% if not x.n %} class="zero"{% endif %}>{% if x.n %}<a href="{{ x.href }}">{{ x.n|money }}</a>{% else %}۰{% endif %}</td>{% endfor %}<td>{{ c.p.cost|num:'—' }}</td></tr>{% endif %}{% endfor %}
+</tbody></table></div></details>{% endif %}

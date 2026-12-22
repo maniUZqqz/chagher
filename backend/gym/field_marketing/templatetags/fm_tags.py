@@ -1,4 +1,4 @@
-"""فیلترهای قالبِ پنل و گزارش‌های بازاریاب: fa (رقمِ فارسی)، money (مبلغ)، percent (درصد)، jd/jdt (تاریخ/زمانِ جلالی)، bar (عرضِ نوار)."""
+"""فیلترهای قالبِ پنل و گزارش‌های بازاریاب: fa (رقمِ فارسی)، money (مبلغ)، percent (درصد)، num (عددِ اعشاری)، dur (مدت)، jd/jdt (تاریخ/زمانِ جلالی)، bar (عرضِ نوار)."""
 from django import template
 
 from field_marketing import fmt
@@ -16,6 +16,18 @@ def fa(value):
 def money(value):
     """مبلغ با جداکنندهٔ هزارگان و رقمِ فارسی."""
     return fmt.money(value)
+
+
+@register.filter
+def num(value, empty='نامعلوم'):
+    """عددِ اعتبار/هزینه (اعشاری) با رقمِ فارسی؛ خالی ⇒ empty (chgsmsdash)."""
+    return fmt.number(value, empty)
+
+
+@register.filter
+def dur(value):
+    """ثانیه ⇒ «۳ دقیقه و ۱۲ ثانیه» (chgsmsdash)."""
+    return fmt.duration(value)
 
 
 @register.filter

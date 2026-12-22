@@ -174,11 +174,15 @@ def grouped_app_list(request, app_label=None):
                 if b:
                     m = dict(m, name=m['name'] + b)
             models.append(m)
+        if 'smssettings' in names and models:
+            from . import admin_sms_dash          # chgsmsdash: داشبورد اولین ردیفِ «✉️ پیامک»
+            if admin_sms_dash.allowed(request.user):
+                models.insert(0, admin_sms_dash.menu_item())
         if models:
             out.append({
                 'name': title,
                 'app_label': 'grp_%d' % len(out),
-                'app_url': models[0].get('_app_url', '/admin/'),
+                'app_url': next((m['_app_url'] for m in models if m.get('_app_url')), '/admin/'),
                 'has_module_perms': True,
                 'models': models,
             })

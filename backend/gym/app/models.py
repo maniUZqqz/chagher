@@ -3528,5 +3528,5 @@ class CoachTemplate(models.Model):
 
 # chgsms (۱۴۰۵/۱۰/۰۱): روشِ ارسالِ پیامک، حسابِ sms.ir و پیامکِ انبوه — کد در models_sms.py؛ این‌جا فقط به اپ معرفی می‌شوند
 from .models_sms import (  # noqa: E402,F401
-    SMSBatch, SMSCampaign, SMSOptOut, SMSProviderLog, SMSRecipient, SMSSettings,
+    SMSBatch, SMSCampaign, SMSCreditSnapshot, SMSOptOut, SMSProviderLog, SMSRecipient, SMSSettings,
 )

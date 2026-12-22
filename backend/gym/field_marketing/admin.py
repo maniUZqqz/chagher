@@ -29,7 +29,7 @@ MARKETER_LOGGED = ['full_name', 'phone', 'username', 'is_active', 'must_change_p
                    'can_add_customers', 'can_add_notes'] + [f for f, _, _ in VISIBILITY_FLAGS] + \
                   ['chagher_user', 'can_request_topup', 'can_create_discount_codes', 'max_discount_percent', 'max_code_uses',
                    'max_active_codes'] + \
-                  ['can_send_bulk_sms', 'sms_daily_cap', 'sms_monthly_cap', 'sms_needs_approval']            # chgsms
+                  ['can_send_bulk_sms', 'sms_daily_cap', 'sms_monthly_cap', 'sms_needs_approval', 'see_sms_credit']            # chgsms
 CUSTOMER_LOGGED = ['marketer', 'user', 'full_name', 'phone', 'role', 'gym_name', 'city', 'status', 'tags', 'next_follow_up', 'source',
                    'claim_state', 'fee_eligible', 'commission_from']
 PLAN_LOGGED = ['title', 'status', 'period_start', 'period_end', 'goals', 'target_areas', 'segments', 'channels', 'materials', 'kpi_notes',
@@ -182,7 +182,7 @@ class FieldMarketerAdmin(admin.ModelAdmin):
                                          'description': 'شارژ فقط با تأییدِ شما در «درخواست‌های شارژ» انجام می‌شود و به کیفِ توکنِ همین حسابِ چغر '
                                                         'می‌رود. کدهای تخفیفِ بازاریاب به نامِ همین حساب ساخته می‌شوند (کمیسیونِ سازنده: صفر).'}),
         # chgsms
-        ('پیامکِ انبوه', {'fields': ('can_send_bulk_sms', 'sms_needs_approval', 'sms_daily_cap', 'sms_monthly_cap'),
+        ('پیامکِ انبوه', {'fields': ('can_send_bulk_sms', 'sms_needs_approval', 'sms_daily_cap', 'sms_monthly_cap', 'see_sms_credit'),
                           'description': 'فقط به مشتری‌های پذیرفتهٔ خودش. پیش‌فرض خاموش است و هر پیامک تأییدِ شما را می‌خواهد.'}),
         ('کارنامه', {'fields': ('stats_panel', 'owner_notes', 'created_at_j')}),
     )

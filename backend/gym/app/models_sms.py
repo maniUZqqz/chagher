@@ -49,6 +49,7 @@ class SMSSettings(models.Model):
     last_ok_at = models.DateTimeField('آخرین ارتباطِ موفق', null=True, blank=True, editable=False)
     last_error = models.CharField('آخرین خطا', max_length=300, blank=True, editable=False)
     last_error_at = models.DateTimeField('زمانِ آخرین خطا', null=True, blank=True, editable=False)
+    worker_at = models.DateTimeField('آخرین اجرای کارگر', null=True, blank=True, editable=False)
     updated_at = models.DateTimeField('آخرین تغییر', auto_now=True)
 
     class Meta:
@@ -104,9 +105,11 @@ class SMSSettings(models.Model):
         SMSSettings.objects.filter(pk=self.pk).update(last_error=str(message)[:300], last_error_at=timezone.now())
 
     def note_credit(self, value):
-        """اعتبارِ تازه‌خوانده را ثبت می‌کند (None ⇒ هیچ)."""
+        """اعتبارِ تازه‌خوانده را ثبت می‌کند و یک نقطه در تاریخچهٔ اعتبار (SMSCreditSnapshot) می‌گذارد (None ⇒ هیچ)."""
         if value is not None:
-            SMSSettings.objects.filter(pk=self.pk).update(credit=value, credit_at=timezone.now())
+            now = timezone.now()
+            SMSSettings.objects.filter(pk=self.pk).update(credit=value, credit_at=now)
+            SMSCreditSnapshot.objects.create(at=now, credit=value)
 
     @property
     def uses_smsir(self):
@@ -171,6 +174,22 @@ class SMSSettings(models.Model):
         if not self.smsir_key_enc:
             return 'کلیدِ API ِ sms.ir وارد نشده است.'
         return '' if self.line_number else 'شمارهٔ خط برای پیامکِ انبوه انتخاب نشده است.'
+
+
+class SMSCreditSnapshot(models.Model):
+    """chgsmsdash — یک بار خواندنِ واقعیِ اعتبار از sms.ir (برای نمودارِ «اعتبار در زمان»)؛ عددِ برآوردی هیچ‌وقت این‌جا نمی‌آید."""
+    at = models.DateTimeField('زمان', default=timezone.now, db_index=True)
+    credit = models.DecimalField('اعتبار', max_digits=16, decimal_places=3)
+
+    class Meta:
+        """به ترتیبِ زمان."""
+        verbose_name = 'نقطهٔ اعتبار'
+        verbose_name_plural = 'تاریخچهٔ اعتبار'
+        ordering = ['at', 'id']
+
+    def __str__(self):
+        """مقدارِ اعتبار."""
+        return str(self.credit)
 
 
 class SMSOptOut(models.Model):
@@ -286,6 +305,10 @@ class SMSRecipient(models.Model):
     message_id = models.BigIntegerField('شناسهٔ پیام', null=True, blank=True)
     delivery = models.PositiveSmallIntegerField('کدِ تحویل', null=True, blank=True)
     error = models.CharField('توضیح', max_length=200, blank=True)
+    # chgsmsdash: زمانِ فرستادن (هم‌راه با دسته؛ برگشت به صف ⇒ خالی)، زمانِ رسیدن به گوشی و سهمِ هزینه؛ همهٔ شمارش‌های داشبورد روی همین‌هاست
+    sent_at = models.DateTimeField('زمانِ فرستادن', null=True, blank=True, db_index=True)
+    delivered_at = models.DateTimeField('زمانِ رسیدن', null=True, blank=True)
+    cost = models.DecimalField('هزینه', max_digits=12, decimal_places=3, null=True, blank=True)
 
     class Meta:
         """قید: هر شماره یک بار؛ ایندکس برای برداشتنِ صف."""
@@ -303,6 +326,8 @@ class SMSRecipient(models.Model):
 class SMSProviderLog(models.Model):
     """گزارشِ هر ارسالِ تکی با sms.ir (کدِ ورود، فراموشیِ رمز، آزمایشی): موفق/ناموفق با شمارهٔ ماسک‌شده؛ خودِ کد هیچ‌وقت ثبت نمی‌شود."""
     KIND_CHOICES = [('register', 'کدِ ثبت‌نام'), ('password_reset', 'فراموشیِ رمز'), ('test', 'آزمایشی')]
+    #: همان حالت‌های گیرندهٔ انبوه، تا هر دو در داشبورد یک‌جور شمرده شوند
+    SENT, DELIVERED, UNDELIVERED, FAILED, BLACKLIST, UNCERTAIN = 'sent', 'delivered', 'undelivered', 'failed', 'blacklist', 'uncertain'
 
     created_at = models.DateTimeField('زمان', default=timezone.now, db_index=True)
     kind = models.CharField('نوع', max_length=20, choices=KIND_CHOICES)
@@ -313,6 +338,11 @@ class SMSProviderLog(models.Model):
     message_id = models.BigIntegerField('شناسهٔ پیام', null=True, blank=True)
     cost = models.DecimalField('هزینه', max_digits=12, decimal_places=3, null=True, blank=True)
     error = models.CharField('خطا', max_length=300, blank=True)
+    # chgsmsdash: وضعیتِ تحویل از GET /send/{messageId}؛ کارگر تا وضعیتِ نهایی یا ۴۸ ساعت می‌پرسد
+    state = models.CharField('وضعیت', max_length=11, choices=SMSRecipient.STATE_CHOICES, blank=True, default='', db_default='', db_index=True)
+    delivery = models.PositiveSmallIntegerField('کدِ تحویل', null=True, blank=True)
+    delivered_at = models.DateTimeField('زمانِ رسیدن', null=True, blank=True)
+    next_poll_at = models.DateTimeField('پرسیدنِ بعدیِ تحویل', null=True, blank=True, db_index=True)
 
     class Meta:
         """تازه‌ترین بالا."""

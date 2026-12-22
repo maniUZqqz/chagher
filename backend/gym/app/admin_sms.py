@@ -19,22 +19,21 @@ from django.views.decorators.http import require_POST
 
 from field_marketing import fmt
 
-from . import sms_bulk, sms_provider
+from . import admin_sms_dash, sms_bulk, sms_provider
 from .models_sms import SMSCampaign, SMSOptOut, SMSProviderLog, SMSRecipient, SMSSettings
 from .sms_forms import TEMPLATE_FIELDS, ComposeForm, ScheduleMixin, SMSSettingsForm, TestSMSForm
 from .smsir import SmsIrError
+
+# chgsmsdash: /admin/sms/ (داشبورد، ردیف‌ها، اکسل)
+admin_sms_dash.install()
 
 #: کلیدِ نشست برای کاربرانی که از فهرستِ کاربران انتخاب شده‌اند
 PICK_KEY = 'sms_bulk_picked'
 EXCLUDED_FA = {'invalid': 'شمارهٔ نادرست', 'duplicate': 'تکراری', 'optout': 'لغوِ تبلیغات', 'other': 'غیرمجاز'}
 
 
-def number(value):
-    """عددِ اعتبار/هزینه با رقمِ فارسی و جداکننده؛ None ⇒ «نامعلوم»."""
-    if value is None:
-        return 'نامعلوم'
-    s = '{:,.3f}'.format(value).rstrip('0').rstrip('.')
-    return fmt.fa(s.replace(',', '٬').replace('.', '٫'))
+#: عددِ اعتبار/هزینه با رقمِ فارسی (None ⇒ «نامعلوم»)
+number = fmt.number
 
 
 @admin.register(SMSSettings)
@@ -120,8 +119,10 @@ class SMSSettingsAdmin(admin.ModelAdmin):
                                     fmt.jdate(obj.last_error_at, True), obj.last_error))
         return format_html('<div dir="rtl" style="line-height:2">{}</div>', format_html('<br>'.join('{}' for _ in rows), *rows))
 
-    def _back(self):
-        """برگشت به صفحهٔ تنظیمات."""
+    def _back(self, request=None):
+        """برگشت به صفحهٔ تنظیمات؛ اگر دکمه از داشبورد زده شده (back=dashboard) به همان داشبورد."""
+        if request is not None and request.POST.get('back') == 'dashboard' and admin_sms_dash.allowed(request.user):
+            return HttpResponseRedirect(reverse('admin:sms_dashboard'))
         return HttpResponseRedirect(reverse('admin:app_smssettings_change', args=[1]))
 
     @method_decorator(require_POST)
@@ -137,7 +138,7 @@ class SMSSettingsAdmin(admin.ModelAdmin):
             state = SMSSettings.get_solo().template_state()[1]
             messages.success(request, 'اتصال درست است. اعتبار: %s · خط‌ها: %s%s' % (
                 number(credit), '، '.join(map(str, lines)) or 'هیچ خطی در حساب نیست', ' · قالبِ کدِ ورود: %s' % state if state else ''))
-        return self._back()
+        return self._back(request)
 
     @method_decorator(require_POST)
     def test_sms(self, request):
@@ -327,8 +328,8 @@ class SMSOptOutAdmin(admin.ModelAdmin):
 @admin.register(SMSProviderLog)
 class SMSProviderLogAdmin(admin.ModelAdmin):
     """گزارشِ کدهایی که با sms.ir رفته‌اند یا نرفته‌اند (فقط دیدن؛ خودِ کد ثبت نمی‌شود)."""
-    list_display = ('when_col', 'kind', 'phone', 'ok', 'fallback', 'cost', 'error')
-    list_filter = ('ok', 'kind', 'fallback')
+    list_display = ('when_col', 'kind', 'phone', 'ok', 'state', 'fallback', 'cost', 'error')
+    list_filter = ('ok', 'kind', 'state', 'fallback')
 
     def has_add_permission(self, request):
         """فقط سامانه می‌نویسد."""

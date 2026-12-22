@@ -236,9 +236,23 @@ class SmsIrClient:
         return self._call('DELETE', 'send/scheduled/%s' % requests.utils.quote(str(pack_id), safe=''))
 
     def pack(self, pack_id):
-        """وضعیتِ پیام‌های یک بسته با GET /send/pack/{packId}؛ خروجی: فهرستِ دیکشنری."""
+        """وضعیتِ پیام‌های یک بسته با GET /send/pack/{packId}؛ خروجی: فهرستِ دیکشنریِ بی‌متن (_report)."""
         data = self._call('GET', 'send/pack/%s' % requests.utils.quote(str(pack_id), safe=''))
-        return [m for m in data if isinstance(m, dict)] if isinstance(data, list) else []
+        return [_report(m) for m in data if isinstance(m, dict)] if isinstance(data, list) else []
+
+    def message(self, message_id):
+        """وضعیتِ یک پیام (کدِ ورود) با GET /send/{messageId}؛ خروجی: دیکشنریِ بی‌متن (_report) یا None. متنِ پیامک که کد در آن است همین‌جا دور ریخته می‌شود."""
+        data = self._call('GET', 'send/%d' % int(message_id))
+        return _report(data) if isinstance(data, dict) else None
+
+
+#: تنها فیلدهایی که از گزارشِ sms.ir نگه داشته می‌شوند؛ messageText عمداً نیست (کدِ ورود در آن است)
+_REPORT_FIELDS = ('messageId', 'mobile', 'deliveryState', 'deliveryDateTime')
+
+
+def _report(m):
+    """یک ردیفِ گزارشِ sms.ir را به فیلدهای مجاز می‌کاهد (بی‌متنِ پیامک)."""
+    return {k: m.get(k) for k in _REPORT_FIELDS}
 
 
 def _never_connected(exc):

@@ -1,0 +1,8 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgsmsdash — ردیف‌های پشتِ یک عددِ داشبوردِ پیامکِ بازاریاب؛ فقط پیامک‌های خودش و شماره طبقِ اجازه‌اش.{% endcomment %}
+{% block title %}ردیف‌های پیامک{% endblock %}
+{% block head %}{% include "sms/_style.html" %}{% endblock %}
+{% block content %}<div class="sd"><h1>ردیف‌های پیامک</h1><p><b>{{ what|fa }}</b></p>
+<div class="sd-acts"><a class="sd-btn" href="{% url 'field_marketing:sms' %}">برگشت</a></div>
+{% include "sms/_rows.html" %}</div>{% endblock %}

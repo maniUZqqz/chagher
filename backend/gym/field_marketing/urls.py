@@ -37,6 +37,9 @@ urlpatterns = [
     # chgsms: پیامکِ انبوه به مشتری‌های پذیرفتهٔ خودِ بازاریاب
     path('marketer/sms/', views_sms.sms_list, name='sms'),
     path('marketer/sms/new/', views_sms.sms_new, name='sms_new'),
+    # chgsmsdash: ردیف‌های پشتِ عددها و مشتری‌هایی که پیامک می‌گیرند/نمی‌خواهند
+    path('marketer/sms/rows/', views_sms.sms_rows, name='sms_rows'),
+    path('marketer/sms/people/', views_sms.sms_people, name='sms_people'),
     path('marketer/sms/<int:pk>/', views_sms.sms_detail, name='sms_detail'),
     path('marketer/sms/<int:pk>/submit/', views_sms.sms_submit, name='sms_submit'),
     path('marketer/sms/<int:pk>/cancel/', views_sms.sms_cancel, name='sms_cancel'),

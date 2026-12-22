@@ -12,7 +12,8 @@
 import logging
 import time
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
+from datetime import timezone as _tz
 from decimal import Decimal
 
 from django.conf import settings
@@ -20,7 +21,8 @@ from django.db import transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from .models_sms import (METHOD_PHONE, METHOD_SMSIR, SMSBatch, SMSCampaign, SMSProviderLog, SMSRecipient, SMSSettings, opted_out)
+from .models_sms import (METHOD_PHONE, METHOD_SMSIR, SMSBatch, SMSCampaign, SMSCreditSnapshot, SMSProviderLog, SMSRecipient, SMSSettings,
+                         opted_out)
 from .sms_text import is_personal, normalize, parts, render
 from .smsir import DELIVERY_FA, MAX_BATCH, SmsIrError, to_int
 
@@ -34,9 +36,11 @@ LATE = timedelta(hours=1)
 #: فاصلهٔ سپردن به sms.ir: بینِ ۲ ساعت و ۶۵ دقیقه مانده به موعد
 HANDOFF_FROM, HANDOFF_UNTIL = timedelta(hours=2), timedelta(minutes=65)
 MAX_ATTEMPTS = 6
-#: دقیقه‌های پرسیدنِ وضعیتِ تحویل پس از ارسال
-POLL_MINUTES = (2, 15, 60, 360, 1440)
+#: دقیقه‌های پرسیدنِ وضعیتِ تحویل پس از ارسال (انبوه و کدِ ورود)؛ آخرین بار ۴۸ ساعت بعد، دیگر نمی‌پرسد
+POLL_MINUTES = (2, 15, 60, 360, 1440, 2880)
 CREDIT_EVERY = timedelta(hours=6)
+#: اگر از آخرین خواندنِ اعتبار کدی فرستاده شده باشد، پس از این مدت دوباره خوانده می‌شود
+CREDIT_AFTER_CODE = timedelta(minutes=30)
 C, B, R = SMSCampaign, SMSBatch, SMSRecipient
 
 
@@ -203,7 +207,7 @@ def retry_failed(c, send_now=False, new_time=None):
     ارسالِ «متوقف» ِ دیرشده مثلِ «ادامه» تصمیمِ زمان می‌خواهد (بقیهٔ صف هم با آن می‌رود)؛ «پایان‌یافته» همان لحظه تکرار می‌شود."""
     values = dict(_queue_values(), **(_when_values(c, send_now, new_time) if c.status == C.PAUSED else {}))
     with transaction.atomic():
-        n = c.recipients.filter(state=R.FAILED).update(state=R.PENDING, batch=None, error='', message_id=None)
+        n = c.recipients.filter(state=R.FAILED).update(state=R.PENDING, error='', **_UNSENT)
         if not n:
             raise BulkError('گیرندهٔ ناموفقی برای تکرار نیست.')
         _move(c, (C.DONE, C.PAUSED), finished_at=None, **values)
@@ -243,8 +247,11 @@ def run(budget=50):
             out['batches'] += 1
             _throttle(c)
     out['polled'] = _poll_deliveries(deadline)
+    out['codes'] = _poll_codes(deadline)
     out['credit'] = _refresh_credit(bool(out['batches']))
     SMSProviderLog.objects.filter(created_at__lt=timezone.now() - timedelta(days=180)).delete()
+    SMSCreditSnapshot.objects.filter(at__lt=timezone.now() - timedelta(days=730)).delete()
+    SMSSettings.objects.filter(pk=1).update(worker_at=timezone.now())
     return out
 
 
@@ -326,7 +333,7 @@ def _claim(c, rows, send_at):
             return None
         c.started_at = c.started_at or now
         b = B.objects.create(campaign=c, size=len(rows), parts=sum(r.parts for r in rows), send_at=send_at)
-        if R.objects.filter(pk__in=[r.pk for r in rows], state=R.PENDING).update(state=R.SENDING, batch=b) != len(rows):
+        if R.objects.filter(pk__in=[r.pk for r in rows], state=R.PENDING).update(state=R.SENDING, batch=b, sent_at=send_at or now) != len(rows):
             transaction.set_rollback(True)
             return None
     return b
@@ -364,8 +371,9 @@ def _accepted(c, b, rows, send_at, res, st):
                 r.state, r.error = (R.BLACKLIST, '') if to_int(ids[i]) == 0 else (R.FAILED, 'شمارهٔ نادرست یا متنِ بلند')
         if r.state == R.SENT:
             good += r.parts
+    split_cost(rows, res['cost'])
     with transaction.atomic():
-        R.objects.bulk_update(rows, ['state', 'message_id', 'error'], batch_size=100)
+        R.objects.bulk_update(rows, ['state', 'message_id', 'error', 'cost'], batch_size=100)
         B.objects.filter(pk=b.pk).update(
             status=B.ACCEPTED, pack_id=res['pack_id'], cost=res['cost'], status_code=1,
             next_poll_at=(send_at or timezone.now()) + timedelta(minutes=POLL_MINUTES[0]) if res['pack_id'] else None)
@@ -373,6 +381,22 @@ def _accepted(c, b, rows, send_at, res, st):
     st.note_ok(res['cost'])
     if res['cost'] and good:
         SMSSettings.objects.filter(pk=st.pk).update(learned_part_cost=(res['cost'] / good).quantize(Decimal('0.001')))
+
+
+def split_cost(rows, cost):
+    """هزینهٔ دسته را به نسبتِ بخش بینِ گیرنده‌های پذیرفته‌شده (state=sent) پخش می‌کند؛ جمعِ سهم‌ها دقیقاً همان هزینه است (باقیماندهٔ گردکردن با آخری).
+
+    اثر: فقط r.cost را در حافظه می‌گذارد. هیچ گیرندهٔ پذیرفته‌ای نبود ⇒ بینِ همه؛ cost خالی ⇒ همه None."""
+    good = [r for r in rows if r.state == R.SENT] or list(rows)
+    for r in rows:
+        r.cost = None
+    if cost is None or not good:
+        return
+    total, left = sum(r.parts for r in good) or 1, cost
+    for r in good:
+        r.cost = (cost * r.parts / total).quantize(Decimal('0.001'))
+        left -= r.cost
+    good[-1].cost += left
 
 
 def _failed(c, b, rows, send_at, exc, st):
@@ -386,7 +410,7 @@ def _failed(c, b, rows, send_at, exc, st):
     with transaction.atomic():
         B.objects.filter(pk=b.pk).update(status=B.RETRY if back or split else B.FAILED, status_code=exc.status, error=exc.message[:300])
         if back or split:
-            b.recipients.filter(state=R.SENDING).update(state=R.PENDING, batch=None)
+            b.recipients.filter(state=R.SENDING).update(state=R.PENDING, **_UNSENT)
         else:
             b.recipients.filter(state=R.SENDING).update(state=R.BLACKLIST if exc.status == 115 else R.FAILED, error=exc.message[:200])
         if back:
@@ -414,7 +438,7 @@ def _send_legacy(c, b, r):
         exc = SmsIrError('در «تنظیمات SMS» سرویسِ فعالی نیست.', account=True)
         with transaction.atomic():
             B.objects.filter(pk=b.pk).update(status=B.RETRY, error=exc.message)
-            b.recipients.update(state=R.PENDING, batch=None)
+            b.recipients.update(state=R.PENDING, **_UNSENT)
             C.objects.filter(pk=c.pk, status__in=C.ACTIVE).update(status=C.PAUSED, last_error=exc.message)
         return False
     res = service.send_sms(r.phone, render(c.text, r.name))
@@ -444,13 +468,15 @@ def _cancel_handed_packs():
             continue
         with transaction.atomic():
             B.objects.filter(pk=b.pk).update(status=B.CANCELLED, next_poll_at=None, cost=None)
-            b.recipients.filter(state=R.SENT).update(state=R.CANCELLED)
+            b.recipients.filter(state=R.SENT).update(state=R.CANCELLED, sent_at=None, cost=None)
         n += 1
     if n:
         SMSSettings.objects.update(credit_at=None)          # اعتبار برگشته؛ دوباره خوانده شود
     return n
 
 
+#: گیرنده‌ای که به صف برمی‌گردد هیچ نشانی از ارسالِ قبلی ندارد
+_UNSENT = {'batch': None, 'message_id': None, 'sent_at': None, 'delivered_at': None, 'delivery': None, 'cost': None}
 _DELIVERY_STATE = {1: R.DELIVERED, 2: R.UNDELIVERED, 4: R.UNDELIVERED, 6: R.UNDELIVERED, 7: R.BLACKLIST}
 
 
@@ -486,20 +512,80 @@ def _apply_delivery(b, messages):
             continue
         r.delivery, r.state = code, _DELIVERY_STATE.get(code, r.state)
         r.error = '' if code == 1 else DELIVERY_FA.get(code, '')
+        r.delivered_at = delivered_time(m, r.sent_at) if code == 1 else None
         changed.append(r)
     polls = b.polls + 1
     open_rows = any(r.state == R.SENT for r in rows)
     base = b.send_at or b.created_at
-    nxt = max(base + timedelta(minutes=POLL_MINUTES[polls]), timezone.now() + timedelta(minutes=2)) \
-        if open_rows and polls < len(POLL_MINUTES) else None
+    nxt = next_poll(base) if open_rows else None
     with transaction.atomic():
-        R.objects.bulk_update(changed, ['state', 'delivery', 'error'], batch_size=100)
+        R.objects.bulk_update(changed, ['state', 'delivery', 'error', 'delivered_at'], batch_size=100)
         B.objects.filter(pk=b.pk).update(polls=polls, next_poll_at=nxt)
 
 
+def next_poll(base):
+    """زمانِ پرسیدنِ بعدی: اولین عددِ POLL_MINUTES پس از ارسال که هنوز نرسیده؛ از ۴۸ ساعت گذشته ⇒ None (دیگر نپرس)."""
+    soon = timezone.now() + timedelta(minutes=1)
+    return next((t for t in (base + timedelta(minutes=m) for m in POLL_MINUTES) if t > soon), None)
+
+
+def delivered_time(m, sent_at):
+    """deliveryDateTime (UnixTime) ِ یک گزارش ⇒ datetime؛ نه پیش از فرستادن (ساعتِ sms.ir ثانیه‌ای است) و نه در آینده. نبود/نامعتبر ⇒ None."""
+    ts = to_int(m.get('deliveryDateTime'))
+    if not ts or ts <= 0:
+        return None
+    try:
+        when = datetime.fromtimestamp(ts, tz=_tz.utc)
+    except (OverflowError, OSError, ValueError):
+        return None
+    return min(max(when, sent_at) if sent_at else when, timezone.now())
+
+
+def _adopt_logs():
+    """ردیف‌های گزارشِ بی‌حالت (نوشتهٔ نسخهٔ پیش از chgsmsdash) را حالت‌دار می‌کند؛ پذیرفته‌شده‌ها نوبتِ پرسیدنِ تحویل می‌گیرند."""
+    L = SMSProviderLog
+    rows = L.objects.filter(state='')
+    rows.filter(ok=True, message_id__isnull=False).update(state=L.SENT, next_poll_at=timezone.now())
+    rows.filter(ok=True).update(state=L.SENT)
+    rows.filter(status_code=115).update(state=L.BLACKLIST)
+    rows.filter(error__contains='معلوم نیست').update(state=L.UNCERTAIN)
+    rows.update(state=L.FAILED)
+
+
+def _poll_codes(deadline):
+    """وضعیتِ تحویلِ کدهای ورود و آزمایشی را (فقط GET) می‌پرسد و ثبت می‌کند؛ متنِ پیامک هیچ‌جا نمی‌ماند. خروجی: شمارِ پرسیده‌شده.
+
+    خطای حساب/شبکه/نرخ ⇒ همهٔ نوبت‌های رسیده نیم ساعت عقب می‌روند؛ «پیدا نشد» یا پاسخِ نامفهوم ⇒ نوبتِ بعدیِ همان ردیف."""
+    L, n = SMSProviderLog, 0
+    _adopt_logs()
+    due = L.objects.filter(next_poll_at__lte=timezone.now())
+    for row in due.order_by('next_poll_at')[:60]:
+        if time.monotonic() > deadline:
+            break
+        st = SMSSettings.get_solo()
+        try:
+            m = st.client().message(row.message_id)
+        except SmsIrError as exc:
+            if exc.account or exc.retryable:
+                st.note_error(exc.message)
+                due.update(next_poll_at=timezone.now() + timedelta(minutes=30))
+                break
+            m = None
+        code = to_int(m.get('deliveryState')) if m else None
+        state = _DELIVERY_STATE.get(code, L.SENT)
+        L.objects.filter(pk=row.pk).update(
+            state=state, delivery=code, delivered_at=delivered_time(m, row.created_at) if code == 1 else None,
+            error=DELIVERY_FA.get(code, '') if state not in (L.SENT, L.DELIVERED) else '',
+            next_poll_at=next_poll(row.created_at) if state == L.SENT else None)
+        n += 1
+    return n
+
+
 def _refresh_credit(force):
-    """اعتبار را پس از ارسال یا هر CREDIT_EVERY می‌خواند (فقط اگر sms.ir انتخاب و کلید وارد شده). خروجی: آیا خوانده شد."""
+    """اعتبار را پس از ارسال، پس از کدِ ورود (CREDIT_AFTER_CODE) یا هر CREDIT_EVERY می‌خواند (فقط اگر sms.ir انتخاب و کلید وارد شده). خروجی: آیا خوانده شد."""
     st = SMSSettings.get_solo()
+    if st.credit_at and st.credit_at < timezone.now() - CREDIT_AFTER_CODE:
+        force = force or SMSProviderLog.objects.filter(ok=True, created_at__gt=st.credit_at).exists()
     if not st.uses_smsir or not st.smsir_key_enc or not (force or st.credit_at is None or st.credit_at < timezone.now() - CREDIT_EVERY):
         return False
     try:

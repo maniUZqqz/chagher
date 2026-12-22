@@ -69,4 +69,6 @@ sudo -u www venv/bin/python manage.py fm_sync            # یا --dry-run
 ## پیامکِ انبوه (chgsms)
 
 `sms.py` (قاعده‌ها، سقف، ثبت)، `forms_sms.py`، `views_sms.py` و قالب‌های `sms*.html`؛ مدلِ `MarketerSMS` فقط پیوندِ `app.SMSCampaign` به بازاریاب و تصمیمِ مالک است و ارسال را `app/sms_bulk.py` انجام می‌دهد.
-گیرنده فقط `claim_state=accepted` ِ خودِ بازاریاب؛ `MarketerSMS.guard` پیش از هر دسته دوباره می‌سنجد. پیش‌فرض: `can_send_bulk_sms=False`، `sms_needs_approval=True`. آزمون: `field_marketing.tests.test_sms`.
+گیرنده فقط `claim_state=accepted` ِ خودِ بازاریاب؛ `MarketerSMS.guard` پیش از هر دسته دوباره می‌سنجد. پیش‌فرض: `can_send_bulk_sms=False`، `sms_needs_approval=True`. آزمون: `field_marketing.tests.test_sms`، `field_marketing.tests.test_sms_dash`.
+
+داشبورد (chgsmsdash): `views_sms.sms_list`، `sms_rows` و `sms_people` از `app/sms_stats.py` می‌خوانند و همیشه به بازاریابِ نشست قفل‌اند. `sms.phone_view` شمارهٔ کسی را که دیگر مشتریِ او نیست ماسک می‌کند؛ `see_sms_credit` نمایشِ اعتبار را روشن/خاموش می‌کند.

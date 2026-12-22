@@ -1,22 +1,34 @@
 {% extends 'field_marketing/base.html' %}
 {% load fm_tags %}
-{% comment %}chgsms — «پیامک»: سقفِ مانده، دکمهٔ پیامکِ تازه و فهرستِ پیامک‌های انبوهِ خودِ بازاریاب.{% endcomment %}
+{% comment %}chgsms + chgsmsdash — داشبوردِ «پیامک» ِ بازاریاب: سقف، اعتبار (اگر مالک اجازه داده)، نتیجه و نمودارِ تحویل، پیامک‌های خودش و مشتری‌هایی که پیامک می‌گیرند یا نمی‌خواهند. فقط دادهٔ خودش.{% endcomment %}
 {% block title %}پیامکِ انبوه{% endblock %}
-{% block content %}
-<h1>پیامکِ انبوه به مشتری‌ها</h1>
-<div class="card">
-  {% if why %}<p class="warn">{{ why }}</p>{% else %}
-  <div class="kpis">
-    <div class="kpi"><b>{{ usage.day_left|fa }}</b><span>ماندهٔ امروز از {{ m.sms_daily_cap|fa }}</span></div>
-    <div class="kpi"><b>{{ usage.month_left|fa }}</b><span>ماندهٔ این ماه از {{ m.sms_monthly_cap|fa }}</span></div>
-  </div>
-  <p class="muted">فقط به مشتری‌های پذیرفتهٔ خودتان.{% if m.sms_needs_approval %} هر پیامک پیش از ارسال باید تأییدِ مالک را بگیرد.{% endif %}</p>
-  <p><a class="btn primary" href="{% url 'field_marketing:sms_new' %}">پیامکِ تازه</a></p>{% endif %}
+{% block head %}{% include "sms/_style.html" %}{% endblock %}
+{% block content %}<div class="sd">
+<h1>پیامک به مشتری‌ها</h1>
+{% if why %}<div class="sd-alert amber">{{ why }}</div>{% else %}<div class="sd-acts"><a class="sd-btn main" href="{% url 'field_marketing:sms_new' %}">پیامکِ تازه</a><span class="q">فقط به مشتری‌های پذیرفتهٔ خودتان.{% if m.sms_needs_approval %} هر پیامک پیش از ارسال باید تأییدِ مالک را بگیرد.{% endif %}</span></div>{% endif %}
+<div class="sd-grid four">
+  <section class="sd-card"><h2>ماندهٔ امروز</h2><div class="hero">{{ usage.day_left|money }} <small>از {{ m.sms_daily_cap|money }} گیرنده</small></div><div class="sd-meter{% if not usage.day_left %} full{% endif %}" aria-hidden="true"><i style="width:{{ day_pct }}%"></i></div><p class="q">{{ usage.day|money }} تا مصرف شده (در صف، منتظرِ تأیید و فرستاده)</p></section>
+  <section class="sd-card"><h2>ماندهٔ این ماه</h2><div class="hero">{{ usage.month_left|money }} <small>از {{ m.sms_monthly_cap|money }} گیرنده</small></div><div class="sd-meter{% if not usage.month_left %} full{% endif %}" aria-hidden="true"><i style="width:{{ month_pct }}%"></i></div><p class="q">{{ usage.month|money }} تا مصرف شده؛ اولِ ماهِ شمسی از نو</p></section>
+  {% if acc %}<section class="sd-card"><h2>اعتبارِ حسابِ پیامک</h2><div class="hero{% if acc.low %} red{% endif %}">{{ acc.credit|num }} <small>واحد</small></div>
+    <p class="q">{% if acc.low %}<b class="red">⚠ کم است؛ به مالک بگویید شارژ کند.</b> {% endif %}{% if acc.parts_left is not None %}حدودِ {{ acc.parts_left|money }} بخشِ پیامک. {% endif %}{% if acc.credit_at %}خوانده‌شده: {{ acc.credit_at|jdt }}{% else %}هنوز خوانده نشده{% endif %}</p></section>{% endif %}
+  <section class="sd-card"><h2>مشتری‌های من</h2><dl class="sd-facts"><dt>پیامک می‌گیرند</dt><dd><a href="{% url 'field_marketing:sms_people' %}?show=in"><b>{{ n_in|money }}</b> نفر</a></dd><dt>پیامک نمی‌خواهند</dt><dd><a href="{% url 'field_marketing:sms_people' %}?show=out"><b>{{ n_out|money }}</b> نفر</a></dd></dl>
+    <p class="q">کسی که پیامکِ تبلیغاتی نخواسته خودکار از همهٔ پیامک‌های شما کنار می‌رود.</p></section>
 </div>
-<div class="card"><h3>پیامک‌های من</h3>
-  <div class="tbl"><table><tr><th>عنوان</th><th>زمان</th><th>گیرنده</th><th>وضعیت</th></tr>
-  {% for r in rows %}<tr><td><a href="{% url 'field_marketing:sms_detail' r.pk %}">{{ r.campaign.title }}</a></td><td>{{ r.campaign.created_at|jdt }}</td><td>{{ r.campaign.recipients.count|fa }}</td>
-    <td><span class="chip {% if r.campaign.status == 'done' %}ok{% elif r.campaign.status == 'rejected' or r.campaign.status == 'paused' %}bad{% else %}warn{% endif %}">{{ r.campaign.get_status_display }}</span></td></tr>
-  {% empty %}<tr><td colspan="4" class="muted">هنوز پیامکی نساخته‌اید.</td></tr>{% endfor %}</table></div>
+<h2 class="sec">نتیجهٔ پیامک‌های من</h2>
+<div class="sd-acts">{% for k, label, on in periods %}<a class="sd-btn{% if on %} on{% endif %}" {% if on %}aria-current="true"{% endif %} href="?period={{ k }}">{{ label }}</a>{% endfor %}</div>
+<div class="sd-grid tiles">
+  <div class="sd-tile"><b><a href="{{ t_href }}">{{ t.total|money }}</a></b><span>کلِ فرستاده</span></div>
+  {% for x in t_links %}<div class="sd-tile"><b><a href="{{ x.href }}">{{ x.n|money }}</a></b><span><i class="k b-{{ x.key }}"></i>{{ x.label }}</span></div>{% endfor %}
+  <div class="sd-tile"><b>{% if t.rate is None %}—{% else %}{{ t.rate|percent }}٪{% endif %}</b><span>نرخِ تحویل</span></div>
+  <div class="sd-tile"><b><a href="{{ t_href }}">{{ t.cost|num:'—' }}</a></b><span>هزینه (واحدِ اعتبار)</span></div>
 </div>
+<section class="sd-card full"><h2>پیامک‌ها در هر روز</h2>{% include "sms/_chart.html" %}<p class="q">نرخِ تحویل از پیامک‌هایی است که نتیجهٔ قطعی دارند. «در انتظارِ گزارش» یعنی فرستاده شده و هنوز خبری از گوشی نیامده.</p></section>
+<section class="sd-card full"><h2>پیامک‌های من{% if n_camps > camps|length %} <span class="q">({{ camps|length|fa }} تای تازه از {{ n_camps|fa }})</span>{% endif %}</h2>
+  {% if camps %}<div class="sd-scroll"><table class="sd-cardrows"><thead><tr><th>عنوان</th><th>ساخته‌شده</th><th>وضعیت</th><th>رفته / گیرنده</th><th>نتیجه</th><th>نرخِ تحویل</th><th>هزینه</th></tr></thead><tbody>
+  {% for c in camps %}<tr><td class="head"><a href="{% url 'field_marketing:sms_detail' c.owner_link.pk %}">{{ c.title }}</a></td><td data-t="ساخته‌شده"><span>{{ c.created_at|jdt }}</span></td>
+    <td data-t="وضعیت"><span><span class="sd-chip {% if c.status == 'done' %}good{% elif c.status == 'rejected' or c.status == 'paused' %}red{% elif c.status == 'approval' %}amber{% endif %}">{{ c.get_status_display }}</span>{% if c.owner_link.owner_note %}<br><span class="q">{% if c.status == 'rejected' %}دلیل: {% else %}یادداشتِ مالک: {% endif %}{{ c.owner_link.owner_note }}</span>{% elif c.status == 'rejected' %}<br><span class="q">مالک دلیلی ننوشته است.</span>{% endif %}</span></td>
+    <td data-t="رفته / گیرنده"><span>{% if c.stat.total %}<a href="{{ c.sent_url }}">{{ c.stat.total|money }}</a>{% else %}۰{% endif %} / {{ c.aim|money }}</span></td><td data-t="نتیجه"{% if not c.stat.total %} class="none"{% endif %}>{% if c.stat.total %}{% include "sms/_split.html" with links=c.links %}{% else %}—{% endif %}</td>
+    <td data-t="نرخِ تحویل"><span>{% if c.stat.rate is None %}—{% else %}{{ c.stat.rate|percent }}٪{% endif %}</span></td><td data-t="هزینه"><span>{{ c.stat.cost|num:'—' }}</span></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="q">هنوز پیامکی نساخته‌اید.{% if not why %} «پیامکِ تازه» را بزنید؛ پیش از ارسال متن و گیرنده‌ها را می‌بینید.{% endif %}</p>{% endif %}
+</section></div>
 {% endblock %}

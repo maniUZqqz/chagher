@@ -100,6 +100,9 @@ class FieldMarketer(models.Model):
     sms_monthly_cap = models.PositiveIntegerField('سقفِ گیرندهٔ پیامک در ماهِ شمسی', default=500, db_default=500)
     sms_needs_approval = models.BooleanField('هر پیامکِ انبوه تأییدِ مالک می‌خواهد', default=True, db_default=True,
                                              help_text='روشن = پیش از ارسال در «پیامک‌های انبوهِ بازاریابان» منتظرِ شما می‌ماند.')
+    # chgsmsdash
+    see_sms_credit = models.BooleanField('اعتبارِ حسابِ پیامک را ببیند', default=True, db_default=True,
+                                         help_text='روشن = در صفحهٔ «پیامک» ِ پنلش اعتبارِ حسابِ sms.ir ِ شما دیده می‌شود (کلید و بقیهٔ حساب هرگز).')
 
     owner_notes = models.TextField('یادداشتِ مالک (بازاریاب نمی‌بیند)', blank=True)
     created_at = models.DateTimeField('ساخته‌شده', default=timezone.now)

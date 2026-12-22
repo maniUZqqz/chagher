@@ -10,10 +10,11 @@ from django.utils import timezone
 
 from accounting import jalali
 from app import sms_bulk
-from app.models_sms import SMSCampaign, SMSRecipient
+from app.models_sms import SMSCampaign, SMSRecipient, opted_out
 
 from . import changelog, fmt
 from .models import FieldCustomer, FieldMarketer, MarketerSMS
+from .permissions import mask_phone
 
 BulkError = sms_bulk.BulkError
 OFF = 'ارسالِ پیامکِ انبوه برای شما روشن نیست؛ مالک آن را در ادمین روشن می‌کند.'
@@ -22,6 +23,19 @@ OFF = 'ارسالِ پیامکِ انبوه برای شما روشن نیست؛ 
 def customers(marketer):
     """مشتری‌های قابلِ پیامکِ این بازاریاب: پذیرفته و دارای شماره."""
     return FieldCustomer.objects.filter(marketer=marketer, claim_state=FieldCustomer.CLAIM_ACCEPTED).exclude(phone='')
+
+
+def phone_view(marketer):
+    """تابعِ نمایشِ شماره برای این بازاریاب: کامل فقط اگر see_phone دارد و شماره هنوز مشتریِ پذیرفتهٔ خودِ اوست؛ وگرنه ماسک (chgsmsdash)."""
+    mine = set(customers(marketer).values_list('phone', flat=True)) if marketer.see_phone else set()
+    return lambda phone: phone if phone in mine else mask_phone(phone)
+
+
+def people(marketer, out=False):
+    """مشتری‌های قابلِ پیامک: out=False آن‌ها که پیامک می‌گیرند، out=True آن‌ها که نمی‌خواهند (فهرستِ لغو یا تیکِ کاربر). خروجی: کوئری به ترتیبِ نام."""
+    qs = customers(marketer).order_by('full_name', 'pk')
+    no = opted_out(qs.values_list('phone', flat=True))
+    return qs.filter(phone__in=no) if out else qs.exclude(phone__in=no)
 
 
 def _start_of(kind):

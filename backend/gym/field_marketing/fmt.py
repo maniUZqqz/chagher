@@ -47,6 +47,14 @@ def money(value):
         return fa(value)
 
 
+def number(value, empty='نامعلوم'):
+    """عددِ اعتبار/هزینه با رقمِ فارسی، جداکننده و حداکثر سه رقمِ اعشار (۱٬۲۳۴٫۵)؛ None ⇒ empty."""
+    if value is None:
+        return empty
+    s = '{:,.3f}'.format(value).rstrip('0').rstrip('.')
+    return fa(s.replace(',', '٬').replace('.', '٫'))
+
+
 def jdate(value, with_time=False):
     """تاریخ/زمان ⇒ «۱۴۰۵/۰۹/۲۲» (و «۱۴:۳۰» اگر with_time) به وقتِ تهران؛ خالی ⇒ '—'."""
     if not value:

@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 
 def needed(path):
-    """شرط‌ها همان کارهای app/sms_bulk.run است: صفِ سررسیده، دستهٔ نیمه‌کاره، لغوِ زمان‌بندی، پرسیدنِ تحویل، اعتبارِ کهنه."""
+    """شرط‌ها همان کارهای app/sms_bulk.run است: صفِ سررسیده، دستهٔ نیمه‌کاره، لغوِ زمان‌بندی، پرسیدنِ تحویلِ انبوه و کدِ ورود، ردیفِ بی‌حالت، اعتبارِ کهنه."""
     def ts(delta=timedelta()):
         """زمانِ UTC به شکلِ ذخیرهٔ جنگو در SQLite."""
         return (datetime.now(timezone.utc) + delta).strftime('%Y-%m-%d %H:%M:%S.%f')
@@ -24,7 +24,11 @@ def needed(path):
             ("SELECT 1 FROM app_smsbatch b JOIN app_smscampaign c ON c.id=b.campaign_id WHERE c.status='cancelled' AND b.status='accepted' "
              "AND b.error='' AND b.pack_id<>'' AND b.send_at>? LIMIT 1", (ts(),)),
             ("SELECT 1 FROM app_smssettings WHERE smsir_key_enc<>'' AND (otp_method='smsir' OR bulk_method='smsir') "
-             "AND (credit_at IS NULL OR credit_at<?) LIMIT 1", (ts(timedelta(hours=-6)),)),
+             "AND (credit_at IS NULL OR credit_at<? OR (credit_at<? AND EXISTS (SELECT 1 FROM app_smsproviderlog l WHERE l.ok=1 "
+             "AND l.created_at>app_smssettings.credit_at))) LIMIT 1", (ts(timedelta(hours=-6)), ts(timedelta(minutes=-30)))),
+            # chgsmsdash: وضعیتِ تحویلِ کدهای ورود
+            ("SELECT 1 FROM app_smsproviderlog WHERE next_poll_at<=? LIMIT 1", (ts(),)),
+            ("SELECT 1 FROM app_smsproviderlog WHERE state='' LIMIT 1", ()),
         ))
     finally:
         con.close()
