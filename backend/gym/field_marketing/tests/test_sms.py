@@ -44,12 +44,12 @@ class MarketerSmsTests(FMTestCase):
         return link.campaign.status
 
     def test_off_by_default(self):
-        """بازاریابِ تازه کلید ندارد: منو و صفحه بسته، حتی با درخواستِ مستقیم."""
+        """بازاریابِ تازه کلید ندارد: داشبورد دیده می‌شود (خواستِ مالک ۱۲/۲۲) ولی ارسال بسته است، حتی با درخواستِ مستقیم."""
         m = self.make_marketer('fm_new')
         self.assertEqual((m.can_send_bulk_sms, m.sms_needs_approval, m.sms_daily_cap, m.sms_monthly_cap), (False, True, 50, 500))
         self.a.can_send_bulk_sms = False
         self.a.save()
-        self.assertNotContains(self.client.get('/marketer/'), '/marketer/sms/')
+        self.assertContains(self.client.get('/marketer/'), '/marketer/sms/')
         self.assertContains(self.client.get('/marketer/sms/'), 'روشن نیست')
         self.assertIsNone(self.make())
 
