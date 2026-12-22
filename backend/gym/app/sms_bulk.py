@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 #: بیشترین بخشِ مجاز برای یک پیامک (جلوگیری از هزینهٔ ناخواسته)
 MAX_PARTS = 8
 MIN_AHEAD = timedelta(hours=1)
+#: ارسالِ زمان‌بندی‌شده‌ای که بیش از این دیر شده و هنوز شروع نشده (خوابیدنِ کارگر یا سرور) خودکار نمی‌رود؛ متوقف می‌شود تا مالک تصمیم بگیرد
+LATE = timedelta(hours=1)
 #: فاصلهٔ سپردن به sms.ir: بینِ ۲ ساعت و ۶۵ دقیقه مانده به موعد
 HANDOFF_FROM, HANDOFF_UNTIL = timedelta(hours=2), timedelta(minutes=65)
 MAX_ATTEMPTS = 6
@@ -133,9 +135,28 @@ def submit(c, needs_approval=False):
     return _move(c, (C.DRAFT,), submitted_at=timezone.now(), **values)
 
 
-def approve(c):
-    """تأییدِ مالک برای پیامکِ منتظر ⇒ صفِ ارسال."""
-    return _move(c, (C.APPROVAL,), **_queue_values())
+def is_late(c):
+    """آیا زمانِ برنامه‌ریزی‌شدهٔ این پیامک گذشته است؟"""
+    return bool(c.scheduled_at and c.scheduled_at <= timezone.now())
+
+
+def _when_values(c, send_now, new_time):
+    """زمانِ ارسال هنگامِ تأیید/ادامه: زمانِ گذشته بی‌تصمیمِ روشن ⇒ BulkError (تا پیامکِ عصر ساعتِ ۳ صبح نرود).
+
+    send_now: همین حالا برود؛ new_time: زمانِ تازه (بازهٔ مجازِ check_schedule). خروجی: مقدارِ تازهٔ scheduled_at یا {} اگر زمان سرِ جایش است."""
+    if new_time is not None:
+        check_schedule(new_time)
+        return {'scheduled_at': new_time}
+    if not is_late(c):
+        return {}
+    if not send_now:
+        raise BulkError('زمانِ برنامه‌ریزی‌شدهٔ این پیامک گذشته است؛ «همین حالا بفرست» را تیک بزنید یا زمانِ تازه بنویسید.')
+    return {'scheduled_at': None}
+
+
+def approve(c, send_now=False, new_time=None):
+    """تأییدِ مالک برای پیامکِ منتظر ⇒ صفِ ارسال؛ اگر زمانش گذشته، send_now یا new_time لازم است."""
+    return _move(c, (C.APPROVAL,), **_when_values(c, send_now, new_time), **_queue_values())
 
 
 def _drop_pending(c):
@@ -156,9 +177,9 @@ def pause(c, message=''):
     return _move(c, C.ACTIVE, status=C.PAUSED, last_error=message[:300])
 
 
-def resume(c):
-    """ادامه از همان‌جا با روش و خطِ فعلی؛ فقط گیرنده‌های «در صف»."""
-    return _move(c, (C.PAUSED,), **_queue_values())
+def resume(c, send_now=False, new_time=None):
+    """ادامه از همان‌جا با روش و خطِ فعلی؛ فقط گیرنده‌های «در صف». اگر زمانش گذشته، send_now یا new_time لازم است."""
+    return _move(c, (C.PAUSED,), **_when_values(c, send_now, new_time), **_queue_values())
 
 
 def cancel(c):
@@ -176,9 +197,11 @@ def cancel_handed(c):
     return _move(c, (C.DONE,), status=C.CANCELLED)
 
 
-def retry_failed(c):
-    """گیرنده‌های «ناموفقِ قطعی» را دوباره به صف می‌برد (نامعلوم‌ها و فهرستِ سیاه هرگز). خروجی: شمارشان."""
-    values = _queue_values()
+def retry_failed(c, send_now=False, new_time=None):
+    """گیرنده‌های «ناموفقِ قطعی» را دوباره به صف می‌برد (نامعلوم‌ها و فهرستِ سیاه هرگز). خروجی: شمارشان.
+
+    ارسالِ «متوقف» ِ دیرشده مثلِ «ادامه» تصمیمِ زمان می‌خواهد (بقیهٔ صف هم با آن می‌رود)؛ «پایان‌یافته» همان لحظه تکرار می‌شود."""
+    values = dict(_queue_values(), **(_when_values(c, send_now, new_time) if c.status == C.PAUSED else {}))
     with transaction.atomic():
         n = c.recipients.filter(state=R.FAILED).update(state=R.PENDING, batch=None, error='', message_id=None)
         if not n:
@@ -270,6 +293,10 @@ def _step(c):
     c.refresh_from_db()
     due, send_at = _timing(c, timezone.now())
     if c.status not in C.ACTIVE or not due:
+        return False
+    if c.scheduled_at and c.started_at is None and timezone.now() - c.scheduled_at > LATE:
+        C.objects.filter(pk=c.pk, status__in=C.ACTIVE).update(
+            status=C.PAUSED, last_error='زمانِ ارسال بیش از یک ساعت گذشته بود و خودکار فرستاده نشد؛ خودتان زمانِ تازه بدهید یا همین حالا بفرستید.')
         return False
     size = MAX_BATCH if c.method == METHOD_SMSIR else 1
     while True:

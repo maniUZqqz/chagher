@@ -87,13 +87,14 @@ PENDING = {
     # chgfield3: درخواستِ شارژِ بازاریاب که هنوز تأیید/رد نشده
     'marketertopup': ('درخواستِ شارژِ منتظر',
                       lambda M: M.objects.filter(status='pending').count()),
-    # chgsms: پیامکِ بازاریابِ منتظرِ تأیید؛ ارسالِ متوقف؛ خطا یا کمبودِ اعتبارِ sms.ir (فقط وقتی sms.ir انتخاب شده)
+    # chgsms: پیامکِ بازاریابِ منتظرِ تأیید؛ ارسالِ متوقف؛ خطا یا کمبودِ اعتبارِ sms.ir (فقط وقتی انتخاب شده) یا خوابیدنِ برنامهٔ گوشی
     'marketersms': ('پیامکِ منتظرِ تأیید',
                     lambda M: M.objects.filter(campaign__status='approval').count()),
     'smscampaign': ('متوقف‌شده',
                     lambda M: M.objects.filter(status='paused').count()),
     'smssettings': ('هشدار',
-                    lambda M: sum(int(s.is_low) + int(s.has_open_error) for s in M.objects.all() if s.uses_smsir)),
+                    lambda M: sum((int(s.is_low) + int(s.has_open_error) if s.uses_smsir else 0) + int(bool(s.phone_stalled))
+                                  for s in M.objects.all())),
 }
 
 

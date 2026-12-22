@@ -28,7 +28,7 @@
 |---|---|
 | `models_sms.py` | جدول‌های تنظیمات، ارسالِ انبوه، دسته، گیرنده، لغو و گزارش (از `models.py` import می‌شوند) |
 | `smsir.py` | کلاینتِ API ِ sms.ir و معنیِ فارسیِ کدها |
-| `sms_provider.py` | کدِ ورود با روشِ انتخاب‌شده؛ «آزمایشِ اتصال» و «پیامکِ آزمایشی» |
+| `sms_provider.py` | کدِ ورود با روشِ انتخاب‌شده؛ وضعیتِ قالب (`read_template`)؛ «آزمایشِ اتصال» و «پیامکِ آزمایشی» |
 | `sms_bulk.py` + `management/commands/sms_worker.py` | موتور و کارگرِ پیامکِ انبوه |
 | `sms_text.py`، `sms_crypto.py` | شماره و شمارِ بخش؛ رمزِ کلید |
 | `sms_forms.py`، `admin_sms.py`، `templates/admin/app/sms*` | فرم‌ها و صفحه‌های ادمین |

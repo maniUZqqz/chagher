@@ -82,7 +82,7 @@ class SendRegisterCodeView(APIView):
             try:
                 queue_registration_code(phone, code)
             except SMSSendError as exc:
-                # chgsms: sms.ir نفرستاد؛ پیامِ روشن به کاربر، جزئیات برای مالک در «روشِ ارسالِ پیامک» و گزارشِ ارسال
+                # chgsms: sms.ir نفرستاد؛ پیامِ روشن به کاربر، جزئیات برای مالک در «تنظیماتِ پیامک» و گزارشِ ارسال
                 return Response({'error': exc.message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         response_data = {

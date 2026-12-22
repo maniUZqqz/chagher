@@ -463,6 +463,42 @@ class BulkTests(Base):
         sms_bulk.run()
         self.assertNotIn('sendDateTime', self.api.sent()[-1][2])
 
+    def test_late_schedule_needs_decision(self):
+        """زمانِ گذشته هنگامِ تأیید/ادامه/تکرار بی‌تصمیم رد می‌شود؛ کارگرِ دیررسیده هم خودکار نمی‌فرستد."""
+        self.smsir()
+        past = timezone.now() - timedelta(hours=6)
+        for status, fn in (('approval', sms_bulk.approve), ('paused', sms_bulk.resume)):
+            c = self.camp(1, scheduled_at=timezone.now() + timedelta(hours=5))
+            C.objects.filter(pk=c.pk).update(status=status, scheduled_at=past)
+            c.refresh_from_db()
+            with self.assertRaisesMessage(sms_bulk.BulkError, 'گذشته است'):
+                fn(c)
+            with self.assertRaises(sms_bulk.BulkError):
+                fn(c, new_time=timezone.now() + timedelta(minutes=10))
+            c.refresh_from_db()
+            self.assertEqual((c.status, c.scheduled_at), (status, past))
+            sms_bulk.run()
+            self.assertEqual(self.api.sent(), [])
+            later = timezone.now() + timedelta(hours=9)
+            fn(c, new_time=later)
+            self.assertEqual((c.status, c.scheduled_at), ('queued', later))
+            sms_bulk.run()
+            self.assertEqual(self.api.sent(), [])
+            C.objects.filter(pk=c.pk).update(status=status, scheduled_at=past)
+            c.refresh_from_db()
+            fn(c, send_now=True)
+            sms_bulk.run()
+            self.assertEqual(self.states(c), {'sent': 1})
+            self.api.calls.clear()
+        d = self.camp(1, scheduled_at=timezone.now() + timedelta(hours=5))
+        C.objects.filter(pk=d.pk).update(scheduled_at=past)          # کارگر ساعت‌ها خواب بوده
+        sms_bulk.run()
+        d.refresh_from_db()
+        self.assertEqual((d.status, self.states(d), self.api.sent()), ('paused', {'pending': 1}, []))
+        with self.assertRaisesMessage(sms_bulk.BulkError, 'گذشته است'):
+            R.objects.filter(campaign=d).update(state='failed')
+            sms_bulk.retry_failed(d)
+
     def test_delivery(self):
         """وضعیتِ تحویل از pack خوانده می‌شود و وقتی همه نهایی شد دیگر نمی‌پرسد."""
         self.smsir()
@@ -583,6 +619,91 @@ class AdminTests(Base):
         self.assertContains(r, 'شناسهٔ قالب را وارد کنید')
         self.assertContains(r, 'شمارهٔ خط را وارد کنید')
         self.assertEqual(SMSSettings.get_solo().otp_method, 'phone')
+
+    def test_switch_needs_approved_template(self):
+        """کدِ ورود فقط با قالبِ تأییدشده و پارامترِ درست روی sms.ir می‌رود؛ وضعیت با روشِ قبلی هم ذخیره و دیده می‌شود."""
+        st = SMSSettings.get_solo()
+        st.set_api_key(FAKE_KEY)
+        st.save()
+        self.api.templates = {1: (1, ['CODE'], None), 3: (3, ['CODE'], 'متن نامناسب'), 4: None, 5: (2, ['NAME'], None), 6: 'timeout'}
+        for tid, text in ((1, 'در حالِ بررسی'), (3, 'متن نامناسب'), (4, 'قالبی با این شناسه'), (5, 'پارامترِ قالب'), (6, 'خوانده نشد')):
+            r = self.client.post(self.URL, self.form(otp_method='smsir', verify_template_id=tid))
+            self.assertContains(r, 'کدِ ورود روی sms.ir نرفت')
+            self.assertContains(r, text)
+            self.assertEqual(SMSSettings.get_solo().otp_method, 'phone')
+        self.assertRedirects(self.client.post(self.URL, self.form(verify_template_id=1)), self.URL)
+        self.assertContains(self.client.get(self.URL), 'در حالِ بررسی')
+        self.api.templates[1] = (2, ['CODE'], None)
+        self.assertContains(self.client.post('/admin/app/smssettings/test-connection/', follow=True), '✔ تأییدشده')
+        self.assertRedirects(self.client.post(self.URL, self.form(otp_method='smsir', verify_template_id=1)), self.URL)
+        self.assertEqual((SMSSettings.get_solo().otp_method, SMSSettings.get_solo().template_state()[0]), ('smsir', True))
+        n = len(self.api.calls)                                   # ذخیرهٔ بی‌ربط ⇒ بی‌تماس با sms.ir
+        self.assertRedirects(self.client.post(self.URL, self.form(otp_method='smsir', verify_template_id=1, low_credit=5)), self.URL)
+        self.assertEqual(len(self.api.calls), n)
+        self.assertContains(self.client.post(self.URL, self.form(otp_method='smsir', verify_template_id=4)), 'قالبی با این شناسه')
+        self.assertEqual(SMSSettings.get_solo().verify_template_id, 1)
+        self.api.templates[1] = None                              # برگشت به روشِ قبلی همیشه ممکن است
+        self.assertRedirects(self.client.post(self.URL, self.form(verify_template_id=1)), self.URL)
+        self.assertEqual(SMSSettings.get_solo().otp_method, 'phone')
+        self.assertFalse([c for c in self.api.calls if c[0] == 'POST'])
+
+    def test_menu_name_and_phone_stalled(self):
+        """نامِ منو «تنظیماتِ پیامک» است و خوابیدنِ برنامهٔ گوشی هشدار می‌دهد (شمارهٔ آزمون و روشِ sms.ir نه)."""
+        page = self.client.get('/admin/')
+        self.assertContains(page, '>تنظیماتِ پیامک')
+        self.assertContains(page, 'سرویس‌های قبلی (تنظیمات SMS)')
+        past = timezone.now() - timedelta(minutes=1)
+        SMSOutbox.objects.create(phone='00001234567', code='1111', expires_at=past)
+        self.assertEqual(SMSSettings.get_solo().phone_stalled, 0)
+        SMSOutbox.objects.create(phone='09120000001', code='1111', expires_at=past)
+        self.assertEqual(SMSSettings.get_solo().phone_stalled, 1)
+        self.assertContains(self.client.get(self.URL), 'برنامهٔ پیامکِ گوشی کد نمی‌فرستد')
+        self.assertContains(self.client.get('/admin/'), '1 هشدار')
+        SMSOutbox.objects.create(phone='09120000002', code='2222', sent=True, sent_at=timezone.now(), expires_at=past)
+        self.assertEqual(SMSSettings.get_solo().phone_stalled, 0)
+        SMSOutbox.objects.all().delete()
+        SMSOutbox.objects.create(phone='09120000001', code='1111', expires_at=past)
+        self.smsir()
+        self.assertEqual(SMSSettings.get_solo().phone_stalled, 0)
+
+    def test_unknown_cost_needs_tick_and_test_sms_teaches(self):
+        """هزینهٔ نامعلوم ⇒ تأیید تیکِ جدا می‌خواهد؛ «پیامکِ آزمایشی» از خطِ انبوه هزینهٔ هر بخش را یاد می‌دهد و برآورد و کفایتِ اعتبار کار می‌کند."""
+        self.smsir(credit=Decimal('3'))
+        c = sms_bulk.create_draft(title='t', text='سلام', entries=[('0912000000%d' % i, '') for i in range(4)])
+        url, do = '/admin/app/smscampaign/%d/change/' % c.pk, '/admin/app/smscampaign/%d/do/' % c.pk
+        self.assertContains(self.client.get(url), 'name="cost_ok"')
+        self.assertContains(self.client.post(do, {'act': 'confirm', 'sure': 'on'}, follow=True), 'هنوز معلوم نیست')
+        c.refresh_from_db()
+        self.assertEqual(c.status, 'draft')
+        self.client.post('/admin/app/smssettings/test-sms/', {'phone': '09120005555', 'kind': 'verify', 'sure': 'on'})
+        self.assertIsNone(SMSSettings.get_solo().cost_per_part())
+        self.client.post('/admin/app/smssettings/test-sms/', {'phone': '09120005555', 'kind': 'bulk', 'sure': 'on'})
+        self.assertEqual(SMSSettings.get_solo().cost_per_part(), Decimal('2'))
+        page = self.client.get(url)
+        self.assertNotContains(page, 'name="cost_ok"')
+        self.assertEqual(page.context['estimate'], '۸')
+        self.assertContains(page, 'اول sms.ir را شارژ کنید')
+        self.client.post(do, {'act': 'confirm', 'sure': 'on'})
+        c.refresh_from_db()
+        self.assertEqual(c.status, 'queued')
+
+    def test_resume_late_from_page(self):
+        """«ادامه» برای زمانِ گذشته در صفحه تصمیم می‌خواهد؛ زمانِ تازهٔ جلالی پذیرفته می‌شود."""
+        from accounting import jalali
+        self.smsir(part_cost=1)
+        c = sms_bulk.create_draft(title='t', text='x', entries=[('09120000001', '')])
+        C.objects.update(status='paused', scheduled_at=timezone.now() - timedelta(hours=6))
+        do = '/admin/app/smscampaign/%d/do/' % c.pk
+        self.assertContains(self.client.get('/admin/app/smscampaign/%d/change/' % c.pk), 'name="send_now"')
+        day = timezone.localdate() + timedelta(days=2)
+        new = {'send_date': jalali.fmt(day), 'send_time': '18:30'}
+        for data, word in (({}, 'گذشته است'), (dict(new, send_now='on'), 'هر دو با هم'), ({'send_time': '18:30'}, 'هم تاریخ لازم است')):
+            self.assertContains(self.client.post(do, dict(data, act='resume'), follow=True), word)
+            c.refresh_from_db()
+            self.assertEqual(c.status, 'paused')
+        self.client.post(do, dict(new, act='resume'))
+        c.refresh_from_db()
+        self.assertEqual((c.status, timezone.localtime(c.scheduled_at).strftime('%H:%M'), timezone.localtime(c.scheduled_at).date()), ('queued', '18:30', day))
 
     def test_connection_button(self):
         """آزمایشِ اتصال فقط credit و line را می‌خواند، خط‌ها را به فهرست می‌آورد؛ GET بسته است."""

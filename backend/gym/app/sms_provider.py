@@ -8,13 +8,16 @@
 """
 import logging
 import threading
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.cache import cache
+from django.utils import timezone
 
 from .models_sms import METHOD_SMSIR, SMSProviderLog, SMSSettings
 from .otp_guard import mask_phone, note_send_failed
-from .smsir import SmsIrError
+from .sms_text import parts
+from .smsir import TEMPLATE_APPROVED, TEMPLATE_FA, SmsIrClient, SmsIrError
 
 logger = logging.getLogger(__name__)
 
@@ -130,8 +133,29 @@ def send_reset_code(phone, code, ttl):
 
 
 # ---------------------------------------------------------------- دکمه‌های ادمین
+def read_template(api_key, template_id, param):
+    """قالبِ کدِ ورود را از sms.ir می‌خواند (بی‌ارسال) و مقدارِ فیلدهای template_* ِ SMSSettings را برمی‌گرداند.
+
+    template_problem خالی یعنی قالب تأییدشده و پارامترش درست است؛ وگرنه دلیلِ فارسی. هیچ خطایی بالا نمی‌رود و چیزی ذخیره نمی‌شود."""
+    out = {'template_checked_id': template_id, 'template_status': None, 'template_title': '', 'template_problem': '',
+           'template_checked_at': timezone.now()}
+    try:
+        t = SmsIrClient(api_key).template(template_id)
+    except SmsIrError as exc:
+        out['template_problem'] = ('وضعیتِ قالب از sms.ir خوانده نشد؛ چند دقیقهٔ دیگر دوباره امتحان کنید.' if exc.uncertain or exc.retryable
+                                   else exc.message)
+        return out
+    out.update(template_status=t['status'], template_title=t['title'])
+    if t['status'] != TEMPLATE_APPROVED:
+        out['template_problem'] = 'قالب هنوز قابلِ استفاده نیست: %s%s' % (
+            TEMPLATE_FA.get(t['status'], 'وضعیتِ نامعلوم'), ' — دلیل: %s' % t['reason'] if t['reason'] else '')
+    elif t['params'] != [param]:
+        out['template_problem'] = 'پارامترِ قالب با «نامِ پارامترِ قالب» یکی نیست؛ در sms.ir: %s' % ('، '.join(t['params']) or 'هیچ')
+    return out
+
+
 def test_connection():
-    """«آزمایشِ اتصال»: فقط اعتبار و خط‌ها را می‌خواند و ذخیره می‌کند (هیچ پیامکی نمی‌رود). خروجی: (اعتبار، خط‌ها)؛ شکست ⇒ SmsIrError."""
+    """«آزمایشِ اتصال»: فقط اعتبار، خط‌ها و وضعیتِ قالب را می‌خواند و ذخیره می‌کند (هیچ پیامکی نمی‌رود). خروجی: (اعتبار، خط‌ها)؛ شکست ⇒ SmsIrError."""
     st = SMSSettings.get_solo()
     try:
         client = st.client()
@@ -142,6 +166,8 @@ def test_connection():
     values = {'known_lines': lines}
     if st.line_number is None and len(lines) == 1:
         values['line_number'] = lines[0]
+    if st.verify_template_id:
+        values.update(read_template(st.api_key(), st.verify_template_id, st.verify_param.strip()))
     SMSSettings.objects.filter(pk=st.pk).update(**values)
     st.note_credit(credit)
     st.note_ok()
@@ -149,16 +175,20 @@ def test_connection():
     return credit, lines
 
 
+#: متنِ «پیامکِ آزمایشی» از خطِ انبوه؛ هزینهٔ همین پیامک «هزینهٔ هر بخش» را یاد می‌دهد
+TEST_TEXT = 'پیامکِ آزمایشیِ چغر'
+
+
 def send_test(phone, kind):
     """«پیامکِ آزمایشی» به شماره‌ای که مالک نوشته: kind='verify' (قالبِ کد با کدِ نمونهٔ ۱۲۳۴) یا 'bulk' (یک متنِ کوتاه از خط).
 
-    خروجی: دیکشنریِ نتیجه؛ شکست ⇒ SmsIrError. در گزارشِ ارسال ثبت می‌شود."""
+    خروجی: دیکشنریِ نتیجه؛ شکست ⇒ SmsIrError. در گزارشِ ارسال ثبت می‌شود؛ نوعِ bulk هزینهٔ هر بخش را هم برای برآوردِ انبوه یاد می‌گیرد."""
     st = SMSSettings.get_solo()
     try:
         if kind == 'bulk':
             if not st.line_number:
                 raise SmsIrError('شمارهٔ خط انتخاب نشده است.', account=True)
-            res = st.client().bulk(st.line_number, 'پیامکِ آزمایشیِ چغر', [phone])
+            res = st.client().bulk(st.line_number, TEST_TEXT, [phone])
             first = (res['message_ids'] or [None])[0]
             if res['message_ids'] and not first:
                 raise SmsIrError('شماره در فهرستِ سیاه است.' if first == 0 else 'شماره یا متن پذیرفته نشد.')
@@ -172,5 +202,7 @@ def send_test(phone, kind):
         _log('test', phone, ok=False, status_code=exc.status, error=exc.message)
         raise
     st.note_ok(res['cost'])
+    if kind == 'bulk' and res['cost']:
+        SMSSettings.objects.filter(pk=st.pk).update(learned_part_cost=(res['cost'] / parts(TEST_TEXT)[0]).quantize(Decimal('0.001')))
     _log('test', phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'])
     return res

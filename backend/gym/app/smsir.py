@@ -61,6 +61,13 @@ DELIVERY_FA = {1: 'به گوشی رسید', 2: 'به گوشی نرسید', 3: '�
                6: 'خطا', 7: 'فهرستِ سیاه'}
 
 
+#: وضعیتِ بررسیِ قالب (فیلدِ status در GET /templates/{id})؛ فقط ۲ برای verify قابلِ استفاده است
+TEMPLATE_APPROVED = 2
+TEMPLATE_FA = {1: 'در حالِ بررسیِ کارشناسانِ sms.ir', 2: 'تأییدشده', 3: 'ردشده'}
+#: «پیدا نشد» برای قالب: ۱۱۳ در مستند است؛ ۱۲۰ در مستند نیست ولی API ِ واقعی همین را می‌دهد (دیده‌شده در ۲۰۲۶-۱۲-۲۲)
+TEMPLATE_MISSING = (113, 120)
+
+
 class SmsIrError(Exception):
     """خطای sms.ir با پیامِ فارسیِ بی‌راز.
 
@@ -176,6 +183,19 @@ class SmsIrClient:
         """فهرستِ خط‌ها (عددِ صحیح) از GET /line."""
         data = self._call('GET', 'line')
         return [n for n in (to_int(v) for v in (data if isinstance(data, list) else [])) if n]
+
+    def template(self, template_id):
+        """یک قالبِ verify از GET /templates/{id} (بی‌ارسال). خروجی: {'status', 'title', 'params', 'reason'}؛ نبودِ قالب ⇒ SmsIrError با کدِ ۱۱۳."""
+        try:
+            data = self._call('GET', 'templates/%d' % int(template_id))
+        except SmsIrError as exc:
+            if exc.status in TEMPLATE_MISSING:
+                raise SmsIrError('قالبی با این شناسه در این حسابِ sms.ir نیست.', status=113, http=exc.http, account=True) from None
+            raise
+        data = data if isinstance(data, dict) else {}
+        params = data.get('parameters')
+        return {'status': to_int(data.get('status')), 'title': str(data.get('title') or '')[:60], 'reason': str(data.get('rejectionReason') or '')[:200],
+                'params': [str(p.get('name') or '') for p in (params if isinstance(params, list) else []) if isinstance(p, dict)]}
 
     # ---------------------------------------------------------------- ارسال
     def verify(self, mobile, template_id, params):

@@ -22,7 +22,7 @@ from .models import (
     EquipmentCatalog, FormCheckSession, FormCheckFrame, AIJob,
     ExerciseAlias, UnmatchedExercise, PricingRule, CoachTemplate
 )
-# chgsms: صفحه‌های «روشِ ارسالِ پیامک»، «پیامکِ انبوه»، «فهرستِ لغو» با همین import ثبت می‌شوند
+# chgsms: صفحه‌های «تنظیماتِ پیامک»، «پیامکِ انبوه»، «فهرستِ لغو» با همین import ثبت می‌شوند
 from .admin_sms import bulk_sms_action, no_marketing_action
 
 
@@ -1381,7 +1381,7 @@ def _sms_gateway_banner(request):
     st = SMSSettings.get_solo()
     if st.otp_method == 'smsir':
         # chgsms: کدِ ورود با sms.ir می‌رود؛ خاموش‌بودنِ گوشی خطا نیست
-        messages.info(request, 'روشِ کدِ ورود الان sms.ir است؛ کدِ تازه در این صف نمی‌آید%s. تغییر: تنظیمات ⇐ «روشِ ارسالِ پیامک و حسابِ sms.ir».'
+        messages.info(request, 'روشِ کدِ ورود الان sms.ir است؛ کدِ تازه در این صف نمی‌آید%s. تغییر: تنظیمات ⇐ «تنظیماتِ پیامک».'
                       % (' مگر وقتی sms.ir خطا بدهد (گزینهٔ جایگزین روشن است)' if st.fallback_to_phone else ''))
         if not st.fallback_to_phone:
             return

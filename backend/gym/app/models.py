@@ -2717,8 +2717,9 @@ class SMSConfig(models.Model):
 
     class Meta:
         """تنظیماتِ جدولِ این مدل: نام‌های نمایشی، ترتیبِ پیش‌فرض، ایندکس/قید."""
-        verbose_name = 'تنظیمات SMS'
-        verbose_name_plural = 'تنظیمات SMS'
+        # chgsms: تا با «تنظیماتِ پیامک» (SMSSettings) اشتباه نشود
+        verbose_name = 'سرویس‌های قبلی (تنظیمات SMS)'
+        verbose_name_plural = 'سرویس‌های قبلی (تنظیمات SMS)'
 
     def __str__(self):
         """رشتهٔ نمایشیِ رکورد (در ادمین و لاگ)."""

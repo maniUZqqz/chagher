@@ -89,13 +89,36 @@ class MarketerSmsTests(FMTestCase):
         admin.post(do, {'act': 'confirm', 'sure': 'on'})                  # راهِ میان‌بر بسته است
         admin.post(do, {'act': 'approve'})                                # بی‌تیک
         self.assertEqual(SMSCampaign.objects.get().status, 'approval')
-        admin.post(do, {'act': 'approve', 'sure': 'on', 'note': 'خوب است'})
+        admin.post(do, {'act': 'approve', 'sure': 'on'})                  # هزینهٔ هر بخش نامعلوم است و تیکش نخورده
+        self.assertEqual(SMSCampaign.objects.get().status, 'approval')
+        admin.post(do, {'act': 'approve', 'sure': 'on', 'cost_ok': 'on', 'note': 'خوب است'})
         self.assertEqual(SMSCampaign.objects.get().status, 'queued')
         sms_bulk.run()
         self.assertEqual(sorted(self.api.sent()[0][2]['messageTexts']), ['سلام م0', 'سلام م1', 'سلام م2'])
         self.assertContains(self.client.get('/marketer/sms/%d/' % link.pk), 'خوب است')
         self.assertEqual(set(FieldChangeLog.objects.filter(object_type='sms').values_list('action', 'actor_kind')),
                          {('create', 'marketer'), ('request', 'marketer'), ('approve', 'owner')})
+
+    def test_late_approval(self):
+        """تأییدِ پیامکی که زمانش گذشته: بی‌تصمیم رد، با «همین حالا» می‌رود و در دفترِ تغییرات می‌آید."""
+        from datetime import timedelta
+        from app.models import CustomUser
+        SMSSettings.objects.update(part_cost=1)
+        link = self.make()
+        self.assertEqual(self.submit(link), 'approval')
+        SMSCampaign.objects.update(scheduled_at=timezone.now() - timedelta(hours=6))
+        admin = self.client_class()
+        admin.force_login(CustomUser.objects.create_superuser(phone_number='09900009999', password='x'))
+        do = '/admin/app/smscampaign/%d/do/' % link.campaign_id
+        self.assertContains(admin.get('/admin/app/smscampaign/%d/change/' % link.campaign_id), 'name="send_now"')
+        self.assertContains(admin.post(do, {'act': 'approve', 'sure': 'on'}, follow=True), 'گذشته است')
+        sms_bulk.run()
+        self.assertEqual((SMSCampaign.objects.get().status, self.api.sent()), ('approval', []))
+        admin.post(do, {'act': 'approve', 'sure': 'on', 'send_now': 'on'})
+        self.assertEqual((SMSCampaign.objects.get().status, SMSCampaign.objects.get().scheduled_at), ('queued', None))
+        self.assertIn('همین حالا', FieldChangeLog.objects.get(object_type='sms', action='approve').new_value)
+        sms_bulk.run()
+        self.assertEqual(len(self.api.sent()), 1)
 
     def test_reject(self):
         """رد: چیزی نمی‌رود و سقف آزاد می‌شود."""

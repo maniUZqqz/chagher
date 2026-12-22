@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""مدل‌های «روشِ ارسالِ پیامک» و ارسالِ انبوه (chgsms): تنظیمات (SMSSettings)، ارسالِ انبوه (SMSCampaign) با دسته‌ها و گیرنده‌هایش، فهرستِ لغو و گزارشِ ارسال.
+"""مدل‌های «تنظیماتِ پیامک» و ارسالِ انبوه (chgsms): تنظیمات (SMSSettings)، ارسالِ انبوه (SMSCampaign) با دسته‌ها و گیرنده‌هایش، فهرستِ لغو و گزارشِ ارسال.
 
 app/models.py این‌ها را import می‌کند (برچسبِ اپ همان app است). SMSConfig و SMSOutbox ِ قدیمی در همان models.py و دست‌نخورده‌اند.
 قاعدهٔ «هرگز دوباره نفرست»: گیرنده پیش از درخواستِ شبکه در دیتابیس به یک دسته (SMSBatch ِ sending) گره می‌خورد؛ دسته‌ای که پاسخش معلوم نشد
@@ -31,12 +31,17 @@ class SMSSettings(models.Model):
                                                      help_text='از sms.ir ⇐ برنامه‌نویسان ⇐ ارسالِ سریع ⇐ لیستِ قالب‌ها؛ فقط قالبِ تأییدشده کار می‌کند.')
     verify_param = models.CharField('نامِ پارامترِ قالب', max_length=40, default='CODE',
                                     help_text='همان نامی که در متنِ قالب بینِ دو # نوشته‌اید (بی #)؛ مثلاً برای #CODE# بنویسید CODE.')
+    template_checked_id = models.PositiveIntegerField('شناسهٔ قالبِ بررسی‌شده', null=True, blank=True, editable=False)
+    template_status = models.PositiveSmallIntegerField('وضعیتِ قالب در sms.ir', null=True, blank=True, editable=False)
+    template_title = models.CharField('عنوانِ قالب', max_length=60, blank=True, default='', db_default='', editable=False)
+    template_problem = models.CharField('مشکلِ قالب', max_length=300, blank=True, default='', db_default='', editable=False)
+    template_checked_at = models.DateTimeField('زمانِ بررسیِ قالب', null=True, blank=True, editable=False)
     line_number = models.BigIntegerField('شمارهٔ خط برای پیامکِ انبوه', null=True, blank=True,
                                          help_text='با «آزمایشِ اتصال» فهرستِ خط‌های حساب خوانده می‌شود و این‌جا انتخاب می‌کنید. کدِ ورود به خط نیاز ندارد.')
     known_lines = models.JSONField('خط‌های حساب', default=list, blank=True, editable=False)
     batch_pause = models.PositiveSmallIntegerField('مکث بینِ دسته‌های ۱۰۰تایی (ثانیه)', default=3)
     part_cost = models.DecimalField('هزینهٔ هر بخشِ پیامک (واحدِ اعتبارِ sms.ir)', max_digits=10, decimal_places=3, null=True, blank=True,
-                                    help_text='برای برآوردِ هزینه. خالی = از آخرین ارسالِ واقعی حساب می‌شود.')
+                                    help_text='برای برآوردِ هزینه. خالی = از آخرین ارسالِ واقعی یا «پیامکِ آزمایشی» با نوعِ «متنِ کوتاه از خطِ انبوه».')
     learned_part_cost = models.DecimalField('هزینهٔ هر بخش در آخرین ارسال', max_digits=10, decimal_places=3, null=True, blank=True, editable=False)
     low_credit = models.DecimalField('هشدارِ کمبودِ اعتبار زیرِ', max_digits=12, decimal_places=1, default=Decimal('100'))
     credit = models.DecimalField('اعتبارِ حساب', max_digits=16, decimal_places=3, null=True, blank=True, editable=False)
@@ -48,12 +53,12 @@ class SMSSettings(models.Model):
 
     class Meta:
         """نام‌های نمایشی."""
-        verbose_name = 'روشِ ارسالِ پیامک و حسابِ sms.ir'
-        verbose_name_plural = 'روشِ ارسالِ پیامک و حسابِ sms.ir'
+        verbose_name = 'تنظیماتِ پیامک'
+        verbose_name_plural = 'تنظیماتِ پیامک'
 
     def __str__(self):
         """عنوانِ ثابت (یک ردیف بیشتر نیست)."""
-        return 'روشِ ارسالِ پیامک'
+        return 'تنظیماتِ پیامک'
 
     @classmethod
     def get_solo(cls):
@@ -118,6 +123,31 @@ class SMSSettings(models.Model):
         """آیا آخرین خطا تازه‌تر از آخرین ارتباطِ موفق است؟"""
         return bool(self.last_error_at and (self.last_ok_at is None or self.last_error_at > self.last_ok_at))
 
+    def template_state(self):
+        """وضعیتِ قالبِ فعلی برای نمایش: (تأییدشده؟، متنِ فارسی)؛ بی‌شناسه ⇒ (False, '')."""
+        from .smsir import TEMPLATE_APPROVED, TEMPLATE_FA
+        if not self.verify_template_id:
+            return False, ''
+        if self.template_checked_id != self.verify_template_id:
+            return False, 'هنوز بررسی نشده؛ «آزمایشِ اتصال» را بزنید.'
+        if self.template_problem:
+            return False, self.template_problem
+        return self.template_status == TEMPLATE_APPROVED, TEMPLATE_FA.get(self.template_status, 'نامعلوم')
+
+    @property
+    def phone_stalled(self):
+        """فقط وقتی کدِ ورود با برنامهٔ گوشی است: شمارِ کدهایی که پس از آخرین «ارسال شد» منقضی شده و گوشی هرگز نفرستاده (بی شماره‌های آزمون)."""
+        if self.otp_method != METHOD_PHONE:
+            return 0
+        from .models import SMSOutbox
+        from .sms_gateway import test_phone_prefix
+        rows, prefix = SMSOutbox.objects.all(), test_phone_prefix()
+        if prefix:
+            rows = rows.exclude(phone__startswith=prefix)
+        last = rows.filter(sent=True).aggregate(m=models.Max('sent_at'))['m']
+        lost = rows.filter(sent=False, expires_at__lte=timezone.now())
+        return (lost.filter(created_at__gt=last) if last else lost).count()
+
     def cost_per_part(self):
         """هزینهٔ هر بخش برای برآورد: عددِ مالک، وگرنه آموخته از آخرین ارسال، وگرنه None."""
         return self.part_cost if self.part_cost is not None else self.learned_part_cost
@@ -136,7 +166,7 @@ class SMSSettings(models.Model):
             from .models import SMSConfig
             if SMSConfig.get_active_service() is None:
                 return ('روشِ پیامکِ انبوه روی «روشِ قبلی» است و برنامهٔ گوشی فقط کد می‌فرستد، نه متنِ آزاد. '
-                        'در «روشِ ارسالِ پیامک» روشِ انبوه را sms.ir کنید.')
+                        'در «تنظیماتِ پیامک» روشِ انبوه را sms.ir کنید.')
             return ''
         if not self.smsir_key_enc:
             return 'کلیدِ API ِ sms.ir وارد نشده است.'

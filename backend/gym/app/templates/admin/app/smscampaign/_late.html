@@ -1,0 +1,6 @@
+{% comment %}chgsms — وقتی زمانِ برنامه‌ریزی‌شده گذشته: «همین حالا» یا زمانِ تازه؛ داخلِ فرمِ تأیید یا ادامه می‌آید (admin_sms._when).{% endcomment %}{% load fm_tags %}
+<div class="box" style="flex-basis:100%">
+  <p class="bad">⚠ زمانِ ارسالِ این پیامک ({{ c.scheduled_at|jdt }}) گذشته است. الان {{ now_fa }} است.</p>
+  <p><label><input type="checkbox" name="send_now"> همین حالا بفرست</label></p>
+  <p>یا زمانِ تازه (دستِ‌کم یک ساعت بعد): {{ when_form.send_date }} {{ when_form.send_time }}</p>
+</div>

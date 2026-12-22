@@ -16,6 +16,7 @@ class FakeSmsIr:
     def __init__(self):
         """سرور را روی درگاهِ آزاد بالا می‌آورد."""
         self.calls, self.queue, self.credit, self.lines, self.packs, self.n = [], [], 165.3, [30001234567890, 10001234], {}, 0
+        self.templates = {}          # شناسه ⇒ (status، نام‌های پارامتر، دلیل)؛ نبود ⇒ تأییدشده با CODE؛ None ⇒ پیدا نشد؛ 'timeout' ⇒ دیر
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -59,6 +60,15 @@ class FakeSmsIr:
             return ok(self.credit)
         if path == 'line':
             return ok(self.lines)
+        if path.startswith('templates/'):
+            tid = int(path.rsplit('/', 1)[-1])
+            t = self.templates.get(tid, (2, ['CODE'], None))
+            if t == 'timeout':
+                return t
+            if t is None:
+                return 400, {'status': 120, 'message': 'x', 'data': None}
+            return ok({'id': tid, 'title': 'Chagher', 'templateText': 'x', 'type': 1, 'parameters': [{'name': n, 'description': None} for n in t[1]],
+                       'status': t[0], 'rejectionReason': t[2], 'creationDateTime': 0})
         if path.startswith('send/pack/'):
             return ok(self.packs.get(path.rsplit('/', 1)[-1], []))
         if path.startswith('send/scheduled/'):

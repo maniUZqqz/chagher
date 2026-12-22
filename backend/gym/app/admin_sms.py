@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""ادمینِ پیامک (chgsms): «روشِ ارسالِ پیامک و حسابِ sms.ir»، «پیامک‌های انبوه»، «فهرستِ لغو» و «گزارشِ کدها». app/admin.py آن را بار می‌کند.
+"""ادمینِ پیامک (chgsms): «تنظیماتِ پیامک»، «پیامک‌های انبوه»، «فهرستِ لغو» و «گزارشِ کدها». app/admin.py آن را بار می‌کند.
 
 هیچ ارسالِ انبوهی در درخواستِ وب انجام نمی‌شود؛ دکمه‌ها فقط وضعیت را عوض می‌کنند و کارگر (sms_worker) می‌فرستد.
 تنها درخواست‌های شبکهٔ این فایل: «آزمایشِ اتصال» (بی‌ارسال) و «پیامکِ آزمایشی» (یک پیامک، با تأیید).
@@ -11,6 +11,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.html import format_html
 from django.views.decorators.debug import sensitive_post_parameters
@@ -20,7 +21,7 @@ from field_marketing import fmt
 
 from . import sms_bulk, sms_provider
 from .models_sms import SMSCampaign, SMSOptOut, SMSProviderLog, SMSRecipient, SMSSettings
-from .sms_forms import ComposeForm, SMSSettingsForm, TestSMSForm
+from .sms_forms import TEMPLATE_FIELDS, ComposeForm, ScheduleMixin, SMSSettingsForm, TestSMSForm
 from .smsir import SmsIrError
 
 #: کلیدِ نشست برای کاربرانی که از فهرستِ کاربران انتخاب شده‌اند
@@ -76,7 +77,10 @@ class SMSSettingsAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         """فقط فیلدهای همین فرم ذخیره می‌شوند تا اعتبار/خطایی که کارگر هم‌زمان نوشته بازنویسی نشود."""
-        obj.save(update_fields=[*SMSSettingsForm.Meta.fields, 'smsir_key_enc', 'updated_at'])
+        obj.save(update_fields=[*SMSSettingsForm.Meta.fields, 'smsir_key_enc', 'updated_at', *TEMPLATE_FIELDS])
+        ok, state = obj.template_state()
+        if form._template and not ok:
+            messages.warning(request, 'قالبِ کدِ ورود: %s' % state)
         if form.cleaned_data.get('new_api_key'):
             messages.info(request, 'کلید رمزشده ذخیره شد. حالا پایینِ صفحه «آزمایشِ اتصال» را بزنید.')
 
@@ -95,8 +99,16 @@ class SMSSettingsAdmin(admin.ModelAdmin):
 
     @admin.display(description='وضعیت')
     def status_panel(self, obj):
-        """روش‌های فعال، اعتبار (با هشدارِ کمبود)، آخرین ارتباط و آخرین خطا."""
+        """روش‌های فعال، هشدارِ خوابیدنِ برنامهٔ گوشی، وضعیتِ قالب، اعتبار (با هشدارِ کمبود)، آخرین ارتباط و آخرین خطا."""
         rows = [format_html('<b>کدِ ورود:</b> {} · <b>انبوه:</b> {}', obj.get_otp_method_display(), obj.get_bulk_method_display())]
+        if obj.phone_stalled:
+            rows.append(format_html('<span style="color:#c62828">⚠ برنامهٔ پیامکِ گوشی کد نمی‌فرستد: {} کدِ اخیر هرگز نرفت. گوشی را بررسی کنید یا کدِ ورود را '
+                                    'روی sms.ir بگذارید.</span>', fmt.fa(obj.phone_stalled)))
+        ok, state = obj.template_state()
+        if state:
+            rows.append(format_html('<b>قالبِ کدِ ورود:</b> <span style="color:{}">{}{}</span>{}', '#1b7f3b' if ok else '#9a6200', '✔ ' if ok else '⚠ ', state,
+                                    format_html(' <small>({}، بررسی: {})</small>', obj.template_title or obj.verify_template_id, fmt.jdate(obj.template_checked_at, True))
+                                    if obj.template_checked_id == obj.verify_template_id else ''))
         if obj.credit is not None:
             rows.append(format_html('<b>اعتبارِ sms.ir:</b> <span style="color:{}">{}{}</span> <small>(خوانده‌شده: {})</small>',
                                     '#c62828' if obj.is_low else 'inherit', number(obj.credit),
@@ -114,7 +126,7 @@ class SMSSettingsAdmin(admin.ModelAdmin):
 
     @method_decorator(require_POST)
     def test_connection(self, request):
-        """«آزمایشِ اتصال»: اعتبار و خط‌ها را می‌خواند؛ هیچ پیامکی نمی‌رود."""
+        """«آزمایشِ اتصال»: اعتبار، خط‌ها و وضعیتِ قالب را می‌خواند؛ هیچ پیامکی نمی‌رود."""
         if not self.has_change_permission(request):
             raise PermissionDenied
         try:
@@ -122,7 +134,9 @@ class SMSSettingsAdmin(admin.ModelAdmin):
         except SmsIrError as exc:
             messages.error(request, 'اتصال نشد: %s' % exc.message)
         else:
-            messages.success(request, 'اتصال درست است. اعتبار: %s · خط‌ها: %s' % (number(credit), '، '.join(map(str, lines)) or 'هیچ خطی در حساب نیست'))
+            state = SMSSettings.get_solo().template_state()[1]
+            messages.success(request, 'اتصال درست است. اعتبار: %s · خط‌ها: %s%s' % (
+                number(credit), '، '.join(map(str, lines)) or 'هیچ خطی در حساب نیست', ' · قالبِ کدِ ورود: %s' % state if state else ''))
         return self._back()
 
     @method_decorator(require_POST)
@@ -232,10 +246,28 @@ class SMSCampaignAdmin(admin.ModelAdmin):
         ctx = dict(self.admin_site.each_context(request), title=c.title, c=c, s=s, opts=self.opts, link=getattr(c, 'marketer_link', None),
                    page=Paginator(rows, 50).get_page(request.GET.get('p')), state=state, states=SMSRecipient.STATE_CHOICES,
                    excluded=[(EXCLUDED_FA.get(k, k), v) for k, v in (c.excluded or {}).items()], batches=c.batches.all()[:200],
-                   estimate=number(s['estimate']), cost=number(s['cost']), credit=number(s['credit']),
+                   late=c.status in ('approval', 'paused') and sms_bulk.is_late(c), now_fa=fmt.jdate(timezone.now(), True), when_form=ScheduleMixin(),
+                   ask_cost=self._cost_unknown(c), estimate=number(s['estimate']), cost=number(s['cost']), credit=number(s['credit']),
                    problem=SMSSettings.get_solo().bulk_problem() if c.status in ('draft', 'approval', 'paused') else '',
                    can_change=self.has_change_permission(request, c), can_delete=self.has_delete_permission(request, c))
         return TemplateResponse(request, 'admin/app/smscampaign/detail.html', ctx)
+
+    @staticmethod
+    def _cost_unknown(c):
+        """آیا این پیش‌نویس/پیامکِ منتظر با sms.ir می‌رود و برآوردِ هزینه‌اش هنوز نامعلوم است؟ (آن‌وقت تأیید یک تیکِ جدا می‌خواهد)"""
+        st = SMSSettings.get_solo()
+        return c.status in ('draft', 'approval') and st.bulk_method == 'smsir' and st.cost_per_part() is None
+
+    @staticmethod
+    def _when(request):
+        """تصمیمِ زمان از فرمِ «زمانش گذشته»: {'send_now', 'new_time'}؛ تاریخ/ساعتِ نادرست یا هر دو با هم ⇒ BulkError."""
+        form = ScheduleMixin(request.POST)
+        if not form.is_valid():
+            raise sms_bulk.BulkError(' '.join(e for errors in form.errors.values() for e in errors))
+        now, new = bool(request.POST.get('send_now')), form.cleaned_data['scheduled_at']
+        if now and new:
+            raise sms_bulk.BulkError('یا «همین حالا بفرست» یا زمانِ تازه؛ هر دو با هم نمی‌شود.')
+        return {'send_now': now, 'new_time': new}
 
     @method_decorator(require_POST)
     def do(self, request, pk):
@@ -251,14 +283,17 @@ class SMSCampaignAdmin(admin.ModelAdmin):
         try:
             if act in ('confirm', 'approve') and not request.POST.get('sure'):
                 raise sms_bulk.BulkError('برای ارسال، تیکِ «متن و گیرنده‌ها را دیدم» لازم است.')
+            if act in ('confirm', 'approve') and self._cost_unknown(c) and not request.POST.get('cost_ok'):
+                raise sms_bulk.BulkError('هزینهٔ این ارسال هنوز معلوم نیست؛ یا تیکِ آن را بزنید یا اول هزینهٔ هر بخش را در «تنظیماتِ پیامک» مشخص کنید.')
+            when = self._when(request) if act in ('approve', 'resume', 'retry') else {}
             if act in ('approve', 'reject'):
                 if link is None:
                     raise sms_bulk.BulkError('این پیامک منتظرِ تأیید نیست.')
-                link.decide(act == 'approve', by_label=request.user.get_username(), note=request.POST.get('note', ''), request=request)
+                link.decide(act == 'approve', by_label=request.user.get_username(), note=request.POST.get('note', ''), request=request, **when)
                 done = 'تأیید شد و به صفِ ارسال رفت.' if act == 'approve' else 'رد شد؛ بازاریاب یادداشتِ شما را می‌بیند.'
             elif act in table and not (act == 'confirm' and link):
                 fn, done = table[act]
-                fn(c)
+                fn(c, **when)
                 if link is not None:
                     link.log(done, by_label=request.user.get_username(), request=request)
             else:

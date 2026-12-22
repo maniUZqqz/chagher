@@ -525,15 +525,23 @@ class MarketerSMS(models.Model):
         from . import sms
         sms.log(self.marketer, self, action, text, actor_kind='owner', actor_label=by_label, request=request)
 
-    def decide(self, ok, *, by_label, note='', request=None):
-        """تأیید (⇒ صفِ ارسال) یا ردِ مالک، با یادداشت و ثبت در دفترِ تغییرات؛ ناممکن ⇒ BulkError و هیچ تغییری نمی‌ماند."""
+    def decide(self, ok, *, by_label, note='', send_now=False, new_time=None, request=None):
+        """تأیید (⇒ صفِ ارسال) یا ردِ مالک، با یادداشت و ثبت در دفترِ تغییرات؛ ناممکن ⇒ BulkError و هیچ تغییری نمی‌ماند.
+
+        اگر زمانِ ارسال گذشته باشد تأیید فقط با send_now (همین حالا) یا new_time (زمانِ تازه) ممکن است؛ همان هم در دفتر می‌آید."""
         from django.db import transaction
         from app import sms_bulk
+        from . import fmt
         with transaction.atomic():
-            (sms_bulk.approve if ok else sms_bulk.reject)(self.campaign)
+            when = ''
+            if ok:
+                sms_bulk.approve(self.campaign, send_now=send_now, new_time=new_time)
+                when = ' · زمانِ تازه: %s' % fmt.jdate(new_time, True) if new_time else ' · همین حالا' if send_now else ''
+            else:
+                sms_bulk.reject(self.campaign)
             self.owner_note, self.decided_at, self.decided_by = (note or '').strip()[:1000], timezone.now(), by_label[:120]
             self.save(update_fields=['owner_note', 'decided_at', 'decided_by'])
-            self.log('%s%s' % (self.campaign.get_status_display(), ' — ' + self.owner_note if self.owner_note else ''), by_label=by_label,
+            self.log('%s%s%s' % (self.campaign.get_status_display(), when, ' — ' + self.owner_note if self.owner_note else ''), by_label=by_label,
                      action='approve' if ok else 'reject', request=request)
         return self
 

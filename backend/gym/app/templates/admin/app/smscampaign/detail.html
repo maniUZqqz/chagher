@@ -17,7 +17,7 @@
     <div class="kpi"><b>{{ credit }}</b>اعتبارِ حساب</div>
   </div>
   {% if s.short %}<p class="bad">⚠ اعتبارِ حساب از برآوردِ هزینه کمتر است؛ اول sms.ir را شارژ کنید.</p>{% endif %}
-  {% if estimate == 'نامعلوم' %}<p class="note">برآوردِ هزینه بعد از اولین ارسال یا نوشتنِ «هزینهٔ هر بخش» در تنظیمات نشان داده می‌شود.</p>{% endif %}
+  {% if estimate == 'نامعلوم' %}<p class="note">برای دیدنِ برآوردِ هزینه پیش از ارسال: در <a href="{% url 'admin:app_smssettings_changelist' %}">تنظیماتِ پیامک</a> یک «پیامکِ آزمایشی» با نوعِ «متنِ کوتاه از خطِ انبوه» به شمارهٔ خودتان بفرستید (هزینهٔ هر بخش خودکار ثبت می‌شود) یا «هزینهٔ هر بخش» را بنویسید.</p>{% endif %}
   {% if excluded %}<p class="note">کنار گذاشته شد: {% for k, v in excluded %}{{ k }} {{ v|fa }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 
   <div class="box"><h2>{% if s.personal %}نمونهٔ متن برای چند گیرنده{% else %}متن{% endif %}</h2>
@@ -30,6 +30,8 @@
     <form method="post" action="{% url 'admin:app_smscampaign_do' c.pk %}">{% csrf_token %}
       {% if c.status == 'approval' %}<p><label>یادداشت برای بازاریاب:<br><textarea name="note" rows="2">{{ link.owner_note }}</textarea></label></p>{% endif %}
       <p><label><input type="checkbox" name="sure"> متن و گیرنده‌ها را دیدم؛ به {{ s.total|money }} نفر پیامکِ واقعی برود.</label></p>
+      {% if ask_cost %}<p class="warn"><label><input type="checkbox" name="cost_ok"> هزینهٔ هر بخش هنوز معلوم نیست (کلِ بخش‌ها: {{ s.parts|money }}، اعتبار: {{ credit }})؛ با این حال برود.</label></p>{% endif %}
+      {% if late %}{% include "admin/app/smscampaign/_late.html" %}{% endif %}
       <div class="acts">
         {% if c.status == 'approval' %}<button class="button default" name="act" value="approve">✔ تأیید و ارسال</button><button class="button" name="act" value="reject">✖ رد</button>
         {% else %}<button class="button default" name="act" value="confirm">{% if c.scheduled_at %}ارسال در زمانِ تعیین‌شده{% else %}ارسال کن{% endif %}</button>{% endif %}
@@ -37,6 +39,7 @@
     </form>{% endif %}
     <div class="acts" style="margin-top:8px">
       <form method="post" action="{% url 'admin:app_smscampaign_do' c.pk %}" class="acts">{% csrf_token %}
+        {% if late and c.status == 'paused' %}{% include "admin/app/smscampaign/_late.html" %}{% endif %}
         {% if c.status == 'queued' or c.status == 'sending' %}<button class="button" name="act" value="pause">توقف</button>{% endif %}
         {% if c.status == 'paused' %}<button class="button" name="act" value="resume">ادامه</button>{% endif %}
         {% if c.status == 'queued' or c.status == 'sending' or c.status == 'paused' %}<button class="button" name="act" value="cancel">لغو</button>{% endif %}

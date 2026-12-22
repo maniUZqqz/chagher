@@ -10,11 +10,15 @@ from django.utils import timezone
 
 from accounting.forms import JalaliDateField
 
-from . import sms_bulk, sms_crypto
+from . import sms_bulk, sms_crypto, sms_provider
 from .models_sms import METHOD_SMSIR, SMSSettings
 from .sms_text import normalize, parse_list
 
 _DIGITS = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+
+
+#: فیلدهایی که sms_provider.read_template پر می‌کند
+TEMPLATE_FIELDS = ('template_checked_id', 'template_status', 'template_title', 'template_problem', 'template_checked_at')
 
 
 class SMSSettingsForm(forms.ModelForm):
@@ -62,17 +66,29 @@ class SMSSettingsForm(forms.ModelForm):
         return v
 
     def clean(self):
-        """انتخابِ sms.ir بدونِ کلید، شناسهٔ قالب (کدِ ورود) یا خط (انبوه) ⇒ خطا با راهنما."""
+        """انتخابِ sms.ir بدونِ کلید، شناسهٔ قالب (کدِ ورود) یا خط (انبوه) ⇒ خطا با راهنما.
+
+        وقتی کدِ ورود تازه به sms.ir می‌رود یا کلید/قالب/پارامتر عوض شده، قالب از sms.ir خوانده می‌شود (بی‌ارسال)؛ تا تأییدشده نباشد
+        کدِ ورود روی sms.ir نمی‌رود. نتیجه با روشِ قبلی هم ذخیره می‌شود تا مالک وضعیت را ببیند."""
         d = super().clean()
         has_key = bool(d.get('new_api_key') or (self.instance.smsir_key_enc and not d.get('clear_api_key')))
         if d.get('otp_method') == METHOD_SMSIR and not (has_key and d.get('verify_template_id')):
             self.add_error('otp_method', 'پیش از انتخابِ sms.ir برای کدِ ورود، کلیدِ API و شناسهٔ قالب را وارد کنید.')
         if d.get('bulk_method') == METHOD_SMSIR and not (has_key and d.get('line_number')):
             self.add_error('bulk_method', 'پیش از انتخابِ sms.ir برای پیامکِ انبوه، کلیدِ API و شمارهٔ خط را وارد کنید.')
+        self._template = None
+        fresh = d.get('new_api_key') or any(d.get(k) != getattr(self.instance, k) for k in ('verify_template_id', 'verify_param'))
+        switching = d.get('otp_method') == METHOD_SMSIR and self.initial.get('otp_method') != METHOD_SMSIR
+        if has_key and d.get('verify_template_id') and d.get('verify_param') and (fresh or switching):
+            self._template = sms_provider.read_template(d.get('new_api_key') or self.instance.api_key(), d['verify_template_id'], d['verify_param'])
+            if self._template['template_problem'] and d.get('otp_method') == METHOD_SMSIR:
+                self.add_error('otp_method', 'کدِ ورود روی sms.ir نرفت: %s' % self._template['template_problem'])
         return d
 
     def save(self, commit=True):
-        """کلیدِ تازه رمز می‌شود یا کلید پاک می‌شود؛ بقیه مثلِ همیشه."""
+        """کلیدِ تازه رمز می‌شود یا کلید پاک می‌شود؛ وضعیتِ قالب اگر همین حالا خوانده شده ثبت می‌شود؛ بقیه مثلِ همیشه."""
+        for name, value in (self._template or {}).items():
+            setattr(self.instance, name, value)
         if self.cleaned_data.get('new_api_key'):
             self.instance.set_api_key(self.cleaned_data['new_api_key'])
         elif self.cleaned_data.get('clear_api_key'):
