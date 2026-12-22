@@ -32,7 +32,7 @@
 | `sms_bulk.py` + `management/commands/sms_worker.py` | موتور و کارگرِ پیامکِ انبوه |
 | `sms_text.py`، `sms_crypto.py` | شماره و شمارِ بخش؛ رمزِ کلید |
 | `sms_forms.py`، `admin_sms.py`، `templates/admin/app/sms*` | فرم‌ها و صفحه‌های ادمین |
-| `sms_stats.py`، `admin_sms_dash.py`، `templates/sms/*`، `templates/admin/app/sms/*` | داشبوردِ پیامک (`/admin/sms/`): شمارش، نمودار، ردیف‌های پشتِ هر عدد، اکسل؛ `sms_stats` و `templates/sms` را پنلِ بازاریاب هم به کار می‌برد |
+| `sms_stats.py`، `admin_sms_dash.py`، `templates/sms/*`، `templates/admin/app/sms/*` | داشبوردِ پیامک (`/admin/sms/`): شمارش، نمودار، ردیف‌های پشتِ هر شمارش (`Scope`، برای صف و سقف `Scope.only`)، اکسل؛ `sms_stats` و `templates/sms` را پنلِ بازاریاب هم به کار می‌برد |
 | `deploy/cheghar-sms-worker.*`، `install_sms_worker.sh`، `sms_worker_needed.py`، `chgsms-rollback.sh` | تایمر و برگشت |
 
 روشِ قبلی (`sms_gateway.py`، `sms_service.py`، `SMSOutbox`، `SMSConfig`) دست‌نخورده است. آزمون: `app.tests.test_smsir`، `app.tests.test_sms_dash`. راهنما: `docs/SMS-fa.md`.

@@ -530,7 +530,10 @@ def next_poll(base):
 
 
 def delivered_time(m, sent_at):
-    """deliveryDateTime (UnixTime) ِ یک گزارش ⇒ datetime؛ نه پیش از فرستادن (ساعتِ sms.ir ثانیه‌ای است) و نه در آینده. نبود/نامعتبر ⇒ None."""
+    """deliveryDateTime (UnixTime) ِ یک گزارش ⇒ datetime؛ نه در آینده. نبود/نامعتبر ⇒ None.
+
+    ساعتِ sms.ir ثانیه‌ای است، پس تا یک ثانیه پیش از فرستادن همان لحظهٔ فرستادن است؛ زودتر از آن یعنی ساعت‌ها نمی‌خوانند
+    ⇒ None (زمان نامعلوم)، نه «صفر ثانیه» ِ ساختگی."""
     ts = to_int(m.get('deliveryDateTime'))
     if not ts or ts <= 0:
         return None
@@ -538,7 +541,11 @@ def delivered_time(m, sent_at):
         when = datetime.fromtimestamp(ts, tz=_tz.utc)
     except (OverflowError, OSError, ValueError):
         return None
-    return min(max(when, sent_at) if sent_at else when, timezone.now())
+    if sent_at and when < sent_at:
+        if sent_at - when > timedelta(seconds=1):
+            return None
+        when = sent_at
+    return min(when, timezone.now())
 
 
 def _adopt_logs():

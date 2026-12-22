@@ -44,6 +44,22 @@ def rows_url(sc, **over):
     return '%s?%s' % (reverse('admin:sms_rows'), sms_stats.query(sc, **over))
 
 
+def _campaigns_url(**lookup):
+    """نشانیِ فهرستِ پیامک‌های انبوهِ ادمین با یک فیلتر (مثلِ status__in یا id__in)."""
+    return '%s?%s' % (reverse('admin:app_smscampaign_changelist'), urlencode(lookup))
+
+
+def _health_links(h):
+    """به خروجیِ sms_stats.health نشانیِ ردیف‌های هر عدد را اضافه می‌کند (صف، مانده، گزارشِ در راه، عقب‌افتاده‌ها، گوشی) و همان را برمی‌گرداند."""
+    h['queued_href'] = _campaigns_url(status__in=','.join(SMSCampaign.ACTIVE))
+    h['pending_href'] = rows_url(sms_stats.Scope(type='bulk', only='pending'))
+    h['waiting_href'] = rows_url(sms_stats.Scope(only='waiting'))
+    h['phone_href'] = rows_url(sms_stats.Scope(type='phone', only='stalled'))
+    for x in h['late']:
+        x['href'] = rows_url(sms_stats.Scope(only='late')) if x['ids'] is None else _campaigns_url(id__in=','.join(map(str, x['ids'])))
+    return h
+
+
 def _bucket_links(s, sc, **over):
     """سطل‌های یک جمع با نشانیِ ردیف‌ها: [{'key','label','n','href'}]؛ سطلی که فیلترِ وضعیت بیرون گذاشته پیوند ندارد (عددش ۰ ِ فیلتر است)."""
     return [{'key': k, 'label': label, 'n': s[k], 'href': rows_url(sc, status=k, **over) if sc.status in ('', k) else ''} for k, label, _ in sms_stats.BUCKETS]
@@ -84,10 +100,12 @@ def dashboard(request):
     for c in camps:
         c.links = _bucket_links(c.stat, every, campaign=c.pk)
         c.sent_url = rows_url(every, campaign=c.pk)
+        c.aim_url = rows_url(every, campaign=c.pk, only='aim')
     usage = sms_stats.marketer_usage(sc)
     for u in usage:
         u['links'] = _bucket_links(u['s'], sc, type='bulk', marketer=u['m'])
         u['href'] = rows_url(sc, type='bulk', marketer=u['m'])
+        u['day_href'], u['month_href'] = (rows_url(every, marketer=u['m'], only=k) for k in ('day', 'month'))
     views = sms_stats.overview()
     for card in views:
         a, b, _ = sms_stats.read_period({'period': card['key']})
@@ -97,10 +115,11 @@ def dashboard(request):
                                                                   for k in ('otp', 'bulk', 'test')]} for b_key, label, _ in sms_stats.BUCKETS]
     out_list, out_users = sms_stats.optouts()
     ctx = dict(
-        admin.site.each_context(request), title='داشبوردِ پیامک', now=timezone.now(), panel_url=PANEL_URL, acc=acc, health=sms_stats.health(st),
+        admin.site.each_context(request), title='داشبوردِ پیامک', now=timezone.now(), panel_url=PANEL_URL, acc=acc, health=_health_links(sms_stats.health(st)),
         views=views, f=_filters(sc, key, request.GET), t=t, t_links=_bucket_links(t, sc), t_href=rows_url(sc),
         chart=sms_stats.stacked_chart(sms_stats.daily(sc), lambda p, b: rows_url(sc, start=p['start'], end=p['end'], status=b or sc.status)),
         credit=sms_stats.credit_chart(sc.start, sc.end, st.low_credit), codes=codes, codes_href=rows_url(ocs), codes_links=_bucket_links(codes['t'], ocs),
+        accepted_href=rows_url(ocs, only='accepted'), fallback_href=rows_url(ocs, only='fallback'),
         phone_links={k: rows_url(ocs, type='phone', status='' if k == 'all' else k) for k in codes['phone']},
         camps=camps, n_camps=n_camps, usage=usage, out_list=out_list, out_users=out_users,
         export='%s?%s' % (reverse('admin:sms_export'), sms_stats.query(sc)),
@@ -116,9 +135,10 @@ def rows(request):
     sc, key = sms_stats.scope_from(request.GET)
     page = Paginator(sms_stats.rows(sc), 50).get_page(request.GET.get('p'))
     camp = SMSCampaign.objects.filter(pk=sc.campaign).first() if sc.campaign else None
+    plain = sc.type == 'phone' or sc.only in sms_stats.QUEUE          # هزینه و اکسل ندارند
     ctx = dict(admin.site.each_context(request), title='ردیف‌های پیامک', pager=page, items=sms_stats.load(page.object_list), sc=sc, camp=camp,
-               t=None if sc.type == 'phone' else sms_stats.totals(sc), qs=sms_stats.query(sc), what=describe(sc, camp),
-               export=None if sc.type == 'phone' else '%s?%s' % (reverse('admin:sms_export'), sms_stats.query(sc)))
+               t=None if plain else sms_stats.totals(sc), qs=sms_stats.query(sc), what=describe(sc, camp),
+               export=None if plain else '%s?%s' % (reverse('admin:sms_export'), sms_stats.query(sc)))
     return TemplateResponse(request, 'admin/app/sms/rows.html', ctx)
 
 
@@ -129,13 +149,15 @@ def describe(sc, camp=None):
         out.append(sms_stats.WAY_LABEL[sc.kind])
     if sc.status:
         out.append({'sent': 'گوشی فرستاد', 'failed': 'گوشی نفرستاد', 'wait': 'در صفِ گوشی'}[sc.status] if sc.type == 'phone' else sms_stats.BUCKET_LABEL[sc.status])
+    if sc.only:
+        out.append(sms_stats.ONLY[sc.only])
     if sc.marketer is not None:
         out.append('خودِ مالک' if sc.marketer == sms_stats.OWNER else 'بازاریاب: %s' % sc.marketer.full_name)
     if camp:
         out.append('پیامکِ «%s»' % camp.title)
     if sc.reason is not None:
         out.append('دلیل: %s' % (sc.reason or 'نامشخص'))
-    if sc.start:
+    if sc.start and sc.only not in sms_stats.QUEUE + ('stalled',):          # این برش‌ها بازه نمی‌گیرند
         out.append(fmt.jdate(sc.start) if sc.start == sc.end else '%s تا %s' % (fmt.jdate(sc.start), fmt.jdate(sc.end)))
     return ' · '.join(out)
 
@@ -147,7 +169,9 @@ def export(request):
     _check(request)
     sc, _ = sms_stats.scope_from(request.GET)
     if sc.type == 'phone':
-        sc = replace(sc, type='otp', status='')
+        sc = replace(sc, type='otp', status='', only='')
+    if sc.only in sms_stats.QUEUE + ('stalled',):
+        sc = replace(sc, only='')
     names = [label for _, label, _ in sms_stats.BUCKETS]
     acc, t, q = sms_stats.account(), sms_stats.totals(sc), sms_stats.rows(sc)
 

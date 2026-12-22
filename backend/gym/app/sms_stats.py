@@ -41,12 +41,21 @@ PERIODS = [('today', 'امروز'), ('7', '۷ روز'), ('30', '۳۰ روز'), (
 MAX_DAYS = 366
 #: نشانِ «پیامک‌های خودِ مالک» در فیلترِ بازاریاب
 OWNER = 'owner'
+#: برش‌های کمکی برای عددهایی که سطل نیستند (Scope.only)؛ فقط در ادمین
+ONLY = {
+    'accepted': 'sms.ir پذیرفت', 'fallback': 'با برنامهٔ گوشی جایگزین شد', 'waiting': 'گزارشِ تحویلِ در راه', 'late': 'گزارشِ تحویلِ عقب‌افتاده',
+    'pending': 'گیرندهٔ مانده در صف', 'aim': 'همهٔ گیرنده‌ها', 'day': 'مصرفِ سقفِ امروز', 'month': 'مصرفِ سقفِ این ماه', 'stalled': 'گوشی هرگز نفرستاد',
+}
+#: از این‌ها آن‌هایی که گیرنده‌های هنوزنرفته را هم دارند (بی‌زمان و بی‌سطل ⇒ بی‌جمع و بی‌اکسل)
+QUEUE = ('pending', 'aim', 'day', 'month')
+#: کاری که این‌قدر از نوبتش گذشته «عقب‌افتاده» است
+LATE = timedelta(minutes=10)
 WAY_LABEL = {'register': 'کدِ ثبت‌نام', 'password_reset': 'فراموشیِ رمز', 'test': 'آزمایشی'}
 
 
 @dataclass(frozen=True)
 class Scope:
-    """برشِ داده: بازه (تاریخِ محلی، هر دو سر شامل؛ None = بی‌حد)، نوع، سطل، بازاریاب (نمونه یا OWNER)، ارسالِ انبوه، نوعِ کد و دلیلِ خطا."""
+    """برشِ داده: بازه (تاریخِ محلی، هر دو سر شامل؛ None = بی‌حد)، نوع، سطل، بازاریاب (نمونه یا OWNER)، ارسالِ انبوه، نوعِ کد، دلیلِ خطا و برشِ کمکی (کلیدِ ONLY)."""
     start: Any = None
     end: Any = None
     type: str = ''
@@ -55,6 +64,7 @@ class Scope:
     campaign: Optional[int] = None
     kind: str = ''
     reason: Optional[str] = None
+    only: str = ''
 
 
 def midnight(day):
@@ -108,6 +118,12 @@ def otp_rows(sc):
         qs = qs.filter(kind='test') if sc.type == 'test' else qs.exclude(kind='test')
     if sc.kind:
         qs = qs.filter(kind=sc.kind)
+    if sc.only:
+        cond = {'accepted': {'ok': True}, 'fallback': {'fallback': True}, 'waiting': {'next_poll_at__isnull': False},
+                'late': {'next_poll_at__lte': timezone.now() - LATE}}.get(sc.only)
+        if cond is None:
+            return qs.none()
+        qs = qs.filter(**cond)
     if sc.reason is not None:
         qs = qs.filter(error=sc.reason, state__in=(L.FAILED, L.UNDELIVERED, L.BLACKLIST, L.UNCERTAIN))
     # ردیفِ بی‌حالت (نسخهٔ قبل؛ کارگر تا یک دقیقه بعد درستش می‌کند) از قلم نمی‌افتد: ok ⇒ فرستاده، وگرنه ناموفق
@@ -120,10 +136,15 @@ def otp_rows(sc):
 
 
 def bulk_rows(sc):
-    """گیرنده‌های پیامکِ انبوه که واقعاً فرستاده شده‌اند (sent_at دارند) در این برش."""
-    qs = _window(R.objects.order_by().filter(state__in=_STATES[sc.status] if sc.status else ALL_STATES), 'sent_at', sc)
-    if sc.type not in ('', 'bulk') or sc.kind:
+    """گیرنده‌های پیامکِ انبوه که واقعاً فرستاده شده‌اند (sent_at دارند) در این برش؛ برش‌های QUEUE نرفته‌ها را هم دارند و بازه نمی‌گیرند."""
+    if sc.only in QUEUE:
+        qs = _queue_rows(sc.only)
+    else:
+        qs = _window(R.objects.order_by().filter(state__in=_STATES[sc.status] if sc.status else ALL_STATES), 'sent_at', sc)
+    if sc.type not in ('', 'bulk') or sc.kind or sc.only not in ('', 'waiting') + QUEUE:
         return qs.none()
+    if sc.only == 'waiting':
+        qs = qs.filter(state=R.SENT, batch__status=SMSBatch.ACCEPTED, batch__next_poll_at__isnull=False)
     if sc.campaign:
         qs = qs.filter(campaign_id=sc.campaign)
     if sc.marketer == OWNER:
@@ -135,10 +156,23 @@ def bulk_rows(sc):
     return qs
 
 
+def _queue_rows(only):
+    """گیرنده‌های یک برشِ QUEUE: مانده در صف، همهٔ گیرنده‌ها (جز لغوِ تبلیغات)، یا آنچه از سقفِ روز/ماهِ بازاریابان کم شده."""
+    qs = R.objects.order_by()
+    if only == 'pending':
+        return qs.filter(state=R.PENDING, campaign__status__in=C.ACTIVE + (C.PAUSED,))
+    if only == 'aim':
+        return qs.exclude(state=R.OPTOUT)
+    from field_marketing import sms
+    return qs.filter(state__in=R.COUNTED, campaign__submitted_at__gte=sms._start_of(only), campaign__marketer_link__marketer__isnull=False)
+
+
 def phone_rows(sc):
-    """کدهای صفِ برنامهٔ گوشی (روشِ قبلی) در بازه، بی‌شماره‌های آزمون؛ status: '' همه، sent رفته، failed منقضی و نرفته، wait در صف. ستونِ code خوانده نمی‌شود."""
+    """کدهای صفِ برنامهٔ گوشی (روشِ قبلی) در بازه، بی‌شماره‌های آزمون؛ status: '' همه، sent رفته، failed منقضی و نرفته، wait در صف؛ only='stalled' ⇒ همان ردیف‌های هشدارِ «گوشی کد نمی‌فرستد». ستونِ code خوانده نمی‌شود."""
     from .models import SMSOutbox
     from .sms_gateway import test_phone_prefix
+    if sc.only == 'stalled':
+        return SMSSettings.get_solo().stalled_rows().order_by().defer('code')
     qs = _window(SMSOutbox.objects.order_by().defer('code'), 'created_at', sc)
     prefix, now = test_phone_prefix(), timezone.now()
     if prefix:
@@ -308,22 +342,26 @@ def account(st=None):
 def health(st=None):
     """سلامتِ صف و کارگر: آخرین اجرا، ارسال‌های در صف/متوقف/منتظرِ تأیید، گیرنده‌های مانده، گزارش‌های تحویلِ در انتظار و عقب‌افتاده.
 
+    late: عقب‌افتاده‌ها جدا از هم ({'key','label','n','ids'}؛ ids = شناسهٔ ارسال‌ها یا None برای کدها)، late_credit: خواندنِ اعتبار عقب است؛ stuck جمعِ همه.
+
     کارگر فقط وقتی کاری هست اجرا می‌شود؛ پس «خوابیده» یعنی کاری بیش از ۱۰ دقیقه از نوبتش گذشته، نه این‌که آخرین اجرا قدیمی است."""
     st, now = st or SMSSettings.get_solo(), timezone.now()
-    late = now - timedelta(minutes=10)
+    late = now - LATE
     by = dict(C.objects.order_by().values_list('status').annotate(n=Count('pk')))
     due = C.objects.filter(status__in=C.ACTIVE).filter(Q(next_try_at__isnull=True) | Q(next_try_at__lte=late)).filter(
         Q(scheduled_at__isnull=True, submitted_at__lte=late) | Q(scheduled_at__lte=late))
     # ارسالی که همین دقیقه‌ها دسته فرستاده یا منتظرِ دستهٔ بعدی است عقب نیست
-    due = due.exclude(Exists(SMSBatch.objects.filter(campaign=OuterRef('pk'), created_at__gte=late))).count()
-    polls = SMSBatch.objects.filter(status=SMSBatch.ACCEPTED, next_poll_at__isnull=False)
-    codes = L.objects.filter(next_poll_at__isnull=False)
-    stuck = due + polls.filter(next_poll_at__lte=late).count() + codes.filter(next_poll_at__lte=late).count()
-    if st.uses_smsir and st.smsir_key_enc and (st.credit_at is None or st.credit_at < now - timedelta(hours=6, minutes=10)):
-        stuck += 1
-    return {'worker_at': st.worker_at, 'stuck': stuck, 'queued': by.get(C.QUEUED, 0) + by.get(C.SENDING, 0), 'paused': by.get(C.PAUSED, 0),
-            'approval': by.get(C.APPROVAL, 0), 'pending': R.objects.filter(state=R.PENDING, campaign__status__in=C.ACTIVE + (C.PAUSED,)).count(),
-            'waiting': polls.count() + codes.count(), 'phone_stalled': st.phone_stalled}
+    due = list(due.exclude(Exists(SMSBatch.objects.filter(campaign=OuterRef('pk'), created_at__gte=late))).order_by('pk').values_list('pk', flat=True))
+    polls = list(SMSBatch.objects.filter(status=SMSBatch.ACCEPTED, next_poll_at__lte=late).order_by('campaign_id')
+                 .values_list('campaign_id', flat=True).distinct())
+    behind = [{'key': 'send', 'label': 'پیامکِ انبوه در نوبتِ ارسال', 'n': len(due), 'ids': due},
+              {'key': 'report', 'label': 'پیامکِ انبوه در نوبتِ گزارشِ تحویل', 'n': len(polls), 'ids': polls},
+              {'key': 'codes', 'label': 'کد در نوبتِ گزارشِ تحویل', 'n': rows(Scope(only='late')).count(), 'ids': None}]
+    behind = [x for x in behind if x['n']]
+    late_credit = bool(st.uses_smsir and st.smsir_key_enc and (st.credit_at is None or st.credit_at < now - timedelta(hours=6) - LATE))
+    return {'worker_at': st.worker_at, 'stuck': sum(x['n'] for x in behind) + late_credit, 'late': behind, 'late_credit': late_credit, 'queued': by.get(C.QUEUED, 0) + by.get(C.SENDING, 0), 'paused': by.get(C.PAUSED, 0),
+            'approval': by.get(C.APPROVAL, 0), 'pending': rows(Scope(type='bulk', only='pending')).count(),
+            'waiting': rows(Scope(only='waiting')).count(), 'phone_stalled': st.phone_stalled}
 
 
 def otp_health(sc):
@@ -336,9 +374,9 @@ def otp_health(sc):
     bad = otp_rows(sc).filter(state__in=(L.FAILED, L.UNDELIVERED, L.BLACKLIST, L.UNCERTAIN))
     reasons = [{'reason': r['error'], 'n': r['n']} for r in bad.values('error').annotate(n=Count('pk')).order_by('-n', 'error')[:12]]
     kinds = [dict(_finish(*v), kind=k, label=WAY_LABEL[k]) for k, v in _fold(_group(otp_rows(sc), 'kind'), lambda r: r['kind']).items() if k in WAY_LABEL]
-    return {'t': t, 'accepted': t['delivered'] + t['sent'] + otp_rows(sc).filter(ok=True, state__in=(L.UNDELIVERED, L.BLACKLIST)).count(),
-            'avg': took['a'].total_seconds() if took['a'] else None, 'max': took['m'].total_seconds() if took['m'] else None, 'reasons': reasons,
-            'kinds': kinds, 'fallback': otp_rows(sc).filter(fallback=True).count(),
+    return {'t': t, 'accepted': otp_rows(replace(sc, only='accepted')).count(),
+            'avg': took['a'].total_seconds() if took['a'] is not None else None, 'max': took['m'].total_seconds() if took['m'] is not None else None, 'reasons': reasons,
+            'kinds': kinds, 'fallback': otp_rows(replace(sc, only='fallback')).count(),
             'phone': {k or 'all': phone_rows(replace(sc, status=k)).count() for k in ('', 'sent', 'failed', 'wait')}}
 
 
@@ -362,7 +400,7 @@ def campaigns(sc, limit=20):
     total, rows = qs.count(), list(qs.order_by('-created_at', '-id')[:limit])
     ids = [c.pk for c in rows]
     got = _fold(_group(bulk_rows(Scope()).filter(campaign_id__in=ids), 'campaign_id'), lambda r: r['campaign_id'])
-    everyone = dict(R.objects.order_by().filter(campaign_id__in=ids).exclude(state=R.OPTOUT).values_list('campaign_id').annotate(n=Count('pk')))
+    everyone = dict(_queue_rows('aim').filter(campaign_id__in=ids).values_list('campaign_id').annotate(n=Count('pk')))
     for c in rows:
         c.stat = _finish(*got.get(c.pk, ({}, None)))
         c.aim = everyone.get(c.pk, 0)
@@ -374,14 +412,12 @@ def campaigns(sc, limit=20):
 
 def marketer_usage(sc):
     """مصرفِ هر بازاریاب در بازه (هر کس پیامکی فرستاده یا اجازه‌اش روشن است) با ماندهٔ سقفِ امروز و این ماه."""
-    from field_marketing import sms
     from field_marketing.models import FieldMarketer
     if sc.type not in ('', 'bulk') or sc.marketer == OWNER:
         return []
     key = 'campaign__marketer_link__marketer'
     got = _fold(_group(bulk_rows(sc).filter(**{key + '__isnull': False}), key), lambda r: r[key])
-    used = {kind: dict(R.objects.order_by().filter(state__in=R.COUNTED, campaign__submitted_at__gte=sms._start_of(kind), **{key + '__isnull': False})
-                       .values_list(key).annotate(n=Count('pk'))) for kind in ('day', 'month')}
+    used = {kind: dict(_queue_rows(kind).values_list(key).annotate(n=Count('pk'))) for kind in ('day', 'month')}
     qs = FieldMarketer.objects.filter(Q(pk__in=got) | Q(can_send_bulk_sms=True))
     if sc.marketer is not None:
         qs = qs.filter(pk=sc.marketer.pk)
@@ -406,7 +442,7 @@ def rows(sc):
     parts = [key(otp_rows(sc), 'o', 'created_at'), key(bulk_rows(sc), 'b', 'sent_at')]
     if sc.type in ('otp', 'test'):
         return parts[0].order_by('-t', '-pk')
-    if sc.type == 'bulk' or sc.marketer is not None or sc.campaign:
+    if sc.type == 'bulk' or sc.marketer is not None or sc.campaign or sc.only in QUEUE:
         return parts[1].order_by('-t', '-pk')
     return parts[0].union(parts[1], all=True).order_by('-t', '-pk')
 
@@ -436,8 +472,8 @@ def load(keys, phone=None):
         else:
             state = x.state or (L.SENT if x.ok else L.FAILED)
             row.update(bucket=_BUCKET_OF.get(state, 'unknown'), state=dict(R.STATE_CHOICES).get(state, state), note=x.error, cost=x.cost,
-                       took=(x.delivered_at - at).total_seconds() if x.delivered_at else None)
-            if state == L.SENT and now - at > timedelta(hours=48):
+                       took=(x.delivered_at - at).total_seconds() if x.delivered_at and at else None)
+            if state == L.SENT and at and now - at > timedelta(hours=48):
                 row['state'] = 'فرستاده شد؛ گزارشِ نهایی نیامد'
             if src == 'o':
                 row.update(kind=x.get_kind_display(), phone=x.phone)
@@ -456,15 +492,18 @@ def query(sc, **over):
     m = sc.marketer
     pairs = [('type', sc.type), ('status', sc.status), ('marketer', getattr(m, 'pk', m) if m is not None else ''), ('campaign', sc.campaign or ''), ('kind', sc.kind)]
     pairs += [('from', jalali.fmt(sc.start)), ('to', jalali.fmt(sc.end))] if sc.start else [('period', 'all')]
+    if sc.only:
+        pairs.append(('only', sc.only))
     if sc.reason is not None:
         pairs.append(('reason', sc.reason or '-'))
     return urlencode([(k, v) for k, v in pairs if v != ''])
 
 
 def scope_from(params, marketer=None, default='30'):
-    """پارامترهای نشانی ⇒ (Scope، کلیدِ دوره)؛ مقدارِ ناشناخته نادیده گرفته می‌شود. marketer=نمونه ⇒ برش همیشه به همان بازاریاب قفل است."""
+    """پارامترهای نشانی ⇒ (Scope، کلیدِ دوره)؛ مقدارِ ناشناخته نادیده گرفته می‌شود. marketer=نمونه ⇒ برش همیشه به همان بازاریاب قفل است و only (برش‌های ادمین) خوانده نمی‌شود."""
     start, end, key = read_period(params, default)
     kind, status = params.get('type', ''), params.get('status', '')
+    only = params.get('only', '') if marketer is None and params.get('only') in ONLY else ''
     phone = kind == 'phone' and marketer is None
     if not phone and kind not in dict(TYPES):
         kind = ''
@@ -479,4 +518,4 @@ def scope_from(params, marketer=None, default='30'):
             marketer = FieldMarketer.objects.filter(pk=int(who[:18])).first()
     camp, reason = params.get('campaign', ''), params.get('reason')
     return Scope(start, end, kind, status, marketer, int(camp[:18]) if camp.isascii() and camp.isdigit() else None,
-                 params.get('kind', '') if params.get('kind') in WAY_LABEL else '', None if not reason else '' if reason == '-' else reason), key
+                 params.get('kind', '') if params.get('kind') in WAY_LABEL else '', None if not reason else '' if reason == '-' else reason, only), key

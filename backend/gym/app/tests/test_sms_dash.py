@@ -77,6 +77,66 @@ class DeliveryTests(Base):
         self.assertEqual([c[0] for c in self.api.calls if c[1] == 'send/89545112'], ['GET'])
         self.assertEqual(sms_bulk.run()['codes'], 0)
 
+    def test_slow_provider_counts_in_delivery_time(self):
+        """معطلیِ پاسخِ sms.ir جزوِ زمانِ رسیدن است: created_at زمانِ درخواست است، نه پاسخ (کدِ ورود، شکست و پیامکِ آزمایشی)."""
+        self.smsir()
+        start = timezone.now().replace(microsecond=0)
+        now = [start]
+
+        def slow(client, *a, **k):
+            """sms.ir ۳ ثانیه بعد جواب می‌دهد، در حالی که کد پس از ۲ ثانیه رسیده است."""
+            now[0] += timedelta(seconds=3)
+            return {'message_id': 89545112, 'cost': Decimal('1')}
+        with mock.patch.object(timezone, 'now', lambda: now[0]), mock.patch.object(SmsIrClient, 'verify', slow):
+            sms_provider.send_registration_code('09900000001', '739154', 300)
+            now[0] = start
+            sms_provider.send_test('09900000002', 'verify')
+        self.assertEqual(list(L.objects.values_list('created_at', flat=True)), [start, start])
+        L.objects.update(next_poll_at=start)
+        self.answer(at=int(start.timestamp()) + 2)
+        with mock.patch.object(timezone, 'now', lambda: start + timedelta(minutes=3)):
+            sms_bulk._poll_codes(float('inf'))
+            sc = sms_stats.Scope()
+            self.assertEqual({r['took'] for r in sms_stats.load(sms_stats.rows(sc))}, {2.0})
+            health = sms_stats.otp_health(sc)
+        self.assertEqual((health['avg'], health['max']), (2.0, 2.0))
+        self.api.queue = [(400, {'status': 102})]
+        real = SmsIrClient.verify
+
+        def slow_fail(client, *a, **k):
+            """همان معطلی، ولی با شکست."""
+            now[0] += timedelta(seconds=3)
+            return real(client, *a, **k)
+        now[0] = start
+        with mock.patch.object(timezone, 'now', lambda: now[0]), mock.patch.object(SmsIrClient, 'verify', slow_fail):
+            with self.assertRaises(sms_provider.SMSSendError):
+                sms_provider.send_registration_code('09900000003', '1111', 300)
+        self.assertEqual(L.objects.latest('pk').created_at, start)
+
+    def test_impossible_delivery_time_is_unknown(self):
+        """زمانِ رسیدنِ پیش از درخواست: تا یک ثانیه (گردشدن) صفر، بیشتر ⇒ نامعلوم؛ میانگینِ صفر با «نامعلوم» یکی نیست."""
+        at = timezone.now().replace(microsecond=0) - timedelta(minutes=1)
+        stamp = int(at.timestamp())
+        self.assertEqual(sms_bulk.delivered_time({'deliveryDateTime': stamp}, at + timedelta(milliseconds=900)), at + timedelta(milliseconds=900))
+        self.assertIsNone(sms_bulk.delivered_time({'deliveryDateTime': stamp - 5}, at))
+        self.assertEqual(sms_bulk.delivered_time({'deliveryDateTime': stamp + 5}, at), at + timedelta(seconds=5))
+        row = log('delivered')
+        self.assertIsNone(sms_stats.otp_health(sms_stats.Scope())['avg'])
+        L.objects.filter(pk=row.pk).update(delivered_at=row.created_at)
+        self.assertEqual(sms_stats.otp_health(sms_stats.Scope())['avg'], 0.0)
+
+    def test_migration_forgets_false_zero(self):
+        """مهاجرتِ ۰۰۵۰ فقط «۰ ثانیه» ِ نادرست را نامعلوم می‌کند؛ «رسید» و زمان‌های درست می‌مانند."""
+        from importlib import import_module
+        from django.apps import apps
+        a, b = log('delivered'), log('delivered')
+        L.objects.filter(pk=a.pk).update(delivered_at=a.created_at)
+        L.objects.filter(pk=b.pk).update(delivered_at=b.created_at + timedelta(seconds=4))
+        import_module('app.migrations.0050_chgsmsdash_fix').forget_zero_times(apps, None)
+        a.refresh_from_db()
+        b.refresh_from_db()
+        self.assertEqual((a.state, a.delivered_at, b.delivered_at), ('delivered', None, b.created_at + timedelta(seconds=4)))
+
     def test_back_off_and_stop(self):
         """بی‌نتیجه ⇒ نوبت‌های دورتر تا ۴۸ ساعت؛ خطای حساب/نرخ ⇒ همه نیم ساعت عقب؛ پیدانشدن کارگر را نمی‌خواباند."""
         self.smsir()
@@ -242,6 +302,58 @@ class DashboardTests(Base):
                 self.assertEqual({row_count(self.client.get(href).content.decode())}, numbers, (qs, href))
                 checked += 1
         self.assertGreater(checked, 80)
+
+    def queue_data(self):
+        """صفِ شلوغ: ارسالِ در صف و متوقف با گیرندهٔ مانده، گزارشِ در راه و عقب‌افتاده، کدِ پذیرفته و جایگزین‌شده با گوشی."""
+        now, old = timezone.now(), timezone.now() - timedelta(minutes=30)
+        a = C.objects.create(title='در صف', text='x', status='queued', submitted_at=old)
+        b = C.objects.create(title='متوقف', text='x', status='paused', submitted_at=old)
+        for i, c in enumerate((a, a, a, b)):
+            R.objects.create(campaign=c, phone='0990100000%d' % i, state='pending')
+        batch = B.objects.create(campaign=self.camps[0], size=2, status='accepted', next_poll_at=old, created_at=old)
+        for i, state in enumerate(('sent', 'sent', 'delivered')):
+            R.objects.create(campaign=self.camps[0], batch=batch, phone='0990200000%d' % i, state=state, sent_at=old)
+        log('sent', message_id=5, next_poll_at=now + timedelta(minutes=5))
+        log('sent', message_id=6, next_poll_at=old)
+        log('failed', fallback=True, error='x')
+
+    def test_queue_numbers_equal_their_rows(self):
+        """عددهای کارتِ «صف و کارگر»، هشدارِ عقب‌افتادن، «پذیرفت»، «جایگزین شد»، گیرنده‌ها و مصرفِ سقف همه پیوند دارند و با ردیف‌هایشان یکی‌اند."""
+        self.queue_data()
+        health, codes = sms_stats.health(), sms_stats.otp_health(sms_stats.scope_from({})[0])
+        self.assertEqual((health['queued'], health['pending'], health['waiting'], health['stuck']), (1, 4, 4, 3))
+        self.assertEqual([(x['key'], x['n']) for x in health['late']], [('send', 1), ('report', 1), ('codes', 1)])
+        self.assertEqual(codes['fallback'], 1)
+        html = self.client.get('/admin/sms/').content.decode()
+        found = {}
+        for href, body in re.findall(r'<a href="(/admin/(?:sms/rows|app/smscampaign)/\?[^"]+)">(.*?)</a>', html, re.S):
+            n = re.findall(r'[۰-۹٬]+', re.sub(r'<[^>]+>', ' ', body))
+            href = unescape(href)
+            if n and ('only=' in href or '__in=' in href):
+                r = self.client.get(href)
+                rows = row_count(r.content.decode()) if '/rows/' in href else r.context['cl'].result_count
+                self.assertEqual(rows, int(n[0].replace('٬', '').translate(FA)), href)
+                found[re.search(r'only=\w+|\w+__in', href).group(0)] = rows
+        self.assertEqual(set(found), {'only=' + k for k in ('accepted', 'fallback', 'waiting', 'late', 'pending', 'aim', 'day', 'month')} | {'status__in', 'id__in'})
+        self.assertEqual(found['only=accepted'], codes['accepted'])
+
+    def test_stalled_phone_rows(self):
+        """هشدارِ «گوشی کد نمی‌فرستد» به همان کدها پیوند دارد."""
+        SMSSettings.objects.update(otp_method='phone')
+        SMSOutbox.objects.create(phone='09123335555', code='864209', expires_at=timezone.now() - timedelta(minutes=1))
+        html = self.client.get('/admin/sms/').content.decode()
+        href = unescape(re.search(r'<a href="([^"]+)">۱ کدِ اخیر</a>', html).group(1))
+        html = self.client.get(href).content.decode()
+        self.assertEqual(row_count(html), 1)
+        self.assertNotIn('864209', html)
+
+    def test_every_only_slice_opens(self):
+        """هر برشِ کمکی در داشبورد، ردیف‌ها و اکسل ۲۰۰ می‌دهد؛ مقدارِ ناشناخته نادیده است."""
+        self.queue_data()
+        for only in (*sms_stats.ONLY, 'zzz'):
+            for extra in ('', '&period=all', '&type=phone', '&type=otp', '&type=bulk&status=sent'):
+                for page in ('/admin/sms/', '/admin/sms/rows/', '/admin/sms/export/'):
+                    self.assertEqual(self.client.get('%s?only=%s%s' % (page, only, extra)).status_code, 200, (page, only, extra))
 
     def test_engine_counts(self):
         """برای هر برش: جمعِ سطل‌ها == کل == ردیف‌ها == جمعِ روزها؛ هزینهٔ ردیف‌ها == هزینهٔ جمع."""

@@ -137,19 +137,23 @@ class SMSSettings(models.Model):
             return False, self.template_problem
         return self.template_status == TEMPLATE_APPROVED, TEMPLATE_FA.get(self.template_status, 'نامعلوم')
 
-    @property
-    def phone_stalled(self):
-        """فقط وقتی کدِ ورود با برنامهٔ گوشی است: شمارِ کدهایی که پس از آخرین «ارسال شد» منقضی شده و گوشی هرگز نفرستاده (بی شماره‌های آزمون)."""
-        if self.otp_method != METHOD_PHONE:
-            return 0
+    def stalled_rows(self):
+        """فقط وقتی کدِ ورود با برنامهٔ گوشی است: کوئریِ کدهایی که پس از آخرین «ارسال شد» منقضی شده و گوشی هرگز نفرستاده (بی شماره‌های آزمون)؛ وگرنه هیچ."""
         from .models import SMSOutbox
+        if self.otp_method != METHOD_PHONE:
+            return SMSOutbox.objects.none()
         from .sms_gateway import test_phone_prefix
         rows, prefix = SMSOutbox.objects.all(), test_phone_prefix()
         if prefix:
             rows = rows.exclude(phone__startswith=prefix)
         last = rows.filter(sent=True).aggregate(m=models.Max('sent_at'))['m']
         lost = rows.filter(sent=False, expires_at__lte=timezone.now())
-        return (lost.filter(created_at__gt=last) if last else lost).count()
+        return lost.filter(created_at__gt=last) if last else lost
+
+    @property
+    def phone_stalled(self):
+        """شمارِ stalled_rows (برای هشدارها)."""
+        return self.stalled_rows().count()
 
     def cost_per_part(self):
         """هزینهٔ هر بخش برای برآورد: عددِ مالک، وگرنه آموخته از آخرین ارسال، وگرنه None."""
@@ -329,6 +333,7 @@ class SMSProviderLog(models.Model):
     #: همان حالت‌های گیرندهٔ انبوه، تا هر دو در داشبورد یک‌جور شمرده شوند
     SENT, DELIVERED, UNDELIVERED, FAILED, BLACKLIST, UNCERTAIN = 'sent', 'delivered', 'undelivered', 'failed', 'blacklist', 'uncertain'
 
+    # زمانِ درخواست (پیش از صدازدنِ sms.ir)، نه زمانِ پاسخ؛ «زمانِ رسیدنِ کد» از همین‌جا حساب می‌شود
     created_at = models.DateTimeField('زمان', default=timezone.now, db_index=True)
     kind = models.CharField('نوع', max_length=20, choices=KIND_CHOICES)
     phone = models.CharField('شماره (ماسک‌شده)', max_length=15)

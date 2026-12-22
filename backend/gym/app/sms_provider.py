@@ -56,10 +56,12 @@ def _enqueue_phone(phone, code, purpose, ttl):
     return SMSOutbox.enqueue(phone, code, purpose=purpose, ttl_seconds=ttl)
 
 
-def _log(kind, phone, **values):
-    """یک ردیفِ گزارشِ sms.ir با شمارهٔ ماسک‌شده؛ خطای ثبت کارِ اصلی را خراب نمی‌کند."""
+def _log(kind, phone, asked, **values):
+    """یک ردیفِ گزارشِ sms.ir با شمارهٔ ماسک‌شده؛ خطای ثبت کارِ اصلی را خراب نمی‌کند.
+
+    asked: زمانِ پیش از درخواست به sms.ir؛ همان created_at ِ ردیف می‌شود، پس «زمانِ رسیدنِ کد» معطلیِ پاسخِ sms.ir را هم دارد."""
     try:
-        SMSProviderLog.objects.create(kind=kind, phone=mask_phone(phone), **values)
+        SMSProviderLog.objects.create(kind=kind, phone=mask_phone(phone), created_at=asked, **values)
     except Exception as exc:  # noqa: BLE001 — گزارش نباید ورودِ کاربر را بشکند
         logger.error('گزارشِ sms.ir ثبت نشد (%s)', type(exc).__name__)
 
@@ -78,7 +80,7 @@ def _first_poll(message_id):
 
 def _send_smsir(phone, code, kind, ttl):
     """کد را با قالبِ verify می‌فرستد؛ شکست ⇒ ثبت برای مالک، بعد برنامهٔ گوشی (اگر گزینه‌اش روشن است) یا SMSSendError."""
-    st = SMSSettings.get_solo()
+    st, asked = SMSSettings.get_solo(), timezone.now()
     try:
         problem = st.otp_problem()
         if problem:
@@ -88,9 +90,9 @@ def _send_smsir(phone, code, kind, ttl):
         st.note_error(exc.message)
         if st.fallback_to_phone:
             _enqueue_phone(phone, code, kind, ttl)
-            _log(kind, phone, ok=False, fallback=True, status_code=exc.status, error=exc.message, state=_error_state(exc))
+            _log(kind, phone, asked, ok=False, fallback=True, status_code=exc.status, error=exc.message, state=_error_state(exc))
             return
-        _log(kind, phone, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
+        _log(kind, phone, asked, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
         note_send_failed(phone, 'reset' if kind == 'password_reset' else 'register')
         message = _USER_MESSAGES.get(exc.status) or (UNCERTAIN if exc.uncertain else UNAVAILABLE)
         if exc.status not in _USER_MESSAGES:
@@ -98,7 +100,7 @@ def _send_smsir(phone, code, kind, ttl):
         raise SMSSendError(message) from None
     cache.delete(_DOWN_KEY)
     st.note_ok(res['cost'])
-    _log(kind, phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
+    _log(kind, phone, asked, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
 
 
 def send_registration_code(phone, code, ttl):
@@ -196,7 +198,7 @@ def send_test(phone, kind):
     """«پیامکِ آزمایشی» به شماره‌ای که مالک نوشته: kind='verify' (قالبِ کد با کدِ نمونهٔ ۱۲۳۴) یا 'bulk' (یک متنِ کوتاه از خط).
 
     خروجی: دیکشنریِ نتیجه؛ شکست ⇒ SmsIrError. در گزارشِ ارسال ثبت می‌شود؛ نوعِ bulk هزینهٔ هر بخش را هم برای برآوردِ انبوه یاد می‌گیرد."""
-    st = SMSSettings.get_solo()
+    st, asked = SMSSettings.get_solo(), timezone.now()
     try:
         if kind == 'bulk':
             if not st.line_number:
@@ -212,10 +214,10 @@ def send_test(phone, kind):
             res = st.client().verify(phone, st.verify_template_id, {st.verify_param.strip(): '1234'})
     except SmsIrError as exc:
         st.note_error(exc.message)
-        _log('test', phone, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
+        _log('test', phone, asked, ok=False, status_code=exc.status, error=exc.message, state=_error_state(exc))
         raise
     st.note_ok(res['cost'])
     if kind == 'bulk' and res['cost']:
         SMSSettings.objects.filter(pk=st.pk).update(learned_part_cost=(res['cost'] / parts(TEST_TEXT)[0]).quantize(Decimal('0.001')))
-    _log('test', phone, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
+    _log('test', phone, asked, ok=True, status_code=1, message_id=res['message_id'], cost=res['cost'], **_first_poll(res['message_id']))
     return res
