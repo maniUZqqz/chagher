@@ -137,8 +137,11 @@ def peek_registration_code(phone_number: str):
 
 
 def queue_registration_code(phone_number: str, code: str):
-    """کد را در صفِ گیت‌وی پیامک می‌گذارد (تکراریِ ارسال‌نشده ساخته نمی‌شود). در لاگ فقط شمارهٔ ماسک‌شده و شناسهٔ ردیف می‌آید، نه کد."""
-    from .models import SMSOutbox
-    item = SMSOutbox.enqueue(phone_number, code, purpose=SMSOutbox.PURPOSE_REGISTER, ttl_seconds=SMS_CODE_TTL)
-    logger.info('کد ثبت‌نام %s در صف گیت‌وی پیامک: %s', mask_phone(phone_number), item.id)
+    """کد را با روشِ انتخاب‌شده در ادمین می‌فرستد: صفِ گیت‌وی پیامک (تکراریِ ارسال‌نشده ساخته نمی‌شود؛ خروجی: ردیفِ صف) یا sms.ir (خروجی: None).
+
+    شکستِ sms.ir ⇒ sms_provider.SMSSendError با پیامِ فارسی. در لاگ فقط شمارهٔ ماسک‌شده می‌آید، نه کد."""
+    from .sms_provider import send_registration_code
+    item = send_registration_code(phone_number, code, SMS_CODE_TTL)
+    if item is not None:
+        logger.info('کد ثبت‌نام %s در صف گیت‌وی پیامک: %s', mask_phone(phone_number), item.id)
     return item

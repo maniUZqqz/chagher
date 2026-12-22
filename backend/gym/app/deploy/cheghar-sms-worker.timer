@@ -1,0 +1,11 @@
+# چغر — هر دقیقه یک بار کارگرِ پیامکِ انبوه (chgsms)؛ اگر دورِ قبلی هنوز در کار است systemd نسخهٔ دوم نمی‌سازد.
+[Unit]
+Description=Chagher bulk SMS worker every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:20
+AccuracySec=10s
+Unit=cheghar-sms-worker.service
+
+[Install]
+WantedBy=timers.target

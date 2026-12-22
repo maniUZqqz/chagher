@@ -1,0 +1,21 @@
+{% extends "admin/base_site.html" %}
+{% load fm_tags %}
+{% comment %}chgsms — نوشتنِ پیامکِ انبوه: متن با شمارندهٔ زندهٔ بخش، گیرنده‌ها، زمان؛ دکمه فقط پیش‌نمایش می‌سازد.{% endcomment %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">خانه</a> › <a href="{% url 'admin:app_smscampaign_changelist' %}">پیامک‌های انبوه</a> › تازه</div>{% endblock %}
+{% block content %}
+{% include "admin/app/smscampaign/_style.html" %}
+<div class="smsb">
+  {% if problem %}<p class="warn">⚠ {{ problem }} <a href="{% url 'admin:app_smssettings_changelist' %}">تنظیمات</a> — پیش‌نویس می‌توانید بسازید ولی فرستاده نمی‌شود.</p>{% endif %}
+  {% if picked %}<p class="note">{{ picked|fa }} کاربر از فهرستِ کاربران انتخاب شده است. <a href="?clear=1">پاک کن</a></p>{% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for f in form %}
+    <div class="f"><label {% if f.name != 'account_types' %}for="{{ f.id_for_label }}"{% endif %}>{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f.errors }}{{ f }}
+      {% if f.name == 'text' %}<div class="note" id="sms-count" aria-live="polite"></div>{% endif %}
+      {% if f.help_text %}<div class="help">{{ f.help_text }}</div>{% endif %}</div>
+    {% endfor %}
+    <p><input type="submit" class="default" value="پیش‌نمایش (هنوز فرستاده نمی‌شود)"></p>
+  </form>
+</div>
+{% include "admin/app/smscampaign/_counter.html" %}
+{% endblock %}

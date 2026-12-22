@@ -1,0 +1,22 @@
+{% extends "admin/change_form.html" %}
+{% comment %}chgsms — تنظیماتِ پیامک: زیرِ فرمِ اصلی دو فرمِ جدا: «آزمایشِ اتصال» (بی‌ارسال) و «پیامکِ آزمایشی» (یک پیامک با تیکِ تأیید).{% endcomment %}
+{% block content %}{{ block.super }}
+{% if has_change_permission %}
+<style>.sms-box{border:1px solid var(--hairline-color,#ddd);border-radius:10px;padding:12px 14px;margin:14px 0;clear:both;direction:rtl}.sms-box h2{margin:0 0 8px}.sms-box label{display:block;margin:8px 0}.sms-box input[type=text],.sms-box select{max-width:100%}</style>
+<div class="sms-box">
+  <h2>آزمایشِ اتصال</h2>
+  <p>با کلیدِ ذخیره‌شده، اعتبار و خط‌های حساب را می‌خواند. هیچ پیامکی فرستاده نمی‌شود. (اگر کلید را تازه نوشته‌اید، اول ذخیره کنید.)</p>
+  <form method="post" action="{% url 'admin:app_smssettings_test' %}">{% csrf_token %}<input type="submit" value="آزمایشِ اتصال"></form>
+</div>
+<div class="sms-box">
+  <h2>پیامکِ آزمایشی</h2>
+  <p>یک پیامکِ واقعی فقط به شماره‌ای که این‌جا می‌نویسید می‌رود و هزینه‌اش از اعتبارِ sms.ir کم می‌شود.</p>
+  <form method="post" action="{% url 'admin:app_smssettings_testsms' %}">{% csrf_token %}
+    <label>{{ test_form.phone.label }}: <input type="text" name="phone" dir="ltr" inputmode="tel" placeholder="09123456789" required></label>
+    <label>{{ test_form.kind.label }}: {{ test_form.kind }}</label>
+    <label><input type="checkbox" name="sure" required> {{ test_form.sure.label }}</label>
+    <input type="submit" value="پیامکِ آزمایشی">
+  </form>
+</div>
+{% endif %}
+{% endblock %}

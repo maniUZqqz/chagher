@@ -1,0 +1,22 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgsms — «پیامک»: سقفِ مانده، دکمهٔ پیامکِ تازه و فهرستِ پیامک‌های انبوهِ خودِ بازاریاب.{% endcomment %}
+{% block title %}پیامکِ انبوه{% endblock %}
+{% block content %}
+<h1>پیامکِ انبوه به مشتری‌ها</h1>
+<div class="card">
+  {% if why %}<p class="warn">{{ why }}</p>{% else %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ usage.day_left|fa }}</b><span>ماندهٔ امروز از {{ m.sms_daily_cap|fa }}</span></div>
+    <div class="kpi"><b>{{ usage.month_left|fa }}</b><span>ماندهٔ این ماه از {{ m.sms_monthly_cap|fa }}</span></div>
+  </div>
+  <p class="muted">فقط به مشتری‌های پذیرفتهٔ خودتان.{% if m.sms_needs_approval %} هر پیامک پیش از ارسال باید تأییدِ مالک را بگیرد.{% endif %}</p>
+  <p><a class="btn primary" href="{% url 'field_marketing:sms_new' %}">پیامکِ تازه</a></p>{% endif %}
+</div>
+<div class="card"><h3>پیامک‌های من</h3>
+  <div class="tbl"><table><tr><th>عنوان</th><th>زمان</th><th>گیرنده</th><th>وضعیت</th></tr>
+  {% for r in rows %}<tr><td><a href="{% url 'field_marketing:sms_detail' r.pk %}">{{ r.campaign.title }}</a></td><td>{{ r.campaign.created_at|jdt }}</td><td>{{ r.campaign.recipients.count|fa }}</td>
+    <td><span class="chip {% if r.campaign.status == 'done' %}ok{% elif r.campaign.status == 'rejected' or r.campaign.status == 'paused' %}bad{% else %}warn{% endif %}">{{ r.campaign.get_status_display }}</span></td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">هنوز پیامکی نساخته‌اید.</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

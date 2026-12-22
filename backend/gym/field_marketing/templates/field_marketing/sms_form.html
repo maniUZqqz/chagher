@@ -1,0 +1,19 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgsms — نوشتنِ پیامکِ انبوه: متن با شمارندهٔ بخش، انتخابِ مشتری از میانِ مشتری‌های خودِ بازاریاب، زمان. دکمه فقط پیش‌نمایش می‌سازد.{% endcomment %}
+{% block title %}پیامکِ تازه{% endblock %}
+{% block head %}<style>#id_chosen { max-height:280px; overflow-y:auto; border:1px solid var(--line); border-radius:11px; padding:6px 10px; } #id_chosen label { margin:2px 0; font-size:14px; color:var(--ink); }</style>{% endblock %}
+{% block content %}
+<h1>پیامکِ تازه</h1>
+<div class="card">
+  <p class="muted">ماندهٔ امروز {{ usage.day_left|fa }} و این ماه {{ usage.month_left|fa }} گیرنده.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for f in form %}<label {% if f.name != 'chosen' %}for="{{ f.id_for_label }}"{% endif %}>{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+      {% if f.name == 'text' %}<div class="helptext" id="sms-count" aria-live="polite"></div>{% endif %}
+      {% if f.help_text %}<div class="helptext">{{ f.help_text }}</div>{% endif %}{{ f.errors }}{% endfor %}
+    <p><button class="btn primary" type="submit">پیش‌نمایش</button> <a class="btn" href="{% url 'field_marketing:sms' %}">انصراف</a></p>
+  </form>
+</div>
+{% include "admin/app/smscampaign/_counter.html" %}
+{% endblock %}

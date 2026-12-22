@@ -352,6 +352,13 @@ SMS_GATEWAY_ENFORCE = _env_bool('SMS_GATEWAY_ENFORCE', False)
 #   بازبینِ زنده (app/deploy/chgsec-live-check.sh) چرخهٔ ثبت‌نام/ورود را با همین‌ها و بدونِ هیچ پیامکِ واقعی می‌آزماید. خالی = خاموش.
 SMS_TEST_PHONE_PREFIX = os.environ.get('SMS_TEST_PHONE_PREFIX', '0000').strip()
 
+# sms.ir (chgsms؛ app/smsir.py، docs/SMS-fa.md). کلیدِ API این‌جا نیست: در ادمین وارد و رمزشده ذخیره می‌شود.
+SMSIR_BASE_URL = os.environ.get('SMSIR_BASE_URL', '').strip() or 'https://api.sms.ir/v1/'
+SMSIR_CONNECT_TIMEOUT = _env_int('SMSIR_CONNECT_TIMEOUT', 4)     # ثانیه
+SMSIR_READ_TIMEOUT = _env_int('SMSIR_READ_TIMEOUT', 8)           # ثانیه
+SMS_SECRET_KEY = os.environ.get('SMS_SECRET_KEY', '').strip()    # رمزِ کلیدِ API در دیتابیس؛ خالی ⇒ از DJANGO_SECRET_KEY مشتق می‌شود
+SMS_RESET_ASYNC = _env_bool('SMS_RESET_ASYNC', True)             # کدِ فراموشیِ رمز در نخِ جدا (زمانِ پاسخ وجودِ حساب را لو ندهد)
+
 # سقف‌های کدِ پیامکی (app/otp_guard.py). آی‌پی‌ها آی‌پیِ واقعی‌اند (X-Real-IP از nginx)؛ مقدارها برای اینترنتِ موبایلِ مشترک (CGNAT) سخاوتمندانه‌اند.
 SMS_SEND_COOLDOWN = _env_int('SMS_SEND_COOLDOWN', 45)                # ثانیه؛ درخواستِ دوباره در این بازه پیامکِ تازه نمی‌سازد (همان پاسخِ موفق)
 SMS_SEND_PER_PHONE_HOUR = _env_int('SMS_SEND_PER_PHONE_HOUR', 5)     # پیامکِ کد برای هر شماره در ساعت

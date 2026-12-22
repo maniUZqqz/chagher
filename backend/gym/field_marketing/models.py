@@ -93,6 +93,14 @@ class FieldMarketer(models.Model):
     max_active_codes = models.PositiveSmallIntegerField('سقفِ تعدادِ کدهای فعالِ هم‌زمان', null=True, blank=True, default=10,
                                                         help_text='خالی = بی‌سقف.')
 
+    # chgsms: پیامکِ انبوه فقط به مشتری‌های پذیرفتهٔ خودش؛ پیش‌فرض خاموش و با تأییدِ مالک
+    can_send_bulk_sms = models.BooleanField('می‌تواند پیامکِ انبوه بفرستد', default=False, db_default=False,
+                                            help_text='فقط به مشتری‌های پذیرفتهٔ خودش. هزینه از اعتبارِ پیامکِ شما کم می‌شود.')
+    sms_daily_cap = models.PositiveIntegerField('سقفِ گیرندهٔ پیامک در روز', default=50, db_default=50)
+    sms_monthly_cap = models.PositiveIntegerField('سقفِ گیرندهٔ پیامک در ماهِ شمسی', default=500, db_default=500)
+    sms_needs_approval = models.BooleanField('هر پیامکِ انبوه تأییدِ مالک می‌خواهد', default=True, db_default=True,
+                                             help_text='روشن = پیش از ارسال در «پیامک‌های انبوهِ بازاریابان» منتظرِ شما می‌ماند.')
+
     owner_notes = models.TextField('یادداشتِ مالک (بازاریاب نمی‌بیند)', blank=True)
     created_at = models.DateTimeField('ساخته‌شده', default=timezone.now)
     updated_at = models.DateTimeField('آخرین تغییر', auto_now=True)
@@ -221,7 +229,8 @@ class FieldChangeLog(models.Model):
                       ('request', 'درخواست'), ('approve', 'تأیید'), ('reject', 'رد'), ('cancel', 'لغو'), ('delete', 'حذف'),
                       ('disable', 'غیرفعال به‌جای حذف')]
     OBJECT_CHOICES = [('customer', 'مشتری'), ('plan', 'برنامهٔ مارکتینگ'), ('marketer', 'بازاریاب'), ('conflict', 'تعارض'),
-                      ('earning', 'درآمد'), ('topup', 'درخواستِ شارژ'), ('discount', 'کدِ تخفیف')]
+                      ('earning', 'درآمد'), ('topup', 'درخواستِ شارژ'), ('discount', 'کدِ تخفیف'),
+                      ('sms', 'پیامکِ انبوه')]
 
     created_at = models.DateTimeField('زمان', default=timezone.now, db_index=True)
     marketer = models.ForeignKey(FieldMarketer, on_delete=models.CASCADE, null=True, blank=True, related_name='change_logs',
@@ -482,6 +491,51 @@ class MarketerDiscountCode(models.Model):
     def __str__(self):
         """«کد · بازاریاب»."""
         return '%s · %s' % (self.discount.code if self.discount_id else '-', self.marketer.full_name if self.marketer_id else '-')
+
+
+class MarketerSMS(models.Model):
+    """chgsms — پیوندِ یک پیامکِ انبوه (app.SMSCampaign) به بازاریابِ سازنده‌اش، با تصمیم و یادداشتِ مالک؛ متن، گیرنده و ارسال در خودِ SMSCampaign است."""
+    marketer = models.ForeignKey(FieldMarketer, on_delete=models.CASCADE, related_name='sms_links', verbose_name='بازاریاب')
+    campaign = models.OneToOneField('app.SMSCampaign', on_delete=models.CASCADE, related_name='marketer_link', verbose_name='پیامکِ انبوه')
+    owner_note = models.TextField('یادداشتِ مالک', blank=True, help_text='بازاریاب می‌بیند.')
+    decided_at = models.DateTimeField('زمانِ تصمیم', null=True, blank=True)
+    decided_by = models.CharField('تصمیم‌گیرنده', max_length=120, blank=True)
+
+    class Meta:
+        """تازه‌ترین بالا."""
+        verbose_name = 'پیامکِ انبوهِ بازاریاب'
+        verbose_name_plural = '۱۲. پیامک‌های انبوهِ بازاریابان'
+        ordering = ['-pk']
+
+    def __str__(self):
+        """«عنوان · بازاریاب»."""
+        return '%s · %s' % (self.campaign.title, self.marketer.full_name)
+
+    def guard(self, phones):
+        """پیش از هر دسته: (دلیلِ توقف یا ''، شماره‌هایی که دیگر مشتریِ پذیرفتهٔ این بازاریاب نیستند)."""
+        m = FieldMarketer.objects.get(pk=self.marketer_id)
+        if not (m.is_active and m.can_send_bulk_sms):
+            return 'اجازهٔ پیامکِ انبوهِ این بازاریاب خاموش است.', set()
+        mine = set(FieldCustomer.objects.filter(marketer=m, claim_state=FieldCustomer.CLAIM_ACCEPTED, phone__in=phones)
+                   .values_list('phone', flat=True))
+        return '', set(phones) - mine
+
+    def log(self, text, *, by_label, action='status', request=None):
+        """کارِ مالک روی این پیامک در دفترِ تغییرات."""
+        from . import sms
+        sms.log(self.marketer, self, action, text, actor_kind='owner', actor_label=by_label, request=request)
+
+    def decide(self, ok, *, by_label, note='', request=None):
+        """تأیید (⇒ صفِ ارسال) یا ردِ مالک، با یادداشت و ثبت در دفترِ تغییرات؛ ناممکن ⇒ BulkError و هیچ تغییری نمی‌ماند."""
+        from django.db import transaction
+        from app import sms_bulk
+        with transaction.atomic():
+            (sms_bulk.approve if ok else sms_bulk.reject)(self.campaign)
+            self.owner_note, self.decided_at, self.decided_by = (note or '').strip()[:1000], timezone.now(), by_label[:120]
+            self.save(update_fields=['owner_note', 'decided_at', 'decided_by'])
+            self.log('%s%s' % (self.campaign.get_status_display(), ' — ' + self.owner_note if self.owner_note else ''), by_label=by_label,
+                     action='approve' if ok else 'reject', request=request)
+        return self
 
 
 class MarketerReport(FieldMarketer):

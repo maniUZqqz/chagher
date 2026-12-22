@@ -1,7 +1,7 @@
 """نشانی‌های بازاریابانِ میدانی: لینکِ ارجاعِ عمومیِ /m/<کد>/ و پنلِ /marketer/… (namespace = field_marketing)."""
 from django.urls import path
 
-from . import views
+from . import views, views_sms
 
 app_name = 'field_marketing'
 
@@ -34,4 +34,10 @@ urlpatterns = [
     path('marketer/codes/new/', views.code_new, name='code_new'),
     path('marketer/codes/<int:pk>/edit/', views.code_edit, name='code_edit'),
     path('marketer/codes/<int:pk>/delete/', views.code_delete, name='code_delete'),
+    # chgsms: پیامکِ انبوه به مشتری‌های پذیرفتهٔ خودِ بازاریاب
+    path('marketer/sms/', views_sms.sms_list, name='sms'),
+    path('marketer/sms/new/', views_sms.sms_new, name='sms_new'),
+    path('marketer/sms/<int:pk>/', views_sms.sms_detail, name='sms_detail'),
+    path('marketer/sms/<int:pk>/submit/', views_sms.sms_submit, name='sms_submit'),
+    path('marketer/sms/<int:pk>/cancel/', views_sms.sms_cancel, name='sms_cancel'),
 ]

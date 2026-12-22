@@ -1,0 +1,34 @@
+{% extends 'field_marketing/base.html' %}
+{% load fm_tags %}
+{% comment %}chgsms — پیش‌نمایش و تأییدِ نهایی، یا پیشرفتِ یک پیامکِ انبوهِ خودِ بازاریاب؛ شماره طبقِ اجازهٔ مالک ماسک می‌شود.{% endcomment %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block content %}
+<h1>{{ c.title }}</h1>
+<div class="card">
+  <p>وضعیت: <b>{{ c.get_status_display }}</b>{% if c.scheduled_at %} · زمانِ ارسال: {{ c.scheduled_at|jdt }}{% endif %}</p>
+  {% if link.owner_note %}<p class="warn">یادداشتِ مالک: {{ link.owner_note }}</p>{% endif %}
+  {% if c.status == 'paused' %}<p class="warn">ارسال متوقف شده؛ مالک پیگیری می‌کند.</p>{% endif %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ s.total|fa }}</b><span>گیرنده</span></div>
+    <div class="kpi"><b>{{ s.text_parts|fa }}</b><span>بخش در هر پیامک ({{ s.chars|fa }} نویسه)</span></div>
+  </div>
+  {% if c.excluded.optout %}<p class="muted">{{ c.excluded.optout|fa }} نفر پیامکِ تبلیغاتی نمی‌خواهند و کنار گذاشته شدند.</p>{% endif %}
+  <h3 style="margin-top:12px">متن</h3>
+  {% if s.personal %}{% for phone, text in s.samples %}<small class="ltr">{{ phone }}</small><p style="white-space:pre-wrap;overflow-wrap:anywhere;background:#eef2f9;border-radius:12px;padding:10px">{{ text }}</p>{% endfor %}
+  {% else %}<p style="white-space:pre-wrap;overflow-wrap:anywhere;background:#eef2f9;border-radius:12px;padding:10px">{{ c.text }}</p>{% endif %}
+  {% if c.status == 'draft' %}
+    {% if why %}<p class="warn">{{ why }}</p>{% elif not_ready %}<p class="warn">سامانهٔ پیامکِ انبوه هنوز آماده نیست؛ به مالک بگویید.</p>{% else %}
+    <form method="post" action="{% url 'field_marketing:sms_submit' link.pk %}">{% csrf_token %}
+      <label style="font-size:14px"><input type="checkbox" name="sure"> متن و گیرنده‌ها را دیدم؛ به {{ s.total|fa }} نفر پیامکِ واقعی برود.</label>
+      <p><button class="btn primary" type="submit">{% if m.sms_needs_approval %}فرستادن برای تأییدِ مالک{% else %}ارسال{% endif %}</button></p>
+    </form>{% endif %}
+  {% endif %}
+  {% if c.status == 'draft' or c.status == 'approval' or c.status == 'queued' or c.status == 'sending' or c.status == 'paused' %}
+  <form method="post" action="{% url 'field_marketing:sms_cancel' link.pk %}">{% csrf_token %}<button class="btn sm" type="submit">لغو</button></form>{% endif %}
+</div>
+<div class="card"><h3>گیرنده‌ها</h3>
+  <p class="muted">{% for label, n in s.states %}{{ label }}: {{ n|fa }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  <div class="tbl"><table><tr><th>نام</th><th>شماره</th><th>وضعیت</th></tr>
+  {% for name, phone, state in rows %}<tr><td>{{ name }}</td><td><span class="ltr">{{ phone }}</span></td><td>{{ state }}</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

@@ -22,6 +22,8 @@ from .models import (
     EquipmentCatalog, FormCheckSession, FormCheckFrame, AIJob,
     ExerciseAlias, UnmatchedExercise, PricingRule, CoachTemplate
 )
+# chgsms: صفحه‌های «روشِ ارسالِ پیامک»، «پیامکِ انبوه»، «فهرستِ لغو» با همین import ثبت می‌شوند
+from .admin_sms import bulk_sms_action, no_marketing_action
 
 
 def _toman(value):
@@ -63,9 +65,10 @@ class ReadOnlyAdminMixin:
 class CustomUserAdmin(UserAdmin):
     """مدیریت کاربران در پنل ادمین"""
     list_display = ['phone_number', 'account_type', 'gym_name', 'token_balance', 'is_staff', 'date_joined']
-    list_filter = ['account_type', 'is_staff', 'is_superuser', 'is_active']
+    list_filter = ['account_type', 'is_staff', 'is_superuser', 'is_active', 'no_marketing_sms']
     search_fields = ['phone_number', 'gym_name']
     ordering = ['-date_joined']
+    actions = [bulk_sms_action, no_marketing_action]        # chgsms
 
     fieldsets = (
         ('اطلاعات اصلی', {
@@ -78,6 +81,7 @@ class CustomUserAdmin(UserAdmin):
             'description': 'اگر کاربر «برند باشگاه» داشته باشد، مرجع موجودی همان کیف پول برند است؛ '
                            'تغییر این عدد به‌طور خودکار کیف پول برند را هم به‌روز می‌کند.'
         }),
+        ('پیامک', {'fields': ('no_marketing_sms',)}),
         ('دسترسی‌ها', {
             'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')
         }),
@@ -1372,7 +1376,15 @@ def _ago(iso):
 def _sms_gateway_banner(request):
     """بالای «صف پیامک»: گوشیِ پیامک وصل است یا نه، و چه چیزی در صف مانده."""
     from django.contrib import messages
+    from .models import SMSSettings
     from .sms_gateway import gateway_status, gateway_key_mode
+    st = SMSSettings.get_solo()
+    if st.otp_method == 'smsir':
+        # chgsms: کدِ ورود با sms.ir می‌رود؛ خاموش‌بودنِ گوشی خطا نیست
+        messages.info(request, 'روشِ کدِ ورود الان sms.ir است؛ کدِ تازه در این صف نمی‌آید%s. تغییر: تنظیمات ⇐ «روشِ ارسالِ پیامک و حسابِ sms.ir».'
+                      % (' مگر وقتی sms.ir خطا بدهد (گزینهٔ جایگزین روشن است)' if st.fallback_to_phone else ''))
+        if not st.fallback_to_phone:
+            return
     seen = gateway_status()
     pending = SMSOutbox.pending().count()
     poll = seen.get('poll_phone')

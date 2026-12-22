@@ -65,3 +65,8 @@ sudo -u www venv/bin/python manage.py fm_sync            # یا --dry-run
 - **ادمین:** «۱۰. درخواست‌های شارژِ حساب» (دکمه‌های «✔ تأیید و شارژِ حساب» / «✖ رد»، اکشن‌های دسته‌ای، عددِ «درخواستِ شارژِ منتظر» در منو) و «۱۱. کدهای تخفیفِ بازاریابان». پیامکی فرستاده نمی‌شود.
 - **پنل:** «توکن و شارژ» (`/marketer/wallet/`) و «کدهای تخفیف» (`/marketer/codes/`)؛ کارت‌های «شارژهای حسابِ من» و «استفاده از کدهای تخفیفِ من» در درآمد و گزارش‌ها و دو برگهٔ تازه در اکسل.
 - آزمون‌ها: `tests/test_chgfield3.py`.
+
+## پیامکِ انبوه (chgsms)
+
+`sms.py` (قاعده‌ها، سقف، ثبت)، `forms_sms.py`، `views_sms.py` و قالب‌های `sms*.html`؛ مدلِ `MarketerSMS` فقط پیوندِ `app.SMSCampaign` به بازاریاب و تصمیمِ مالک است و ارسال را `app/sms_bulk.py` انجام می‌دهد.
+گیرنده فقط `claim_state=accepted` ِ خودِ بازاریاب؛ `MarketerSMS.guard` پیش از هر دسته دوباره می‌سنجد. پیش‌فرض: `can_send_bulk_sms=False`، `sms_needs_approval=True`. آزمون: `field_marketing.tests.test_sms`.

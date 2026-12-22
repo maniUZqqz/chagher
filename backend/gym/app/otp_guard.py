@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 
 HOUR = 3600
 
+# نشانِ «پیامکِ قبلیِ این شماره نرفت» (chgsms)
+_FAIL_KEY = 'otpg:sendfail:%s:%s'
+
 # آدرس‌هایی که یعنی «درخواست از nginxِ همین سرور آمده»؛ فقط از این‌ها به هدرِ X-Real-IP اعتماد می‌شود (nginx آن را از آی‌پیِ واقعیِ اتصال می‌گذارد و هدرِ جعلیِ کلاینت را بازنویسی می‌کند)
 _TRUSTED_PROXIES = ('127.0.0.1', '::1')
 
@@ -85,7 +88,7 @@ def check_send(phone: str, ip: str, kind: str = 'register') -> bool:
     ip_key = 'otpg:sendip:%s' % ip
     phone_hits = recent_hits(phone_key, HOUR)
     cooldown = int(getattr(settings, 'SMS_SEND_COOLDOWN', 45))
-    if phone_hits and time.time() - phone_hits[-1] < cooldown:
+    if phone_hits and time.time() - phone_hits[-1] < cooldown and not cache.get(_FAIL_KEY % (kind, phone)):
         return False
     if len(phone_hits) >= int(getattr(settings, 'SMS_SEND_PER_PHONE_HOUR', 5)):
         logger.warning('سقفِ ارسالِ کد برای شماره %s پر شد (%s)', mask_phone(phone), kind)
@@ -99,7 +102,13 @@ def check_send(phone: str, ip: str, kind: str = 'register') -> bool:
                                  _wait(ip_hits, HOUR), 'ip')
         add_hit(ip_key, HOUR)
     add_hit(phone_key, HOUR)
+    cache.delete(_FAIL_KEY % (kind, phone))
     return True
+
+
+def note_send_failed(phone: str, kind: str = 'register') -> None:
+    """آخرین پیامکِ این شماره نرفته (خطای sms.ir): درخواستِ بعدی «تکراری» حساب نشود و واقعاً دوباره فرستاده شود. سقف‌های ساعتی دست نمی‌خورند."""
+    cache.set(_FAIL_KEY % (kind, phone), 1, HOUR)
 
 
 def verify_ip_blocked(ip: str) -> int:

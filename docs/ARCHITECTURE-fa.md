@@ -115,7 +115,7 @@
 - `views_b2c.py` — ورزشکارِ شخصی (پروفایل، وضعیت، قابلیت‌ها).
 - `views_coach.py`, `coach_profiles.py`, `coach_templates.py` — ابزارهای مربی (ورزشکاران، صفِ تمدید، تمپلیت).
 - `views_panel.py` + `templates/app/panel/*` — پنلِ وب (همان قابلیت‌ها در مرورگرِ گوشی).
-- `payment_gateway.py` — درگاه‌ها؛ `sms_service.py`/`sms_hook.py`/`sms_gateway.py` — پیامک.
+- `payment_gateway.py` — درگاه‌ها؛ `sms_service.py`/`sms_hook.py`/`sms_gateway.py` — پیامک (روشِ قبلی)؛ `sms_provider.py`، `smsir.py`، `sms_bulk.py`، `models_sms.py`، `admin_sms.py` — انتخابِ روش، sms.ir و پیامکِ انبوه (بخشِ ۱۷).
 - `ai_bridge.py` — «پلِ شنونده» (کارگرِ محلی کارهای AI را از سرور می‌گیرد).
 - `pricing.py` — قاعده‌های قیمت؛ `branding.py` — مهرِ برندِ لوگو؛ `permissions.py`/`throttling.py` — دسترسی و محدودیتِ نرخ.
 - `admin.py`، `admin_layout.py` — ادمین و چیدمانِ گروه‌بندیِ منو.
@@ -201,6 +201,7 @@ SMSConfig, SMSOutbox, PasswordResetOTP                      HomePage, BlogPost, 
 | آینه‌کردنِ سرور به GitHub (`chagher-git-autopush.sh`) | تایمرِ سرور | هر ۶ ساعت |
 | بازگشتِ توکنِ رزروشدهٔ منقضی | `manage.py reclaim_expired_tokens` | ⚠ **زمان‌بندی نشده**؛ فقط دستی (یا اکشنِ ادمین). مهلت: `PlatformSettings.pending_token_expiry_days` (پیش‌فرض ۳۰ روز) |
 | تولیدِ موازیِ برنامه (خاموش: `PARALLEL_BOTH=False`) | `ThreadPoolExecutor` داخلِ درخواست | هنگامِ تولیدِ «هر دو» (در صورتِ روشن‌شدن) |
+| پیامکِ انبوه (ارسالِ دسته‌ها، تحویل، اعتبار) | `cheghar-sms-worker.timer` ⇒ `manage.py sms_worker` (فقط وقتی کاری هست؛ `app/deploy/`) | هر دقیقه |
 | ارسالِ پیامک | گوشیِ فرستنده، polling روی `/api/next-otp` | پیوسته |
 | «کنترل بازدید»: انتقالِ صف به دیتابیس (`cheghar-insight-flush.timer`) | systemd، کاربرِ `www` | هر ۳۰ ثانیه |
 | «کنترل بازدید»: هشدارِ تلگرام + یادآوریِ سفارش (`cheghar-insight-minutely.timer`) | systemd | هر دقیقه (هر دو پیش‌فرض خاموش) |
@@ -282,6 +283,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | `CHAGHER_INSIGHT` | `settings_server.py` — `0` کلِ «کنترل بازدید» را خاموش می‌کند (پیش‌فرض ۱؛ فقط اگر بستهٔ nm_insight نصب باشد) |
 | `CHAGHER_INSIGHT_REDIS_URL`، `CHAGHER_INSIGHT_PREFIX`، `CHAGHER_INSIGHT_DATA_DIR` | `settings_server.py` — صفِ ردیس (پیش‌فرض db 6، `chg:insight:`) و پوشهٔ دادهٔ GeoIPِ اختصاصیِ چغر (`/var/lib/cheghar-insight`، باید بیرونِ درختِ گیت باشد؛ از ۱٫۱٫۱ فایلِ مشترکِ `CHAGHER_INSIGHT_GEOIP_SHARED` پیش از آن خوانده می‌شود) |
 | `CHAGHER_INSIGHT_USER_LABEL`، `_SKIP_LOCAL`، `_SMS_OUTBOX`، `_SMS_CODE` | `settings_server.py` ⇒ `chagher_insight/conf.py` — برچسبِ کاربر در گزارش‌ها، ثبت‌نکردنِ درخواستِ محلی، یادآوریِ پیامکیِ پیش‌فرض‌خاموش |
+| `SMSIR_BASE_URL`، `SMSIR_CONNECT_TIMEOUT`، `SMSIR_READ_TIMEOUT`، `SMS_SECRET_KEY`، `SMS_RESET_ASYNC` | `settings.py` ⇒ `app/smsir.py`، `sms_crypto.py`، `sms_provider.py` — همه اختیاری؛ کلیدِ API در env نیست (رمزشده در دیتابیس) |
 | `SMS_HOOK_URL`، `SMS_HOOK_TIMEOUT` | فقط در `settings.py` خوانده می‌شوند و **هیچ کدی از آن‌ها استفاده نمی‌کند** (ارسالِ پیامک از راهِ صفِ `SMSOutbox` و گوشیِ فرستنده است) |
 
 **نام‌هایی که در `/etc/cheghar/cheghar.env` و `backend/gym/README.md` ِ قدیمی دیده می‌شوند ولی هیچ کدی نمی‌خواند — اثری ندارند:** `DJANGO_DEBUG`، `DJANGO_CSRF_TRUSTED_ORIGINS`، `DJANGO_CORS_ALLOWED_ORIGINS` (و فقط در README ِ قدیمی: `DJANGO_ALLOWED_HOSTS`، `DJANGO_SECURE_SSL_REDIRECT`، `DJANGO_BEHIND_TLS_PROXY`، `DJANGO_HSTS_*`). در عمل در `gym/settings.py`: `DEBUG = False` ثابت است و `ALLOWED_HOSTS` فهرستِ ثابتِ داخلِ کد است. (از ۱۴۰۵/۰۹/۲۱ CORS یک فهرستِ صریحِ پنج‌مبدأیِ https است و `CSRF_TRUSTED_ORIGINS` همان پنج مبدأ؛ تغییرشان فقط با `CHAGHER_CORS_EXTRA_ORIGINS`/`CHAGHER_CSRF_EXTRA_ORIGINS` یا ویرایشِ settings ِ.py؛ متغیرِ قدیمیِ `DJANGO_CORS_ALLOWED_ORIGINS` هنوز خوانده نمی‌شود.)
@@ -302,6 +304,7 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 | اضافه‌کردنِ ارائه‌دهندهٔ AI | ادمین ⇒ «ارائه‌دهنده‌های هوش مصنوعی»؛ کد: `APIConfig` در `models.py` و `build_client`/`call_model` در `ai_generator.py` |
 | ظاهر/چیدمانِ PDF | `pdf_generator/pdf_gen.py` (`_build_html`, `_build_reportlab_pdf`, CSS داخلِ همان) |
 | درگاهِ پرداختِ تازه | `app/payment_gateway.py` (کلاسِ جدید از `BaseGateway` و ثبت در `PaymentGateway`) + نوعِ درگاه در `PaymentGatewayConfig.GATEWAY_CHOICES` (`app/models.py`) |
+| روشِ کدِ ورود یا انبوه، کدهای خطای sms.ir، سقفِ بازاریاب | `docs/SMS-fa.md`؛ کد: `app/sms_provider.py`، `app/smsir.py`، `app/sms_bulk.py`، `field_marketing/sms.py` |
 | سرویسِ پیامکِ تازه | `app/sms_service.py` (کلاسِ جدید از `BaseSMSService`) و `SMSConfig` |
 | متنِ پیامک / طولِ کد / مهلت | `app/sms_hook.py`، `SMS_CODE_TTL`، `SMSConfig` در ادمین |
 | ثبت‌نام/ورود/رمز | `app/views.py` (Register/Login/PasswordReset)، `app/serializers.py`، `app/sms_hook.py` |
@@ -396,3 +399,18 @@ tail -f /www/wwwroot/Cheghar/backend/gym/logs/gym.log
 - **شارژِ حساب، قیمتِ توکن و کدهای تخفیف (chgfield3):** بازاریاب یک حسابِ چغرِ وصل‌شده دارد (`FieldMarketer.chagher_user`). «توکن و شارژ» (`/marketer/wallet/`) قیمت را از `TokenPackage`/`PlatformSettings` ِ زنده نشان می‌دهد و درخواستِ شارژ می‌گیرد؛ مالک در «درخواست‌های شارژ» تأیید می‌کند ⇒ `TokenPurchase` ِ کارت‌به‌کارت + `_complete_purchase` (کیفِ توکن، `LedgerEntry`، حسابداری و گزارش‌ها یکی می‌مانند). «کدهای تخفیف» (`/marketer/codes/`) همان `app.DiscountCode` با سقف‌های ماتریسِ دسترسی (`max_uses` ِ تازه در `can_use`) است؛ کدِ استفاده‌شده فقط غیرفعال می‌شود. کد: `field_marketing/wallet.py`، `codes.py`.
 - **هیچ پیامک/ایمیل/تلگرامی** فرستاده نمی‌شود؛ «پیامِ معرفی» متنی است که بازاریاب کپی می‌کند.
 - **آزمون:** `python manage.py test field_marketing`.
+
+## ۱۷) پیامک: انتخابِ روش، sms.ir و انبوه (chgsms)
+
+راهنمای کاملِ مالک و توسعه‌دهنده: `docs/SMS-fa.md`.
+
+```
+کدِ ثبت‌نام / فراموشیِ رمز ─ otp_guard (سقف‌ها) ─ sms_provider ─┬─ «روشِ قبلی»: SMSOutbox ⇄ گوشی (یا SMSConfig برای فراموشیِ رمز)
+                                                              └─ «sms.ir»: smsir.verify  (شکست ⇒ پیامِ فارسی؛ یا گوشی اگر گزینه‌اش روشن است)
+ادمین / پنلِ بازاریاب ─ پیش‌نویس ⇒ تأیید ⇒ SMSCampaign(queued) ─ تایمرِ هر دقیقه ─ sms_bulk.run ─ smsir.bulk / likeToLike ─ وضعیتِ تحویل
+```
+
+- **جدول‌ها:** `SMSSettings` (یک ردیف: روش‌ها، کلیدِ رمزشده، قالب، خط، اعتبار، آخرین خطا)، `SMSCampaign`، `SMSBatch` (هر درخواست)، `SMSRecipient` (یکتا در هر ارسال)،
+  `SMSOptOut`، `SMSProviderLog` (بی‌کد، شمارهٔ ماسک)، `field_marketing.MarketerSMS` (پیوندِ بازاریاب)، و `CustomUser.no_marketing_sms`.
+- **قاعده:** هیچ ارسالِ انبوهی در درخواستِ وب نیست؛ دستهٔ بی‌پاسخ «نامعلوم» می‌ماند و خودکار تکرار نمی‌شود؛ فهرستِ لغو و مالکیتِ مشتری پیش از هر دسته دوباره سنجیده می‌شود.
+

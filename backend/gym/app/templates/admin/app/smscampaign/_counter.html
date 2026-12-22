@@ -1,0 +1,16 @@
+{% comment %}chgsms — شمارندهٔ نویسه و بخشِ پیامک (همان قاعدهٔ app/sms_text.parts: فارسی ۷۰/۶۷، لاتین ۱۶۰/۱۵۳)؛ برای #id_text و خروجیِ #sms-count.{% endcomment %}
+<script>
+(function () {
+  var t = document.getElementById('id_text'), o = document.getElementById('sms-count');
+  if (!t || !o) return;
+  var gsm = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-.\/0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\\[~\]|€\f]*$/;
+  var fa = function (n) { return String(n).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; }); };
+  function count() {
+    var s = t.value.trim().split('{نام}').join('کاربر گرامی'), g = gsm.test(s);
+    var n = s.length + (g ? (s.match(/[\^{}\\\[~\]|€\f]/g) || []).length : 0), one = g ? 160 : 70, many = g ? 153 : 67;
+    var p = !n ? 0 : n <= one ? 1 : Math.ceil(n / many);
+    o.textContent = fa(n) + ' نویسه · ' + fa(p) + ' بخشِ پیامک برای هر نفر' + (g ? '' : ' (فارسی: هر بخش ' + fa(p > 1 ? 67 : 70) + ' نویسه)');
+  }
+  t.addEventListener('input', count); count();
+})();
+</script>

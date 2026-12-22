@@ -50,10 +50,16 @@ GROUPS = [
      ['fieldmarketer', 'fieldcustomer', 'attributionconflict', 'marketingplan', 'marketerreport',
       'fieldchangelog', 'earningentry', 'payout', 'marketerloginaudit',
       # chgfield3: صفِ «درخواست‌های شارژ» (تأییدِ مالک) و کدهای تخفیفی که بازاریابان ساخته‌اند
-      'marketertopup', 'marketerdiscountcode']),
+      'marketertopup', 'marketerdiscountcode',
+      # chgsms: پیامکِ انبوهِ بازاریابان (تأییدِ مالک)
+      'marketersms']),
+
+    # chgsms: روشِ ارسال و حسابِ sms.ir، انبوه، فهرستِ لغو، گزارشِ کدها + روشِ قبلی (سرویس‌ها و صفِ گوشی)
+    ('✉️ پیامک',
+     ['smssettings', 'smscampaign', 'smsoptout', 'smsproviderlog', 'smsoutbox', 'smsconfig']),
 
     ('⚙️ تنظیمات سامانه',
-     ['platformsettings', 'apiconfig', 'smsconfig', 'smsoutbox']),
+     ['platformsettings', 'apiconfig']),
 
     ('🔑 دسترسی و امنیت',
      ['group', 'tokenproxy']),
@@ -81,6 +87,13 @@ PENDING = {
     # chgfield3: درخواستِ شارژِ بازاریاب که هنوز تأیید/رد نشده
     'marketertopup': ('درخواستِ شارژِ منتظر',
                       lambda M: M.objects.filter(status='pending').count()),
+    # chgsms: پیامکِ بازاریابِ منتظرِ تأیید؛ ارسالِ متوقف؛ خطا یا کمبودِ اعتبارِ sms.ir (فقط وقتی sms.ir انتخاب شده)
+    'marketersms': ('پیامکِ منتظرِ تأیید',
+                    lambda M: M.objects.filter(campaign__status='approval').count()),
+    'smscampaign': ('متوقف‌شده',
+                    lambda M: M.objects.filter(status='paused').count()),
+    'smssettings': ('هشدار',
+                    lambda M: sum(int(s.is_low) + int(s.has_open_error) for s in M.objects.all() if s.uses_smsir)),
 }
 
 

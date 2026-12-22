@@ -1,0 +1,63 @@
+{% extends "admin/base_site.html" %}
+{% load fm_tags %}
+{% comment %}chgsms — یک پیامکِ انبوه: متن و نمونه، شمارِ گیرنده و بخش، برآورد و هزینه، تأییدِ نهایی یا تأیید/ردِ پیامکِ بازاریاب، توقف/ادامه/لغو، دسته‌ها و گیرنده‌ها.{% endcomment %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">خانه</a> › <a href="{% url 'admin:app_smscampaign_changelist' %}">پیامک‌های انبوه</a> › {{ c.title }}</div>{% endblock %}
+{% block content %}
+{% include "admin/app/smscampaign/_style.html" %}
+<div class="smsb">
+  <p>وضعیت: <b>{{ c.get_status_display }}</b>{% if c.scheduled_at %} · زمانِ ارسال: {{ c.scheduled_at|jdt }}{% endif %}{% if link %} · بازاریاب: <a href="{% url 'admin:field_marketing_fieldmarketer_change' link.marketer_id %}">{{ link.marketer.full_name }}</a>{% else %} · سازنده: {{ c.created_by }}{% endif %}{% if c.audience %} · گیرنده‌ها: {{ c.audience|fa }}{% endif %}</p>
+  {% if c.last_error %}<p class="bad">{{ c.last_error|fa }}</p>{% endif %}
+  {% if problem %}<p class="warn">⚠ {{ problem }} <a href="{% url 'admin:app_smssettings_changelist' %}">تنظیمات</a></p>{% endif %}
+  <div class="kpis">
+    <div class="kpi"><b>{{ s.total|money }}</b>گیرنده</div>
+    <div class="kpi"><b>{{ s.text_parts|fa }}</b>بخش در هر پیامک ({{ s.chars|fa }} نویسه)</div>
+    <div class="kpi"><b>{{ s.parts|money }}</b>کلِ بخش‌ها</div>
+    <div class="kpi"><b>{{ estimate }}</b>برآوردِ هزینه (اعتبار)</div>
+    {% if s.cost is not None %}<div class="kpi"><b>{{ cost }}</b>هزینهٔ واقعی</div>{% endif %}
+    <div class="kpi"><b>{{ credit }}</b>اعتبارِ حساب</div>
+  </div>
+  {% if s.short %}<p class="bad">⚠ اعتبارِ حساب از برآوردِ هزینه کمتر است؛ اول sms.ir را شارژ کنید.</p>{% endif %}
+  {% if estimate == 'نامعلوم' %}<p class="note">برآوردِ هزینه بعد از اولین ارسال یا نوشتنِ «هزینهٔ هر بخش» در تنظیمات نشان داده می‌شود.</p>{% endif %}
+  {% if excluded %}<p class="note">کنار گذاشته شد: {% for k, v in excluded %}{{ k }} {{ v|fa }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+
+  <div class="box"><h2>{% if s.personal %}نمونهٔ متن برای چند گیرنده{% else %}متن{% endif %}</h2>
+    {% if s.personal %}{% for phone, text in s.samples %}<small dir="ltr">{{ phone }}</small><div class="sms">{{ text }}</div>{% endfor %}{% else %}<div class="sms">{{ c.text }}</div>{% endif %}
+    <p class="note">مستندِ sms.ir نمی‌گوید «لغو۱۱» به پیامک‌های API افزوده می‌شود یا نه؛ اگر لازم است خودتان در متن بنویسید.</p>
+  </div>
+
+  {% if can_change %}<div class="box"><h2>{% if c.status == 'draft' %}تأییدِ نهایی{% elif c.status == 'approval' %}تصمیمِ شما{% else %}کارها{% endif %}</h2>
+    {% if c.status == 'draft' and not link or c.status == 'approval' %}
+    <form method="post" action="{% url 'admin:app_smscampaign_do' c.pk %}">{% csrf_token %}
+      {% if c.status == 'approval' %}<p><label>یادداشت برای بازاریاب:<br><textarea name="note" rows="2">{{ link.owner_note }}</textarea></label></p>{% endif %}
+      <p><label><input type="checkbox" name="sure"> متن و گیرنده‌ها را دیدم؛ به {{ s.total|money }} نفر پیامکِ واقعی برود.</label></p>
+      <div class="acts">
+        {% if c.status == 'approval' %}<button class="button default" name="act" value="approve">✔ تأیید و ارسال</button><button class="button" name="act" value="reject">✖ رد</button>
+        {% else %}<button class="button default" name="act" value="confirm">{% if c.scheduled_at %}ارسال در زمانِ تعیین‌شده{% else %}ارسال کن{% endif %}</button>{% endif %}
+      </div>
+    </form>{% endif %}
+    <div class="acts" style="margin-top:8px">
+      <form method="post" action="{% url 'admin:app_smscampaign_do' c.pk %}" class="acts">{% csrf_token %}
+        {% if c.status == 'queued' or c.status == 'sending' %}<button class="button" name="act" value="pause">توقف</button>{% endif %}
+        {% if c.status == 'paused' %}<button class="button" name="act" value="resume">ادامه</button>{% endif %}
+        {% if c.status == 'queued' or c.status == 'sending' or c.status == 'paused' %}<button class="button" name="act" value="cancel">لغو</button>{% endif %}
+        {% if c.status == 'done' and s.handed %}<button class="button" name="act" value="cancel_handed">لغوِ ارسالِ زمان‌بندی‌شده</button>{% endif %}
+        {% if s.counts.failed and c.status == 'done' or s.counts.failed and c.status == 'paused' %}<button class="button" name="act" value="retry">تکرار برای {{ s.counts.failed|fa }} ناموفق</button>{% endif %}
+      </form>
+      {% if can_delete %}<a href="{% url 'admin:app_smscampaign_delete' c.pk %}">حذفِ پیش‌نویس</a>{% endif %}
+    </div>
+    {% if s.handed %}<p class="note">{{ s.handed|fa }} گیرنده به sms.ir سپرده شده و سرِ وقت می‌رود؛ «توقف» روی آن‌ها اثر ندارد ولی «لغو» تا ۳ دقیقه پیش از موعد دارد.</p>{% endif %}
+    {% if c.status == 'queued' or c.status == 'sending' %}<p class="note">ارسال در پس‌زمینه است (هر دقیقه)؛ برای دیدنِ پیشرفت صفحه را تازه کنید.</p>{% endif %}
+  </div>{% endif %}
+
+  <div class="box"><h2>گیرنده‌ها</h2>
+    <p>{% for label, n in s.states %}{{ label }}: <b>{{ n|fa }}</b>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    <form method="get" style="margin-bottom:6px"><select name="state" aria-label="وضعیت"><option value="">همه</option>{% for k, label in states %}<option value="{{ k }}" {% if k == state %}selected{% endif %}>{{ label }}</option>{% endfor %}</select> <input type="submit" value="نمایش"></form>
+    <div class="scroll"><table><tr><th>شماره</th><th>نام</th><th>بخش</th><th>وضعیت</th><th>توضیح</th></tr>
+      {% for r in page %}<tr><td><span dir="ltr">{{ r.phone }}</span></td><td>{{ r.name|default:'—' }}</td><td>{{ r.parts|fa }}</td><td>{{ r.get_state_display }}</td><td>{{ r.error|default:'—' }}</td></tr>{% empty %}<tr><td colspan="5">موردی نیست.</td></tr>{% endfor %}
+    </table></div>
+    {% if page.paginator.num_pages > 1 %}<p>{% if page.has_previous %}<a href="?state={{ state }}&p={{ page.previous_page_number }}">قبلی</a>{% endif %} صفحهٔ {{ page.number|fa }} از {{ page.paginator.num_pages|fa }} {% if page.has_next %}<a href="?state={{ state }}&p={{ page.next_page_number }}">بعدی</a>{% endif %}</p>{% endif %}
+  </div>
+  {% if batches %}<div class="box"><h2>دسته‌های ارسال</h2><div class="scroll"><table><tr><th>زمان</th><th>گیرنده</th><th>وضعیت</th><th>خطا</th></tr>
+    {% for b in batches %}<tr><td>{{ b.created_at|jdt }}</td><td>{{ b.size|fa }}</td><td>{{ b.get_status_display }}</td><td>{{ b.error|default:'—' }}</td></tr>{% endfor %}</table></div></div>{% endif %}
+</div>
+{% endblock %}

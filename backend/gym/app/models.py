@@ -110,6 +110,11 @@ class CustomUser(AbstractUser):
     )
     gym_name = models.CharField(max_length=200, blank=True, null=True)
     token_balance = models.IntegerField(default=0, validators=[MinValueValidator(0)])
+    # chgsms: از همهٔ پیامک‌های انبوه کنار می‌رود؛ کدِ ورود و فراموشیِ رمز مثلِ قبل می‌رسد
+    no_marketing_sms = models.BooleanField(
+        default=False, db_default=False, verbose_name='پیامکِ تبلیغاتی نفرست',
+        help_text='روشن = این کاربر در هیچ پیامکِ انبوهی نیست. کدِ ورود اثری نمی‌گیرد.'
+    )
 
     # غیرفعال کردن فیلدهای غیرضروری
     username = None  # حذف کامل فیلد username
@@ -3518,3 +3523,9 @@ class CoachTemplate(models.Model):
     def is_global(self):
         """تمپلیتِ عمومی = بدونِ مالک."""
         return self.owner_id is None
+
+
+# chgsms (۱۴۰۵/۱۰/۰۱): روشِ ارسالِ پیامک، حسابِ sms.ir و پیامکِ انبوه — کد در models_sms.py؛ این‌جا فقط به اپ معرفی می‌شوند
+from .models_sms import (  # noqa: E402,F401
+    SMSBatch, SMSCampaign, SMSOptOut, SMSProviderLog, SMSRecipient, SMSSettings,
+)

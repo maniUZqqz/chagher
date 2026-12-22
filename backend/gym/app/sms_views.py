@@ -10,6 +10,7 @@ from drf_spectacular.utils import extend_schema
 from .models import CustomUser
 from .otp_guard import OTPRateLimited, check_send, client_ip
 from .serializers import SendRegisterCodeSerializer
+from .sms_provider import SMSSendError
 from .throttling import SensitiveScopedRateThrottle
 from .sms_hook import (
     issue_registration_code,
@@ -76,9 +77,13 @@ class SendRegisterCodeView(APIView):
         # ۱. تولید کد (اتمیک، در کش)
         code = issue_registration_code(phone)
 
-        # ۲. گذاشتن در صف گیت‌وی پیامک — گوشی با /api/next-otp برمی‌دارد و پیامک می‌کند
+        # ۲. فرستادن با روشِ انتخاب‌شده در ادمین: صف گیت‌وی پیامک (گوشی با /api/next-otp برمی‌دارد) یا sms.ir
         if send_now:
-            queue_registration_code(phone, code)
+            try:
+                queue_registration_code(phone, code)
+            except SMSSendError as exc:
+                # chgsms: sms.ir نفرستاد؛ پیامِ روشن به کاربر، جزئیات برای مالک در «روشِ ارسالِ پیامک» و گزارشِ ارسال
+                return Response({'error': exc.message}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         response_data = {
             'message': 'کد تایید پیامک شد.',

@@ -23,6 +23,7 @@ from .exercise_catalog import muscle_groups as catalog_muscle_groups
 from .permissions import IsCoach, IsCoachOrPersonal
 from .suggestions import get_suggestions
 from .sms_service import SMSService
+from .sms_provider import otp_via_smsir, reset_unavailable, send_reset_code
 from .throttling import SensitiveScopedRateThrottle
 from .otp_guard import OTPRateLimited, check_send, client_ip, mask_phone
 from .serializers import (
@@ -248,6 +249,10 @@ class PasswordResetRequestView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         phone = serializer.validated_data['phone_number'].strip()
+        # chgsms: اگر sms.ir انتخاب شده و از کار افتاده، برای همهٔ شماره‌ها (بی‌نگاه به وجودِ حساب) پیامِ روشن
+        down = reset_unavailable()
+        if down:
+            return Response({'error': down}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         # سقفِ نرخِ هر شماره/آی‌پی؛ برای شمارهٔ ناشناخته هم یکسان است (وجودِ حساب لو نمی‌رود). False = درخواستِ تکراریِ بازهٔ کوتاه:
         # کدِ قبلی هنوز معتبر است، پیامکِ تازه نمی‌سازیم ولی همان پاسخِ یکسان را می‌دهیم.
         try:
@@ -259,8 +264,12 @@ class PasswordResetRequestView(APIView):
         user = CustomUser.objects.filter(phone_number=phone).first() if send_now else None
         if user:
             otp = PasswordResetOTP.issue(user)
-            sms = SMSService.get_active_service()
-            if sms:
+            smsir = otp_via_smsir(phone)
+            sms = None if smsir else SMSService.get_active_service()
+            if smsir:
+                # chgsms: روشِ sms.ir — در نخِ جدا، تا زمانِ پاسخ وجودِ حساب را لو ندهد
+                send_reset_code(phone, otp.code, PasswordResetOTP.OTP_EXPIRY_MINUTES * 60)
+            elif sms:
                 result = sms.send_password_reset_code(phone, otp.code)
                 if not result.get('success'):
                     logger.error(f"Failed to send password reset SMS to {mask_phone(phone)}: {result.get('error')}")

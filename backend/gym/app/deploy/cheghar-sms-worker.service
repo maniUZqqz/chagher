@@ -1,0 +1,17 @@
+# چغر — کارگرِ پیامکِ انبوه (chgsms): `manage.py sms_worker` یک دور. ExecCondition جنگو را فقط وقتی کاری هست بالا می‌آورد.
+# کدِ ورود از این‌جا نمی‌رود (همان لحظه در درخواستِ وب فرستاده می‌شود). خاموش‌کردن: install_sms_worker.sh --remove
+[Unit]
+Description=Chagher bulk SMS worker (one pass)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=www
+Group=www
+WorkingDirectory=/www/wwwroot/Cheghar/backend/gym
+EnvironmentFile=/etc/cheghar/cheghar.env
+Environment=DJANGO_SETTINGS_MODULE=gym.settings_server
+ExecCondition=/usr/bin/python3 /www/wwwroot/Cheghar/backend/gym/app/deploy/sms_worker_needed.py /www/wwwroot/Cheghar/backend/gym/db.sqlite3
+ExecStart=/www/wwwroot/Cheghar/backend/gym/venv/bin/python -X utf8 manage.py sms_worker --skip-checks
+Nice=10
+TimeoutStartSec=1800

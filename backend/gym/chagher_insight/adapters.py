@@ -63,15 +63,17 @@ def resolve_user(request):
 
 
 def optout_checker(user_id):
-    """OPTOUT_CHECKER: True یعنی «به این کاربر پیام نده» (حسابِ غیرفعال/کارمند، ورزشکارِ باشگاه با شمارهٔ ساختگی، شمارهٔ نامعتبر، یا کاربرِ ناموجود)."""
+    """OPTOUT_CHECKER: True یعنی «به این کاربر پیام نده» (حسابِ غیرفعال/کارمند، ورزشکارِ باشگاه با شمارهٔ ساختگی، شمارهٔ نامعتبر، کاربرِ ناموجود، یا لغوِ پیامکِ تبلیغاتی)."""
     from app.models import CustomUser
+    from app.models_sms import opted_out
     row = (CustomUser.objects.filter(pk=user_id)
            .values('is_active', 'is_staff', 'account_type', 'phone_number').first())
     if not row:
         return True
     if not row['is_active'] or row['is_staff'] or row['account_type'] == CustomUser.ACCOUNT_TYPE_GYM_CLIENT:
         return True
-    return not _PHONE_RE.match(row['phone_number'] or '')
+    phone = row['phone_number'] or ''
+    return not _PHONE_RE.match(phone) or bool(opted_out([phone]))          # chgsms: لغوِ پیامکِ تبلیغاتی
 
 
 def sms_adapter(user_id, text, **ctx):

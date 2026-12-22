@@ -21,14 +21,15 @@ from accounting.forms import JalaliDateField
 
 from . import attribution, changelog, charts, codes, earnings, exports, fmt, reports, services, wallet
 from .models import (AttributionConflict, EarningEntry, FieldChangeLog, FieldCustomer, FieldCustomerNote, FieldMarketer,
-                     MarketerDiscountCode, MarketerLoginAudit, MarketerReport, MarketerTopUp, MarketingPlan, Payout)
+                     MarketerDiscountCode, MarketerLoginAudit, MarketerReport, MarketerSMS, MarketerTopUp, MarketingPlan, Payout)
 from .permissions import CUSTOMER_FIELDS, FIELD_KEYS, VISIBILITY_FLAGS
 
 MARKETER_LOGGED = ['full_name', 'phone', 'username', 'is_active', 'must_change_password', 'code', 'landing_path', 'commission_percent',
                    'customer_fee', 'fee_trigger', 'commission_months', 'monthly_fee_cap', 'monthly_commission_cap', 'editable_fields',
                    'can_add_customers', 'can_add_notes'] + [f for f, _, _ in VISIBILITY_FLAGS] + \
                   ['chagher_user', 'can_request_topup', 'can_create_discount_codes', 'max_discount_percent', 'max_code_uses',
-                   'max_active_codes']            # chgfield3
+                   'max_active_codes'] + \
+                  ['can_send_bulk_sms', 'sms_daily_cap', 'sms_monthly_cap', 'sms_needs_approval']            # chgsms
 CUSTOMER_LOGGED = ['marketer', 'user', 'full_name', 'phone', 'role', 'gym_name', 'city', 'status', 'tags', 'next_follow_up', 'source',
                    'claim_state', 'fee_eligible', 'commission_from']
 PLAN_LOGGED = ['title', 'status', 'period_start', 'period_end', 'goals', 'target_areas', 'segments', 'channels', 'materials', 'kpi_notes',
@@ -112,13 +113,27 @@ class FieldMarketerForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """chgfield3: «سقفِ درصدِ تخفیف» در فرم اختیاری است (خالی ⇒ پیش‌فرضِ مدل) تا فرم‌های قدیمی/بی‌این‌فیلد هم ذخیره شوند."""
         super().__init__(*args, **kwargs)
-        if 'max_discount_percent' in self.fields:
-            self.fields['max_discount_percent'].required = False
+        for name in ('max_discount_percent', 'sms_daily_cap', 'sms_monthly_cap'):
+            if name in self.fields:
+                self.fields[name].required = False
 
     def clean_max_discount_percent(self):
         """خالی ⇒ پیش‌فرضِ مدل (۱۰)؛ وگرنه همان عدد (۱ تا ۱۰۰ را اعتبارسنجِ مدل می‌سنجد)."""
         v = self.cleaned_data.get('max_discount_percent')
         return FieldMarketer._meta.get_field('max_discount_percent').default if v in (None, '') else v
+
+    def _default(self, name):
+        """مقدارِ فرم یا اگر خالی بود پیش‌فرضِ مدل."""
+        v = self.cleaned_data.get(name)
+        return FieldMarketer._meta.get_field(name).default if v in (None, '') else v
+
+    def clean_sms_daily_cap(self):
+        """خالی ⇒ پیش‌فرضِ مدل (۵۰)."""
+        return self._default('sms_daily_cap')
+
+    def clean_sms_monthly_cap(self):
+        """خالی ⇒ پیش‌فرضِ مدل (۵۰۰)."""
+        return self._default('sms_monthly_cap')
 
     def clean_new_password(self):
         """رمز در ساختِ بازاریاب اجباری است."""
@@ -166,6 +181,9 @@ class FieldMarketerAdmin(admin.ModelAdmin):
                                                     'max_discount_percent', 'max_code_uses', 'max_active_codes'),
                                          'description': 'شارژ فقط با تأییدِ شما در «درخواست‌های شارژ» انجام می‌شود و به کیفِ توکنِ همین حسابِ چغر '
                                                         'می‌رود. کدهای تخفیفِ بازاریاب به نامِ همین حساب ساخته می‌شوند (کمیسیونِ سازنده: صفر).'}),
+        # chgsms
+        ('پیامکِ انبوه', {'fields': ('can_send_bulk_sms', 'sms_needs_approval', 'sms_daily_cap', 'sms_monthly_cap'),
+                          'description': 'فقط به مشتری‌های پذیرفتهٔ خودش. پیش‌فرض خاموش است و هر پیامک تأییدِ شما را می‌خواهد.'}),
         ('کارنامه', {'fields': ('stats_panel', 'owner_notes', 'created_at_j')}),
     )
 
@@ -1234,3 +1252,53 @@ class MarketerDiscountCodeAdmin(admin.ModelAdmin):
         for mc in list(qs.select_related('marketer')):
             res[codes.delete(mc.marketer, mc, request=request, actor_kind='owner', actor_label=_who(request))] += 1
         messages.success(request, 'پاک‌شده: %s · غیرفعال به‌جای حذف: %s' % (fmt.fa(res['deleted']), fmt.fa(res['deactivated'])))
+
+
+# ====================================================================== chgsms: پیامکِ انبوهِ بازاریابان
+@admin.register(MarketerSMS)
+class MarketerSMSAdmin(admin.ModelAdmin):
+    """پیامک‌های انبوهِ بازاریابان؛ هر ردیف به صفحهٔ همان پیامک (متن، گیرنده‌ها، تأیید/رد، توقف) در «پیامک‌های انبوه» می‌رود."""
+    list_display = ('title_col', 'marketer', 'status_col', 'count_col', 'created_col', 'decided_col')
+    list_filter = ('campaign__status', 'marketer')
+    search_fields = ('campaign__title', 'campaign__text', 'marketer__full_name', 'marketer__username')
+    list_select_related = ('campaign', 'marketer')
+    list_display_links = None
+    actions = None
+
+    def has_add_permission(self, request):
+        """پیامک را بازاریاب از پنلش می‌سازد (مالک از «پیامک‌های انبوه»)."""
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        """تاریخچه می‌ماند."""
+        return False
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        """صفحهٔ تصمیم همان صفحهٔ پیامکِ انبوه است."""
+        link = MarketerSMS.objects.filter(pk=object_id).first()
+        return HttpResponseRedirect(reverse('admin:app_smscampaign_change', args=[link.campaign_id]) if link else _list_url('marketersms'))
+
+    @admin.display(description='عنوان', ordering='campaign__title')
+    def title_col(self, obj):
+        """عنوان با لینک به صفحهٔ تأیید."""
+        return format_html('<a href="{}">{}</a>', reverse('admin:app_smscampaign_change', args=[obj.campaign_id]), obj.campaign.title)
+
+    @admin.display(description='وضعیت', ordering='campaign__status')
+    def status_col(self, obj):
+        """وضعیتِ پیامک."""
+        return obj.campaign.get_status_display()
+
+    @admin.display(description='گیرنده')
+    def count_col(self, obj):
+        """شمارِ گیرنده."""
+        return fmt.fa(obj.campaign.recipients.count())
+
+    @admin.display(description='ساخته‌شده', ordering='campaign__created_at')
+    def created_col(self, obj):
+        """زمانِ ساخت (جلالی)."""
+        return _jd(obj.campaign.created_at)
+
+    @admin.display(description='تصمیم')
+    def decided_col(self, obj):
+        """زمان و تصمیم‌گیرنده."""
+        return '%s %s' % (_jd(obj.decided_at), obj.decided_by) if obj.decided_at else '—'

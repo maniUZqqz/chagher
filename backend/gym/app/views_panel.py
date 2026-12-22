@@ -143,6 +143,7 @@ def panel_signup(request):
     from .serializers import PersonalRegisterSerializer
     from .sms_hook import issue_registration_code, queue_registration_code
     from .otp_guard import OTPRateLimited, check_send, client_ip
+    from .sms_provider import SMSSendError
 
     if request.user.is_authenticated:
         return redirect('panel-me')
@@ -179,7 +180,7 @@ def panel_signup(request):
             else:
                 try:
                     _send(phone)
-                except OTPRateLimited as exc:
+                except (OTPRateLimited, SMSSendError) as exc:
                     error = exc.message
                 except Exception:
                     error = 'فرستادنِ پیامک نشد. چند لحظه بعد دوباره امتحان کن.'
@@ -197,7 +198,7 @@ def panel_signup(request):
             else:
                 try:
                     _send(phone)
-                except OTPRateLimited as exc:
+                except (OTPRateLimited, SMSSendError) as exc:
                     error = exc.message
                 except Exception:
                     error = 'فرستادنِ پیامک نشد. چند لحظه بعد دوباره امتحان کن.'
